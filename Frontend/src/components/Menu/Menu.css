@@ -1,0 +1,52 @@
+.Menu {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 12px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.Menu a {
+  color: var(--text-muted);
+  text-decoration: none;
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-weight: 500;
+}
+
+.Menu a:hover {
+  color: var(--text);
+  background: var(--hover);
+}
+
+.Menu .links a.active {
+  color: var(--text);
+  background: var(--hover);
+}
+
+.Menu .brand,
+.Menu .brand.active,
+.Menu .brand:hover {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+  background: none;
+}
+
+.Menu .brand .name {
+  font-size: 1.45rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  background: var(--gemini-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.Menu .links {
+  display: flex;
+  gap: 4px;
+}

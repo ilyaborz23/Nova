@@ -1,0 +1,29 @@
+.Logo {
+  display: block;
+  flex-shrink: 0;
+  overflow: visible;
+}
+
+.Logo .star {
+  transform-origin: 20px 20px;
+  transition: transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* menu: the star turns when you point at the brand */
+a:hover > .Logo .star {
+  transform: rotate(45deg) scale(1.08);
+}
+
+/* big logos: slow breathing glow */
+.Logo.animated .star {
+  animation: nova-pulse 3.5s ease-in-out infinite;
+}
+
+@keyframes nova-pulse {
+  0%, 100% { transform: scale(1) rotate(0deg); }
+  50% { transform: scale(1.08) rotate(22.5deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .Logo .star { transition: none; animation: none !important; }
+}

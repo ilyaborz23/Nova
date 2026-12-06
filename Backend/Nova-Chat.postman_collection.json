@@ -1,0 +1,109 @@
+{
+  "info": {
+    "name": "Nova Chat API",
+    "description": "REST API of the Nova chat project (FastAPI + Gemini + MySQL). Run the requests top to bottom: \"Create conversation\" saves the new id into {{conversationId}}.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8000"
+    },
+    {
+      "key": "conversationId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Create conversation",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 201', () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set('conversationId', pm.response.json().id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/conversations"
+      }
+    },
+    {
+      "name": "Send message",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 201', () => pm.response.to.have.status(201));",
+              "pm.test('Chat replied', () => pm.expect(pm.response.json().assistant_message.role).to.eql('assistant'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"content\": \"My name is Ilya. What is React?\"\n}"
+        },
+        "url": "{{baseUrl}}/api/conversations/{{conversationId}}/messages"
+      }
+    },
+    {
+      "name": "Send follow-up message (same context)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Remembers the context', () => pm.expect(pm.response.json().assistant_message.content).to.include('Ilya'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"content\": \"What is my name?\"\n}"
+        },
+        "url": "{{baseUrl}}/api/conversations/{{conversationId}}/messages"
+      }
+    },
+    {
+      "name": "Get conversation messages",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/conversations/{{conversationId}}/messages"
+      }
+    },
+    {
+      "name": "Get all conversations",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/conversations"
+      }
+    }
+  ]
+}

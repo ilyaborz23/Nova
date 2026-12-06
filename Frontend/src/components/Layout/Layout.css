@@ -1,0 +1,15 @@
+.Layout {
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: auto 1fr;
+}
+
+.Layout > header {
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.Layout > main {
+  min-height: 0;
+  overflow: hidden;
+}
