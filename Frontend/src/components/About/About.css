@@ -162,3 +162,21 @@
     grid-template-columns: 1fr;
   }
 }
+
+.About .developer .github {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text);
+  text-decoration: none;
+  font-size: 0.9rem;
+  transition: border-color 0.2s, background 0.2s;
+}
+
+.About .developer .github:hover {
+  border-color: #9b72cb;
+  background: var(--hover);
+}
