@@ -26,9 +26,23 @@ class DAL:
             return cursor.fetchone()
 
     def execute(self, sql, params=None):
+        """Runs INSERT/UPDATE/DELETE. Returns the new row id (INSERT) or the affected row count."""
         with self.connection.cursor() as cursor:
             cursor.execute(sql, params)
-            return cursor.lastrowid
+            return cursor.lastrowid or cursor.rowcount
+
+    def execute_many(self, sql, rows):
+        with self.connection.cursor() as cursor:
+            cursor.executemany(sql, rows)
 
     def close(self):
         self.connection.close()
+
+
+def get_dal():
+    """FastAPI dependency: one MySQL connection per request, closed at the end."""
+    dal = DAL()
+    try:
+        yield dal
+    finally:
+        dal.close()

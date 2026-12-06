@@ -1,0 +1,45 @@
+from typing import Literal, Optional
+from zoneinfo import available_timezones
+from pydantic import BaseModel, Field, field_validator
+
+EMAIL_PATTERN = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
+
+
+class RegisterModel(BaseModel):
+    """Body of POST /api/auth/register"""
+    email: str = Field(pattern=EMAIL_PATTERN, max_length=255)
+    password: str = Field(min_length=8, max_length=72)  # bcrypt uses the first 72 bytes
+    business_name: str = Field(min_length=2, max_length=100)
+
+
+class LoginModel(BaseModel):
+    """Body of POST /api/auth/login"""
+    email: str = Field(max_length=255)
+    password: str = Field(max_length=72)
+
+
+class BusinessUpdateModel(BaseModel):
+    """Body of PUT /api/business. Only the fields sent are changed."""
+    name: Optional[str] = Field(default=None, min_length=2, max_length=100)
+    slug: Optional[str] = Field(default=None, pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$", min_length=3, max_length=60)
+    description: Optional[str] = Field(default=None, max_length=5000)
+    services: Optional[str] = Field(default=None, max_length=5000)
+    working_hours: Optional[str] = Field(default=None, max_length=255)
+    tone: Optional[str] = Field(default=None, max_length=255)
+    greeting: Optional[str] = Field(default=None, max_length=255)
+    timezone: Optional[str] = Field(default=None, max_length=64)
+    bot_name: Optional[str] = Field(default=None, max_length=50)
+    brand_color: Optional[str] = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
+    widget_language: Optional[Literal["en", "he", "ru"]] = None
+
+    @field_validator("timezone")
+    @classmethod
+    def known_timezone(cls, value):
+        if value is not None and value not in available_timezones():
+            raise ValueError("Unknown time zone, e.g. Asia/Jerusalem or Europe/Berlin")
+        return value
+
+
+class BookingStatusModel(BaseModel):
+    """Body of PATCH /api/business/bookings/{id}"""
+    status: Literal["new", "confirmed", "cancelled"]

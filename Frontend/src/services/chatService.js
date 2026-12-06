@@ -1,21 +1,25 @@
-import axios from "axios";
+import { api } from "./api";
 
-// Only the server URL lives here. The Gemini API key stays on the server.
-const api = axios.create({ baseURL: `${import.meta.env.VITE_API_URL}/api` });
-
+// The customers' public chat with one business (no login)
 class ChatService {
-  async createConversation() {
-    const response = await api.post("/conversations");
+  async getBusiness(slug) {
+    const response = await api.get(`/public/${slug}`);
+    return response.data; // { slug, name, greeting }
+  }
+
+  async createConversation(slug) {
+    const response = await api.post(`/public/${slug}/conversations`);
     return response.data; // { id, title, created_at }
   }
 
-  async sendMessage(conversationId, content) {
-    const response = await api.post(`/conversations/${conversationId}/messages`, { content });
-    return response.data; // { user_message, assistant_message }
+  async getMessages(slug, conversationId) {
+    const response = await api.get(`/public/${slug}/conversations/${conversationId}/messages`);
+    return response.data;
   }
 
-  getErrorMessage(err) {
-    return err.response?.data?.detail?.toString() || err.message || "Something went wrong";
+  async sendMessage(slug, conversationId, content) {
+    const response = await api.post(`/public/${slug}/conversations/${conversationId}/messages`, { content });
+    return response.data; // { user_message, assistant_message }
   }
 }
 

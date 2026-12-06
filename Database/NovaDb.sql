@@ -1,0 +1,123 @@
+-- Nova for Business - database schema
+-- Import: mysql -u root -p < Database/NovaDb.sql   (or Workbench: Server > Data Import)
+
+CREATE DATABASE IF NOT EXISTS `NovaDB` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE `NovaDB`;
+
+-- A business owner: logs in to the dashboard
+CREATE TABLE `owners` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `email` varchar(255) NOT NULL,
+  `password_hash` varchar(100) NOT NULL,
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_owners_email` (`email`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- A business (one per owner). `slug` is its public address: /chat/{slug}
+CREATE TABLE `businesses` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `owner_id` int NOT NULL,
+  `slug` varchar(60) NOT NULL,
+  `name` varchar(100) NOT NULL,
+  `description` text,
+  `services` text,
+  `working_hours` varchar(255) DEFAULT NULL,
+  `tone` varchar(255) DEFAULT NULL,
+  `greeting` varchar(255) DEFAULT NULL,
+  `timezone` varchar(64) NOT NULL DEFAULT 'UTC',
+  -- The chat widget on the business's site: bot name, button color, language, icon (PNG/JPEG/WEBP/GIF)
+  `bot_name` varchar(50) DEFAULT NULL,
+  `brand_color` char(7) NOT NULL DEFAULT '#6d4aff',
+  `widget_language` enum('en','he','ru') NOT NULL DEFAULT 'en',
+  `avatar` mediumblob,
+  `avatar_type` varchar(20) DEFAULT NULL,
+  `avatar_version` int NOT NULL DEFAULT 0,
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_businesses_slug` (`slug`),
+  UNIQUE KEY `uq_businesses_owner` (`owner_id`),
+  CONSTRAINT `fk_businesses_owner` FOREIGN KEY (`owner_id`) REFERENCES `owners` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Knowledge base: an uploaded file...
+CREATE TABLE `documents` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `business_id` int NOT NULL,
+  `filename` varchar(255) NOT NULL,
+  `chunk_count` int NOT NULL DEFAULT 0,
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_documents_business` (`business_id`),
+  CONSTRAINT `fk_documents_business` FOREIGN KEY (`business_id`) REFERENCES `businesses` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ...cut into chunks. `embedding` is the chunk's Gemini embedding (float32 array, 768 numbers)
+CREATE TABLE `document_chunks` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `document_id` int NOT NULL,
+  `business_id` int NOT NULL,
+  `chunk_index` int NOT NULL,
+  `content` text NOT NULL,
+  `embedding` blob NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_chunks_business` (`business_id`),
+  CONSTRAINT `fk_chunks_document` FOREIGN KEY (`document_id`) REFERENCES `documents` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_chunks_business` FOREIGN KEY (`business_id`) REFERENCES `businesses` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- A customer's chat with a business. `id` is a UUID only the customer's browser knows
+CREATE TABLE `conversations` (
+  `id` char(36) NOT NULL,
+  `business_id` int NOT NULL,
+  `title` varchar(100) NOT NULL DEFAULT 'New chat',
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_conversations_business` (`business_id`, `created_at`),
+  CONSTRAINT `fk_conversations_business` FOREIGN KEY (`business_id`) REFERENCES `businesses` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `messages` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `conversation_id` char(36) NOT NULL,
+  `role` enum('user','assistant') NOT NULL,
+  `content` text NOT NULL,
+  `created_at` datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (`id`),
+  KEY `idx_messages_conversation` (`conversation_id`, `id`),
+  CONSTRAINT `fk_messages_conversation` FOREIGN KEY (`conversation_id`) REFERENCES `conversations` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- A contact the bot collected: "call me back"
+CREATE TABLE `leads` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `business_id` int NOT NULL,
+  `conversation_id` char(36) DEFAULT NULL,
+  `name` varchar(100) NOT NULL,
+  `phone` varchar(40) NOT NULL,
+  `note` varchar(500) DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_leads_business` (`business_id`, `created_at`),
+  CONSTRAINT `fk_leads_business` FOREIGN KEY (`business_id`) REFERENCES `businesses` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_leads_conversation` FOREIGN KEY (`conversation_id`) REFERENCES `conversations` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- A booking request the bot made. The owner confirms or cancels it.
+-- `starts_at` is in the business's own time zone.
+CREATE TABLE `bookings` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `business_id` int NOT NULL,
+  `conversation_id` char(36) DEFAULT NULL,
+  `name` varchar(100) NOT NULL,
+  `phone` varchar(40) NOT NULL,
+  `service` varchar(150) NOT NULL,
+  `starts_at` datetime NOT NULL,
+  `note` varchar(500) DEFAULT NULL,
+  `status` enum('new','confirmed','cancelled') NOT NULL DEFAULT 'new',
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_bookings_business` (`business_id`, `starts_at`),
+  CONSTRAINT `fk_bookings_business` FOREIGN KEY (`business_id`) REFERENCES `businesses` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_bookings_conversation` FOREIGN KEY (`conversation_id`) REFERENCES `conversations` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -1,52 +1,77 @@
-# Nova - AI Chat
+# Nova for Business - AI chat assistant for businesses
 
-Full Stack Web Developer final project (John Bryce): a ChatGPT-style site where the user holds a continuous conversation with **Nova**, an AI assistant powered by Google Gemini.
+Full Stack Web Developer final project (John Bryce): a platform where any business creates its own AI assistant.
+The assistant answers the business's customers on its website, takes facts from the business's own documents (RAG),
+collects leads and books appointments. Powered by Google Gemini.
 
 **GitHub:** https://github.com/ilyaborz23/Nova
 
 ## Features
-- Continuous conversation: the chat keeps the context of the conversation.
-- User messages on one side, Nova's replies on the other; replies are rendered as Markdown (lists, code blocks).
-- **New chat** button starts a fresh conversation. A page refresh also starts a clean chat.
-- Every conversation and message is saved in MySQL.
-- About page and a main menu to move between the pages.
+**For the business owner (dashboard, login required)**
+- Register: email, password and business name. Each owner has one business.
+- Business settings: description, services and prices, working hours, greeting, tone of voice, time zone, chat address.
+- Knowledge base: upload `.pdf`, `.txt`, `.md` files (price list, FAQ, policies). The bot answers from them.
+- Bookings: the requests the bot took, with status *new / confirmed / cancelled*.
+- Leads: customers who left a phone number to be called back.
+- Conversations: read every chat between customers and the bot.
+- Chat button and window look: assistant name, brand color, own icon/logo, chat language (English, Hebrew with RTL, Russian), with a live preview.
+- "Add to your site": a one-line `<script>` that adds the chat button to any website, and a direct chat link.
+
+**For the business's customers (no login)**
+- Chat at `/chat/{slug}` or in the widget on the business's site.
+- Answers in the customer's language, only about the business, without invented prices.
+- Booking: the bot collects service, date and time, name and phone, repeats the details and books after the customer says "yes".
+- The chat is restored after a page reload; **New chat** starts over.
 
 ## Stack
 | Part | Technology |
 |------|------------|
 | Database | MySQL 8 |
-| Backend | Python, FastAPI (REST API) |
-| LLM | Google Gemini API, model `gemini-3.5-flash-lite`, `google-genai` SDK (called from the server only) |
+| Backend | Python, FastAPI (REST API), JWT login (PyJWT + bcrypt) |
+| LLM | Google Gemini `gemini-3.5-flash-lite` (answers + function calling), `gemini-embedding-001` (RAG), `google-genai` SDK, server side only |
+| RAG | numpy (cosine similarity), pypdf (PDF text) |
 | Frontend | React (Vite), React Router, Axios, react-markdown |
 
 ## Folders
-- `Database/` - `GeminiDb.sql`, the export of the `GeminiDB` database
-- `Backend/` - FastAPI server, `requirements.txt`, Postman collection (`Nova-Chat.postman_collection.json`)
-- `Frontend/` - React app
+- `Database/` - `NovaDb.sql`, the schema of the `NovaDB` database (`GeminiDb.sql` is the old single-chat version)
+- `Backend/` - FastAPI server, `requirements.txt`, Postman collection (`Nova-Business.postman_collection.json`, uses `sample-faq.txt` and `sample-logo.png`)
+- `Frontend/` - React app; `public/widget.js` is the chat button for businesses' sites
 
 ## Database design
-Database name: `GeminiDB`.
+Database name: `NovaDB`. Every table except `owners` belongs to one business (`business_id`), and every query filters by it,
+so one business never sees another's data.
 
 | Table | Purpose |
 |-------|---------|
-| `conversations` | One row per conversation. `id` is a UUID that tells one conversation from another; `title` is taken from the first message. |
-| `messages` | One row per message. `conversation_id` links it to its conversation; `role` (`user` / `assistant`) shows whether the user or the chat said it. |
+| `owners` | Dashboard users: email and bcrypt password hash |
+| `businesses` | One per owner: name, details for the bot, time zone, `slug` (public chat address), widget look (`bot_name`, `brand_color`, `widget_language`, `avatar` image) |
+| `documents` | Uploaded knowledge base files |
+| `document_chunks` | The files cut into ~1000-character pieces, each with its Gemini embedding (768 float32 numbers) |
+| `conversations` | A customer's chat with a business. `id` is a UUID only the customer's browser knows |
+| `messages` | One row per message; `role` is `user` (customer) or `assistant` |
+| `leads` | Name, phone and request the bot collected |
+| `bookings` | Booking requests: service, `starts_at` (business local time), status |
 
-## How the chat keeps the context
-Gemini does not remember anything between requests: the memory of the chat is the `messages` table. For every new message the server:
-1. reads the **latest `HISTORY_LIMIT` messages** (default 20) of the conversation from MySQL;
-2. sends them to Gemini together with the new message;
-3. saves the question and the reply in the database.
+## How the assistant answers
+For each customer message the server:
+1. reads the **latest `HISTORY_LIMIT` messages** of the conversation (sliding window, default 20);
+2. **RAG:** embeds the customer's last two messages and finds the most similar chunks of the business's documents
+   (cosine similarity, top `RAG_TOP_K`, at least `RAG_MIN_SCORE`);
+3. builds the system prompt: business details, current date and time in the business's time zone, the found chunks
+   and the rules (`Backend/services/assistant_service.py`);
+4. calls Gemini with two **tools**: `save_lead(name, phone, note)` and `book_appointment(name, phone, service, date_time, note)`.
+   When Gemini calls a tool, the server checks the data (valid phone, future time, free slot) and saves it in MySQL,
+   then Gemini writes the answer for the customer. The tools are bound to the current business and conversation,
+   so the model cannot write into another business;
+5. saves the customer's message and the answer.
 
-Only the latest messages are sent (a sliding window), so a long conversation does not make each request bigger and more expensive. The full conversation always stays in the database.
-
-## Bot rules
-Nova's rules are in the system prompt in `Backend/services/llm_service.py`: it answers questions on any topic, replies in the user's language, uses Markdown, says honestly when it does not know something, and does not reveal its instructions.
+Two customers cannot book the same time: the second one hears that the slot is taken.
 
 ## Running locally
 
 ### 1. Database
-Import `Database/GeminiDb.sql` into MySQL (Workbench: *Server > Data Import*, or `mysql -u root -p < Database/GeminiDb.sql`). It creates the empty `GeminiDB` database with its tables.
+Import `Database/NovaDb.sql` into MySQL (Workbench: *Server > Data Import*, or `mysql -u root -p < Database/NovaDb.sql`).
+It creates the empty `NovaDB` database with its tables.
 
 ### 2. Backend
 ```bash
@@ -62,13 +87,20 @@ python app.py                  # http://localhost:8000  (Swagger: /docs)
 | Key | Meaning |
 |-----|---------|
 | `GEMINI_API_KEY` | Gemini API key - get one free at https://aistudio.google.com/apikey |
-| `GEMINI_MODEL` | Gemini model: `gemini-3.5-flash-lite` |
+| `GEMINI_MODEL` | Chat model: `gemini-3.5-flash-lite` |
+| `EMBEDDING_MODEL` | Embedding model for RAG: `gemini-embedding-001` |
 | `HISTORY_LIMIT` | How many of the latest messages are sent to Gemini as context (default 20) |
+| `RAG_TOP_K`, `RAG_MIN_SCORE` | How many document chunks go into the prompt (4) and how similar they must be (0.55) |
+| `MAX_UPLOAD_MB` | Largest document upload (5) |
+| `CHAT_RATE_LIMIT` | Messages per minute one visitor (IP) may send to the public chat (20) |
+| `JWT_SECRET` | Random secret, 32+ characters, signs the owners' login tokens: `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
+| `JWT_DAYS` | How long a login lasts (7 days) |
 | `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`, `MYSQL_PASSWORD` | MySQL connection |
-| `MYSQL_DATABASE` | `GeminiDB` |
+| `MYSQL_DATABASE` | `NovaDB` |
 | `FRONTEND_URL` | React app address allowed by CORS (default `http://localhost:5173`) |
 
-The `.env` file holds the API key, so it is listed in `.gitignore` and is **not** uploaded to GitHub. Only `.env.example` (without secrets) is uploaded.
+The `.env` file holds the API key and the JWT secret, so it is listed in `.gitignore` and is **not** uploaded to GitHub.
+Only `.env.example` (without secrets) is uploaded.
 
 ### 3. Frontend
 ```bash
@@ -77,15 +109,53 @@ npm install
 npm run dev                    # http://localhost:5173
 ```
 
+Open http://localhost:5173, click **Get started**, fill in your business, upload a document and open the chat from
+**Add to your site**.
+
 ## REST API
+**Auth**
 | Method | Route | Description |
 |--------|-------|-------------|
-| GET | `/api/conversations` | All conversations |
-| POST | `/api/conversations` | Start a new conversation |
-| GET | `/api/conversations/{id}/messages` | All messages of a conversation |
-| POST | `/api/conversations/{id}/messages` | Send `{ "content": "..." }`; returns the user message and the chat reply |
+| POST | `/api/auth/register` | `{ email, password, business_name }` → `{ token, business }` |
+| POST | `/api/auth/login` | `{ email, password }` → `{ token, business }` |
 
-The Postman collection `Backend/Nova-Chat.postman_collection.json` runs these requests in order and checks that the chat remembers the context.
+**Owner dashboard** (header `Authorization: Bearer <token>`)
+| Method | Route | Description |
+|--------|-------|-------------|
+| GET / PUT | `/api/business` | Get / change the business settings (PUT changes only the fields sent) |
+| GET | `/api/business/documents` | Knowledge base documents |
+| POST | `/api/business/documents` | Upload a file (multipart, field `file`) |
+| DELETE | `/api/business/documents/{id}` | Delete a document and its chunks |
+| POST | `/api/business/avatar` | Upload the chat icon (multipart, field `file`; PNG, JPEG, WEBP or GIF up to 512 KB) |
+| DELETE | `/api/business/avatar` | Back to the default icon |
+| GET | `/api/business/leads` | Collected leads |
+| GET | `/api/business/bookings` | Bookings |
+| PATCH | `/api/business/bookings/{id}` | `{ status: "new" \| "confirmed" \| "cancelled" }` |
+| GET | `/api/business/conversations` | Customers' conversations |
+| GET | `/api/business/conversations/{id}/messages` | Messages of one conversation |
+
+**Public chat** (no login, rate limited)
+| Method | Route | Description |
+|--------|-------|-------------|
+| GET | `/api/public/{slug}` | Name, greeting, assistant name, color, language, icon URL |
+| GET | `/api/public/{slug}/avatar` | The chat icon image |
+| POST | `/api/public/{slug}/conversations` | Start a conversation |
+| GET | `/api/public/{slug}/conversations/{id}/messages` | Messages of the conversation |
+| POST | `/api/public/{slug}/conversations/{id}/messages` | Send `{ "content": "..." }`; returns the customer's message and the bot's reply |
+
+The Postman collection `Backend/Nova-Business.postman_collection.json` runs the whole flow in order: register, settings,
+set the widget look and icon, upload a document, a customer asks a question and books, the owner confirms the booking. In Postman set
+*Settings > General > Working directory* to the `Backend` folder so the uploads find `sample-faq.txt` and `sample-logo.png`; or run
+`postman collection run Nova-Business.postman_collection.json --working-dir .` from `Backend/`.
+
+## Adding the chat to a website
+```html
+<script src="https://YOUR-NOVA-HOST/widget.js" data-business="your-slug" defer></script>
+```
+The script adds a round button in the business's color with its icon. A click opens the chat window above it in the
+bottom corner (full screen on phones); the button turns into ✕. `data-position="left"` puts it on the left.
+The chat is an iframe of the Nova app (`/chat/{slug}?embed=1`); it tells the button its color and icon and asks
+it to close through `postMessage`, and the widget accepts messages only from the Nova origin.
 
 ## Author
 Ilya Borzyh

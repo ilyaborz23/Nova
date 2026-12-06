@@ -1,0 +1,99 @@
+import secrets
+from mysql.connector import IntegrityError
+from utils.auth import check_password, hash_password
+from utils.text_tools import make_slug
+
+BUSINESS_FIELDS = (
+    "id, slug, name, description, services, working_hours, tone, greeting, timezone, "
+    "bot_name, brand_color, widget_language, avatar_version, (avatar IS NOT NULL) AS has_avatar, created_at"
+)
+
+
+class EmailTakenError(Exception):
+    pass
+
+
+class SlugTakenError(Exception):
+    pass
+
+
+class BusinessLogic:
+    """Owners (login) and their businesses."""
+
+    def __init__(self, dal):
+        self.dal = dal
+
+    def register(self, email, password, business_name):
+        """Creates the owner and their business. Returns the business."""
+        try:
+            owner_id = self.dal.execute(
+                "INSERT INTO owners (email, password_hash) VALUES (%s, %s)",
+                (email.lower(), hash_password(password)),
+            )
+        except IntegrityError:
+            raise EmailTakenError()
+        business_id = self.dal.execute(
+            "INSERT INTO businesses (owner_id, slug, name) VALUES (%s, %s, %s)",
+            (owner_id, self._free_slug(business_name), business_name),
+        )
+        return owner_id, self.get_business(business_id)
+
+    def login(self, email, password):
+        """(owner_id, business) if the email and password are right, else None."""
+        owner = self.dal.get_scalar(
+            "SELECT o.id, o.password_hash, b.id AS business_id FROM owners o "
+            "JOIN businesses b ON b.owner_id = o.id WHERE o.email = %s",
+            (email.lower(),),
+        )
+        if not owner or not check_password(password, owner["password_hash"]):
+            return None
+        return owner["id"], self.get_business(owner["business_id"])
+
+    def get_business(self, business_id):
+        return self.dal.get_scalar(f"SELECT {BUSINESS_FIELDS} FROM businesses WHERE id = %s", (business_id,))
+
+    def get_by_slug(self, slug):
+        return self.dal.get_scalar(f"SELECT {BUSINESS_FIELDS} FROM businesses WHERE slug = %s", (slug,))
+
+    def update_business(self, business_id, fields):
+        """Saves the settings the owner changed. `fields` holds only allowed columns."""
+        if "slug" in fields and self._slug_owner(fields["slug"]) not in (None, business_id):
+            raise SlugTakenError()
+        if fields:
+            columns = ", ".join(f"{name} = %s" for name in fields)
+            self.dal.execute(
+                f"UPDATE businesses SET {columns} WHERE id = %s", (*fields.values(), business_id)
+            )
+        return self.get_business(business_id)
+
+    # ---------- widget icon ----------
+
+    def set_avatar(self, business_id, data, content_type):
+        self.dal.execute(
+            "UPDATE businesses SET avatar = %s, avatar_type = %s, avatar_version = avatar_version + 1 WHERE id = %s",
+            (data, content_type, business_id),
+        )
+        return self.get_business(business_id)
+
+    def delete_avatar(self, business_id):
+        self.dal.execute(
+            "UPDATE businesses SET avatar = NULL, avatar_type = NULL, avatar_version = avatar_version + 1 WHERE id = %s",
+            (business_id,),
+        )
+        return self.get_business(business_id)
+
+    def get_avatar(self, slug):
+        """(bytes, content type) of the business's icon, or None."""
+        row = self.dal.get_scalar("SELECT avatar, avatar_type FROM businesses WHERE slug = %s", (slug,))
+        return (row["avatar"], row["avatar_type"]) if row and row["avatar"] else None
+
+    def _slug_owner(self, slug):
+        row = self.dal.get_scalar("SELECT id FROM businesses WHERE slug = %s", (slug,))
+        return row["id"] if row else None
+
+    def _free_slug(self, name):
+        base = make_slug(name) or "business"
+        slug = base
+        while self._slug_owner(slug) is not None:
+            slug = f"{base}-{secrets.token_hex(3)}"
+        return slug

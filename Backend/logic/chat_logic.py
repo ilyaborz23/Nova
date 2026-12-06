@@ -1,27 +1,33 @@
 import uuid
 from utils.app_config import AppConfig
-from utils.dal import DAL
 
 
 class ChatLogic:
-    """Business logic for conversations and messages."""
+    """Conversations and messages. Every query is limited to one business."""
 
-    def __init__(self):
-        self.dal = DAL()
+    def __init__(self, dal):
+        self.dal = dal
 
-    def create_conversation(self):
+    def create_conversation(self, business_id):
         conversation_id = str(uuid.uuid4())
-        self.dal.execute("INSERT INTO conversations (id) VALUES (%s)", (conversation_id,))
-        return self.get_conversation(conversation_id)
+        self.dal.execute(
+            "INSERT INTO conversations (id, business_id) VALUES (%s, %s)", (conversation_id, business_id)
+        )
+        return self.get_conversation(business_id, conversation_id)
 
-    def get_all_conversations(self):
+    def get_conversations(self, business_id):
+        """The business's conversations, newest first, with their message count."""
         return self.dal.get_table(
-            "SELECT id, title, created_at FROM conversations ORDER BY created_at DESC"
+            "SELECT c.id, c.title, c.created_at, COUNT(m.id) AS message_count "
+            "FROM conversations c LEFT JOIN messages m ON m.conversation_id = c.id "
+            "WHERE c.business_id = %s GROUP BY c.id ORDER BY c.created_at DESC LIMIT 200",
+            (business_id,),
         )
 
-    def get_conversation(self, conversation_id):
+    def get_conversation(self, business_id, conversation_id):
         return self.dal.get_scalar(
-            "SELECT id, title, created_at FROM conversations WHERE id = %s", (conversation_id,)
+            "SELECT id, title, created_at FROM conversations WHERE id = %s AND business_id = %s",
+            (conversation_id, business_id),
         )
 
     def get_messages(self, conversation_id):
@@ -65,6 +71,3 @@ class ChatLogic:
             "UPDATE conversations SET title = %s WHERE id = %s AND title = 'New chat'",
             (title, conversation_id),
         )
-
-    def close(self):
-        self.dal.close()

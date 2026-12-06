@@ -1,17 +1,19 @@
+import { Link } from "react-router-dom";
 import Logo from "../Logo/Logo";
 import "./About.css";
 
 const steps = [
-  { title: "You write", text: "Type a message on the home page and press Enter." },
-  { title: "The server asks Gemini", text: "The FastAPI server sends your message together with the whole conversation to Gemini, so Nova keeps the context." },
-  { title: "Saved and shown", text: "The question and the answer are saved in MySQL and appear in the chat." },
+  { title: "Tell Nova about your business", text: "Fill in your services, prices and working hours, and upload your price list, FAQ or policies." },
+  { title: "Add the chat to your site", text: "One line of code adds a chat button to your website. Or share a direct link in Instagram and WhatsApp." },
+  { title: "Customers get answers 24/7", text: "Nova answers from your documents only, in the customer's language, and never makes up prices." },
+  { title: "You get leads and bookings", text: "Nova collects phone numbers and books appointments. You see them in your dashboard and confirm." },
 ];
 
 const stack = [
   { icon: "⚛️", name: "React", text: "Vite, React Router, Axios" },
-  { icon: "🐍", name: "FastAPI", text: "Python REST API" },
-  { icon: "🤖", name: "Gemini", text: "Google Gemini API, server side only" },
-  { icon: "🗄️", name: "MySQL", text: "Every conversation and message" },
+  { icon: "🐍", name: "FastAPI", text: "Python REST API, JWT login" },
+  { icon: "🤖", name: "Gemini", text: "Answers, function calling and embeddings" },
+  { icon: "🗄️", name: "MySQL", text: "Businesses, knowledge base, chats, leads, bookings" },
 ];
 
 export default function About() {
@@ -22,9 +24,13 @@ export default function About() {
           <Logo size={96} animated className="sparkle" />
           <h1>Nova</h1>
           <p>
-            Your AI chat assistant, powered by Google Gemini.
-            Ask, follow up, and start a new chat whenever you like.
+            An AI assistant for your business. It answers your customers on your website
+            day and night, collects leads and books appointments.
           </p>
+          <div className="cta">
+            <Link className="primary" to="/register">Create your assistant</Link>
+            <Link className="secondary" to="/login">Log in</Link>
+          </div>
         </header>
 
         <section>

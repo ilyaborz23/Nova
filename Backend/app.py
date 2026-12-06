@@ -3,12 +3,15 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from mysql.connector import Error as MySQLError
-from routes.conversations_routes import router as conversations_router
+from routes.auth_routes import router as auth_router
+from routes.business_routes import router as business_router
+from routes.public_routes import router as public_router
 from utils.app_config import AppConfig
 
-app = FastAPI(title="ChatGPT Clone API")
+app = FastAPI(title="Nova for Business API")
 
-# Allow the React app (another port) to call this API
+# Allow the React app (another port) to call this API.
+# The chat widget on customers' sites is an iframe of the React app, so this is the only origin.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[AppConfig.frontend_url],
@@ -16,7 +19,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(conversations_router)
+app.include_router(auth_router)
+app.include_router(business_router)
+app.include_router(public_router)
 
 
 @app.exception_handler(MySQLError)
@@ -26,7 +31,7 @@ def mysql_error_handler(request: Request, err: MySQLError):
 
 @app.get("/")
 def home():
-    return {"message": "Gemini Clone API is running. Docs: /docs"}
+    return {"message": "Nova for Business API is running. Docs: /docs"}
 
 
 if __name__ == "__main__":

@@ -1,0 +1,39 @@
+.Auth {
+  height: 100%;
+  overflow-y: auto;
+  display: grid;
+  place-items: center;
+  padding: 32px 16px;
+}
+
+.Auth .card {
+  width: min(400px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 32px 28px;
+}
+
+.Auth .logo {
+  margin: 0 auto;
+}
+
+.Auth h1 {
+  margin: 0 0 6px;
+  font-size: 1.35rem;
+  text-align: center;
+}
+
+.Auth .switch {
+  margin: 4px 0 0;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.Auth .switch a {
+  color: var(--accent);
+}

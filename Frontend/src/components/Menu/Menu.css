@@ -1,5 +1,5 @@
 .Menu {
-  max-width: 900px;
+  max-width: 1100px;
   margin: 0 auto;
   padding: 12px 20px;
   display: flex;
@@ -49,4 +49,29 @@
 .Menu .links {
   display: flex;
   gap: 4px;
+}
+
+.Menu .links {
+  align-items: center;
+}
+
+.Menu .logout {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-weight: 500;
+}
+
+.Menu .logout:hover {
+  color: var(--text);
+  background: var(--hover);
+}
+
+.Menu .links a.cta,
+.Menu .links a.cta:hover,
+.Menu .links a.cta.active {
+  color: #fff;
+  background: var(--gemini-gradient);
 }
