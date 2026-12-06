@@ -46,7 +46,7 @@ Nova's rules are in the system prompt in `Backend/services/llm_service.py`: it a
 ## Running locally
 
 ### 1. Database
-Import `Database/GeminiDb.sql` into MySQL (Workbench: *Server > Data Import*, or `mysql -u root -p < Database/GeminiDb.sql`). It creates the `GeminiDB` database with sample data.
+Import `Database/GeminiDb.sql` into MySQL (Workbench: *Server > Data Import*, or `mysql -u root -p < Database/GeminiDb.sql`). It creates the empty `GeminiDB` database with its tables.
 
 ### 2. Backend
 ```bash
