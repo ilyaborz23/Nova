@@ -96,14 +96,41 @@
       "request": {
         "method": "GET",
         "url": "{{baseUrl}}/api/conversations/{{conversationId}}/messages"
-      }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "const messages = pm.response.json();",
+              "pm.test('All 4 messages are saved in the database', () => pm.expect(messages.length).to.eql(4));",
+              "pm.test('Roles alternate user / assistant', () => pm.expect(messages.map(m => m.role)).to.eql(['user', 'assistant', 'user', 'assistant']));",
+              "pm.test('Every message belongs to this conversation', () => messages.forEach(m => pm.expect(m.conversation_id).to.eql(pm.collectionVariables.get('conversationId'))));"
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "Get all conversations",
       "request": {
         "method": "GET",
         "url": "{{baseUrl}}/api/conversations"
-      }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "pm.test('The new conversation is in the list', () => pm.expect(pm.response.json().map(c => c.id)).to.include(pm.collectionVariables.get('conversationId')));"
+            ]
+          }
+        }
+      ]
     }
   ]
 }
