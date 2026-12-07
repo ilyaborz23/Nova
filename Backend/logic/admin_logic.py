@@ -1,3 +1,22 @@
+from datetime import timedelta
+
+# Admins also own a business row (registration makes one), but they are not customers of Nova:
+# their businesses are left out of the admin panel's lists, totals and charts.
+CUSTOMER_BUSINESSES = (
+    "(SELECT cb.id FROM businesses cb JOIN owners co ON co.id = cb.owner_id WHERE co.is_admin = 0)"
+)
+
+# What the activity chart can count per day: (table, date column, condition, business id column)
+ACTIVITY_METRICS = {
+    "messages": ("messages m JOIN conversations c ON c.id = m.conversation_id", "m.created_at", "m.role = 'user'",
+                 "c.business_id"),
+    "conversations": ("conversations c", "c.created_at", "1 = 1", "c.business_id"),
+    "leads": ("leads c", "c.created_at", "1 = 1", "c.business_id"),
+    "bookings": ("bookings c", "c.created_at", "1 = 1", "c.business_id"),
+    "businesses": ("businesses c", "c.created_at", "1 = 1", "c.id"),
+}
+
+
 class AdminLogic:
     """The Nova platform admin: every business on the platform, not just one."""
 
@@ -5,24 +24,29 @@ class AdminLogic:
         self.dal = dal
 
     def get_stats(self):
-        """Totals of the whole platform, and how many of them came in the last 7 days."""
+        """Totals of the platform's customer businesses, and how many of them came in the last 7 days."""
+        mine = f"business_id IN {CUSTOMER_BUSINESSES}"
         return self.dal.get_scalar(
             "SELECT "
-            "(SELECT COUNT(*) FROM businesses) AS businesses, "
-            "(SELECT COUNT(*) FROM businesses WHERE is_active = 0) AS blocked, "
-            "(SELECT COUNT(*) FROM businesses WHERE created_at >= NOW() - INTERVAL 7 DAY) AS businesses_7d, "
-            "(SELECT COUNT(*) FROM conversations) AS conversations, "
-            "(SELECT COUNT(*) FROM conversations WHERE created_at >= NOW() - INTERVAL 7 DAY) AS conversations_7d, "
-            "(SELECT COUNT(*) FROM messages WHERE role = 'user') AS customer_messages, "
-            "(SELECT COUNT(*) FROM messages WHERE role = 'user' AND created_at >= NOW() - INTERVAL 7 DAY) "
+            f"(SELECT COUNT(*) FROM businesses WHERE id IN {CUSTOMER_BUSINESSES}) AS businesses, "
+            f"(SELECT COUNT(*) FROM businesses WHERE id IN {CUSTOMER_BUSINESSES} AND is_active = 0) AS blocked, "
+            f"(SELECT COUNT(*) FROM businesses WHERE id IN {CUSTOMER_BUSINESSES} "
+            "  AND created_at >= NOW() - INTERVAL 7 DAY) AS businesses_7d, "
+            f"(SELECT COUNT(*) FROM conversations WHERE {mine}) AS conversations, "
+            f"(SELECT COUNT(*) FROM conversations WHERE {mine} AND created_at >= NOW() - INTERVAL 7 DAY) "
+            "  AS conversations_7d, "
+            "(SELECT COUNT(*) FROM messages m JOIN conversations c ON c.id = m.conversation_id "
+            f"  WHERE m.role = 'user' AND c.{mine}) AS customer_messages, "
+            "(SELECT COUNT(*) FROM messages m JOIN conversations c ON c.id = m.conversation_id "
+            f"  WHERE m.role = 'user' AND c.{mine} AND m.created_at >= NOW() - INTERVAL 7 DAY) "
             "  AS customer_messages_7d, "
-            "(SELECT COUNT(*) FROM leads) AS leads, "
-            "(SELECT COUNT(*) FROM bookings) AS bookings, "
-            "(SELECT COUNT(*) FROM documents) AS documents"
+            f"(SELECT COUNT(*) FROM leads WHERE {mine}) AS leads, "
+            f"(SELECT COUNT(*) FROM bookings WHERE {mine}) AS bookings, "
+            f"(SELECT COUNT(*) FROM documents WHERE {mine}) AS documents"
         )
 
     def get_businesses(self):
-        """Every business with its owner and how much it uses the bot."""
+        """Every customer business (not the admins') with its owner and how much it uses the bot."""
         return self.dal.get_table(
             "SELECT b.id, b.name, b.slug, b.is_active, b.created_at, o.email AS owner_email, o.is_admin, "
             "(SELECT COUNT(*) FROM conversations c WHERE c.business_id = b.id) AS conversations, "
@@ -33,7 +57,7 @@ class AdminLogic:
             "(SELECT COUNT(*) FROM leads l WHERE l.business_id = b.id) AS leads, "
             "(SELECT COUNT(*) FROM bookings k WHERE k.business_id = b.id) AS bookings, "
             "(SELECT COUNT(*) FROM documents d WHERE d.business_id = b.id) AS documents "
-            "FROM businesses b JOIN owners o ON o.id = b.owner_id "
+            "FROM businesses b JOIN owners o ON o.id = b.owner_id WHERE o.is_admin = 0 "
             "ORDER BY b.created_at DESC"
         )
 
@@ -50,3 +74,76 @@ class AdminLogic:
     def delete_business(self, owner_id):
         """Deletes the owner; their business and all its data go with it (ON DELETE CASCADE)."""
         self.dal.execute("DELETE FROM owners WHERE id = %s", (owner_id,))
+
+    # ---------- activity by day (charts) ----------
+
+    def get_activity(self, days, business_id=None):
+        """Per-day counts for the last `days` days (today included), zeros on quiet days:
+        {"days": ["2026-12-01", ...], "messages": [3, 0, ...], "conversations": [...], ...}.
+        With `business_id`, only that business (and no "businesses" series)."""
+        # "Today" comes from MySQL, the same clock that wrote created_at
+        today = self.dal.get_scalar("SELECT CURDATE() AS today")["today"]
+        first = today - timedelta(days=days - 1)
+        result = {"days": [(first + timedelta(days=i)).isoformat() for i in range(days)]}
+        for metric, (source, column, condition, business_column) in ACTIVITY_METRICS.items():
+            if business_id is not None and metric == "businesses":
+                continue
+            where = f"{condition} AND {column} >= %s"
+            params = [first]
+            if business_id is not None:
+                where += f" AND {business_column} = %s"
+                params.append(business_id)
+            else:
+                where += f" AND {business_column} IN {CUSTOMER_BUSINESSES}"
+            rows = self.dal.get_table(
+                f"SELECT DATE({column}) AS day, COUNT(*) AS n FROM {source} WHERE {where} GROUP BY day",
+                tuple(params),
+            )
+            counts = {r["day"].isoformat(): r["n"] for r in rows}
+            result[metric] = [counts.get(d, 0) for d in result["days"]]
+        return result
+
+    # ---------- one business, in detail ----------
+
+    def get_business_details(self, business_id):
+        business = self.dal.get_scalar(
+            "SELECT b.id, b.name, b.slug, b.description, b.services, b.working_hours, b.tone, b.greeting, "
+            "b.timezone, b.bot_name, b.brand_color, b.widget_language, b.is_active, b.created_at, "
+            "o.email AS owner_email, o.is_admin "
+            "FROM businesses b JOIN owners o ON o.id = b.owner_id WHERE b.id = %s",
+            (business_id,),
+        )
+        if not business:
+            return None
+        business["documents"] = self.dal.get_table(
+            "SELECT id, filename, chunk_count, created_at FROM documents WHERE business_id = %s ORDER BY created_at DESC",
+            (business_id,),
+        )
+        business["conversations"] = self.dal.get_table(
+            "SELECT c.id, c.title, c.created_at, COUNT(m.id) AS message_count, MAX(m.created_at) AS last_message_at "
+            "FROM conversations c LEFT JOIN messages m ON m.conversation_id = c.id "
+            "WHERE c.business_id = %s GROUP BY c.id "
+            "ORDER BY COALESCE(MAX(m.created_at), c.created_at) DESC LIMIT 20",
+            (business_id,),
+        )
+        business["totals"] = self.dal.get_scalar(
+            "SELECT "
+            "(SELECT COUNT(*) FROM conversations WHERE business_id = %s) AS conversations, "
+            "(SELECT COUNT(*) FROM messages m JOIN conversations c ON c.id = m.conversation_id "
+            "  WHERE c.business_id = %s AND m.role = 'user') AS customer_messages, "
+            "(SELECT COUNT(*) FROM leads WHERE business_id = %s) AS leads, "
+            "(SELECT COUNT(*) FROM bookings WHERE business_id = %s) AS bookings",
+            (business_id,) * 4,
+        )
+        return business
+
+    def get_conversation_messages(self, business_id, conversation_id):
+        """Messages of one conversation, or None if it is not this business's."""
+        if not self.dal.get_scalar(
+            "SELECT id FROM conversations WHERE id = %s AND business_id = %s", (conversation_id, business_id)
+        ):
+            return None
+        return self.dal.get_table(
+            "SELECT id, role, content, created_at FROM messages WHERE conversation_id = %s ORDER BY id",
+            (conversation_id,),
+        )

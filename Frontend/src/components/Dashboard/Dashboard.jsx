@@ -18,6 +18,7 @@ export default function Dashboard() {
 
   if (isChecking) return <div className="Dashboard loading">Loading…</div>;
   if (!business) return <Navigate to="/login" />;
+  if (business.is_admin) return <Navigate to="/admin" />; // admins have the admin panel instead
 
   return (
     <div className="Dashboard">

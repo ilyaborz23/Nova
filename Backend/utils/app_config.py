@@ -29,6 +29,9 @@ class AppConfig:
     jwt_secret = os.getenv("JWT_SECRET")
     jwt_days = int(os.getenv("JWT_DAYS", "7"))
 
+    # Encrypts the owners' two-factor secrets in the DB (a Fernet key). Changing it turns off everyone's 2FA setup.
+    totp_encryption_key = os.getenv("TOTP_ENCRYPTION_KEY")
+
     mysql_host = os.getenv("MYSQL_HOST", "localhost")
     mysql_port = int(os.getenv("MYSQL_PORT", "3306"))
     mysql_user = os.getenv("MYSQL_USER", "root")

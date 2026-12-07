@@ -17,9 +17,20 @@ collects leads and books appointments. Powered by Google Gemini.
 - Chat button and window look: assistant name, brand color, own icon/logo, chat language (English, Hebrew with RTL, Russian), with a live preview.
 - "Add to your site": a one-line `<script>` that adds the chat button to any website, and a direct chat link.
 
+**Two-factor login (required for Nova admins)**
+- Business owners log in with email and password. A Nova admin is also asked for a 6-digit code
+  from an authenticator app (Google / Microsoft Authenticator).
+- First login: scan a QR code, type the first code, save 10 one-time recovery codes (shown once).
+- A code works only once; 5 wrong codes lock the code step for 5 minutes; password tries are limited too.
+- Lost phone: log in with a recovery code. Lost both: `python reset_2fa.py <email>` in `Backend/`,
+  then scan a new QR code at the next login.
+
 **For the Nova platform admin (`/admin`, admins only)**
-- Platform totals: businesses (new this week, blocked), conversations, customer messages, leads, bookings, documents.
+- Stat cards: platform totals with a 14-day sparkline and the change against the week before.
+- Activity chart: customer messages, conversations, leads, bookings or new businesses per day for 30 days
+  (hover or arrow keys for a day, or switch to a table).
 - Every business with its owner's email, usage and last activity; search by name, address or email.
+- Click a business: its settings, documents, its own activity chart and its latest conversations to read.
 - Block a business (its chat stops and the owner cannot log in) or unblock it; delete a business with all its data.
 - An admin's own business cannot be blocked or deleted.
 
@@ -102,6 +113,7 @@ python app.py                  # http://localhost:8000  (Swagger: /docs)
 | `CHAT_RATE_LIMIT` | Messages per minute one visitor (IP) may send to the public chat (20) |
 | `JWT_SECRET` | Random secret, 32+ characters, signs the owners' login tokens: `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
 | `JWT_DAYS` | How long a login lasts (7 days) |
+| `TOTP_ENCRYPTION_KEY` | Encrypts the two-factor secrets in the DB. Generate once: `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`. Changing it breaks everyone's 2FA (reset them) |
 | `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`, `MYSQL_PASSWORD` | MySQL connection |
 | `MYSQL_DATABASE` | `NovaDB` |
 | `FRONTEND_URL` | React app address allowed by CORS (default `http://localhost:5173`) |
@@ -130,7 +142,12 @@ Open http://localhost:5173, click **Get started**, fill in your business, upload
 | Method | Route | Description |
 |--------|-------|-------------|
 | POST | `/api/auth/register` | `{ email, password, business_name }` → `{ token, business }` |
-| POST | `/api/auth/login` | `{ email, password }` → `{ token, business }` |
+| POST | `/api/auth/login` | `{ email, password }` → `{ token, business }`; for an admin `{ mfa_token, mfa: "setup" \| "verify" }` |
+| POST | `/api/auth/2fa/setup` | Admins (header: the `mfa_token`) → `{ secret, otpauth_uri, qr_svg }` to scan |
+| POST | `/api/auth/2fa/enable` | `{ code }` → `{ token, business, recovery_codes }`: 2FA is on, logged in |
+| POST | `/api/auth/2fa/verify` | `{ code }` or `{ recovery_code }` → `{ token, business, recovery_codes_left }` |
+
+The `mfa_token` lasts 10 minutes and opens only the `/2fa` routes; the dashboard needs the final `token`.
 
 **Owner dashboard** (header `Authorization: Bearer <token>`)
 | Method | Route | Description |
@@ -151,7 +168,11 @@ Open http://localhost:5173, click **Get started**, fill in your business, upload
 | Method | Route | Description |
 |--------|-------|-------------|
 | GET | `/api/admin/stats` | Platform totals and the last 7 days |
+| GET | `/api/admin/activity?days=30` | Per-day counts of the platform: messages, conversations, leads, bookings, new businesses |
 | GET | `/api/admin/businesses` | Every business with its owner and usage |
+| GET | `/api/admin/businesses/{id}` | One business: settings, documents, latest conversations, totals |
+| GET | `/api/admin/businesses/{id}/activity?days=30` | Per-day counts of one business |
+| GET | `/api/admin/businesses/{id}/conversations/{conversation_id}/messages` | Read one of its conversations |
 | PATCH | `/api/admin/businesses/{id}` | `{ is_active: false }` blocks, `true` unblocks |
 | DELETE | `/api/admin/businesses/{id}` | Delete the business, its owner and all its data |
 

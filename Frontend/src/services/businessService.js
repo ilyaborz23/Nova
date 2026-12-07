@@ -2,14 +2,30 @@ import { api } from "./api";
 
 // The owner's dashboard (needs login)
 class BusinessService {
+  // Email + password -> { token, business } for an owner,
+  // or { mfa_token, mfa: "setup" | "verify" } for a Nova admin (two-factor login comes next)
   async register(email, password, businessName) {
     const response = await api.post("/auth/register", { email, password, business_name: businessName });
-    return response.data; // { token, business }
+    return response.data;
   }
 
   async login(email, password) {
     const response = await api.post("/auth/login", { email, password });
-    return response.data; // { token, business }
+    return response.data;
+  }
+
+  // Admins' two-factor login, with the short mfa token from the password step
+  async twoFactorSetup(mfaToken) {
+    return (await api.post("/auth/2fa/setup", null, mfaHeader(mfaToken))).data; // { secret, otpauth_uri, qr_svg }
+  }
+
+  async twoFactorEnable(mfaToken, code) {
+    return (await api.post("/auth/2fa/enable", { code }, mfaHeader(mfaToken))).data; // { token, business, recovery_codes }
+  }
+
+  async twoFactorVerify(mfaToken, { code, recoveryCode }) {
+    const body = recoveryCode ? { recovery_code: recoveryCode } : { code };
+    return (await api.post("/auth/2fa/verify", body, mfaHeader(mfaToken))).data; // { token, business, recovery_codes_left }
   }
 
   async getBusiness() {
@@ -63,6 +79,10 @@ class BusinessService {
   async getConversationMessages(id) {
     return (await api.get(`/business/conversations/${id}/messages`)).data;
   }
+}
+
+function mfaHeader(mfaToken) {
+  return { headers: { Authorization: `Bearer ${mfaToken}` } };
 }
 
 export const businessService = new BusinessService();

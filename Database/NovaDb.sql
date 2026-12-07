@@ -11,9 +11,25 @@ CREATE TABLE `owners` (
   `password_hash` varchar(100) NOT NULL,
   -- A Nova platform admin: sees every business in /admin. Set with: python make_admin.py <email>
   `is_admin` tinyint(1) NOT NULL DEFAULT 0,
+  -- Two-factor login (authenticator app). `totp_secret` is encrypted with TOTP_ENCRYPTION_KEY.
+  -- `totp_last_step`: the last 30-second step whose code was used, so a code works only once.
+  `totp_secret` varchar(255) DEFAULT NULL,
+  `totp_enabled` tinyint(1) NOT NULL DEFAULT 0,
+  `totp_last_step` bigint DEFAULT NULL,
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_owners_email` (`email`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- One-time recovery codes for a lost phone (stored as HMAC-SHA256, never in plain text)
+CREATE TABLE `recovery_codes` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `owner_id` int NOT NULL,
+  `code_hash` char(64) NOT NULL,
+  `used_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_recovery_owner` (`owner_id`),
+  CONSTRAINT `fk_recovery_owner` FOREIGN KEY (`owner_id`) REFERENCES `owners` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- A business (one per owner). `slug` is its public address: /chat/{slug}

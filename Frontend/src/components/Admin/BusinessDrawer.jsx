@@ -1,0 +1,174 @@
+import { useEffect, useState } from "react";
+import Markdown from "react-markdown";
+import { adminService } from "../../services/adminService";
+import { getErrorMessage } from "../../services/api";
+import { formatDate } from "../../services/businessService";
+import { ActivityChart } from "./charts";
+import { METRICS } from "./metrics";
+
+const LANGUAGES = { en: "English", he: "Hebrew", ru: "Russian" };
+const ROLE_NAMES = { user: "Customer", assistant: "Bot", owner: "Team" };
+
+// One business in detail: opens from the side when the admin clicks a row
+export default function BusinessDrawer({ businessId, onClose, onToggleActive, onDelete, busy }) {
+  const [business, setBusiness] = useState(null);
+  const [activity, setActivity] = useState(null);
+  const [openChat, setOpenChat] = useState(null);
+  const [messages, setMessages] = useState({});
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    Promise.all([adminService.getBusiness(businessId), adminService.getBusinessActivity(businessId)])
+      .then(([b, a]) => {
+        setBusiness(b);
+        setActivity(a);
+      })
+      .catch((err) => setError(getErrorMessage(err)));
+  }, [businessId]);
+
+  useEffect(() => {
+    const onKey = (e) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  function toggleChat(id) {
+    setOpenChat((current) => (current === id ? null : id));
+    if (!messages[id]) {
+      adminService
+        .getConversationMessages(businessId, id)
+        .then((list) => setMessages((prev) => ({ ...prev, [id]: list })))
+        .catch((err) => setError(getErrorMessage(err)));
+    }
+  }
+
+  const settings = business && [
+    ["Description", business.description],
+    ["Services and prices", business.services],
+    ["Working hours", business.working_hours],
+    ["Time zone", business.timezone],
+    ["Tone", business.tone],
+    ["Greeting", business.greeting],
+    ["Assistant name", business.bot_name],
+    ["Chat language", LANGUAGES[business.widget_language]],
+  ];
+
+  return (
+    <div className="drawer-backdrop" onClick={onClose}>
+      <div className="drawer" role="dialog" aria-modal="true" aria-label="Business details"
+             onClick={(e) => e.stopPropagation()}>
+        <header>
+          <div>
+            <h2>{business?.name || "…"}</h2>
+            {business && (
+              <small className="muted">
+                {business.owner_email} · joined {formatDate(business.created_at)} ·{" "}
+                <a href={`/chat/${business.slug}`} target="_blank" rel="noreferrer">open chat ↗</a>
+              </small>
+            )}
+          </div>
+          <button className="icon-button" onClick={onClose} aria-label="Close">✕</button>
+        </header>
+
+        {error && <div className="error">{error}</div>}
+        {!business ? (
+          !error && <p className="muted">Loading…</p>
+        ) : (
+          <div className="drawer-body">
+            <div className="mini-stats">
+              <div><b>{business.totals.conversations}</b><span>chats</span></div>
+              <div><b>{business.totals.customer_messages}</b><span>messages</span></div>
+              <div><b>{business.totals.leads}</b><span>leads</span></div>
+              <div><b>{business.totals.bookings}</b><span>bookings</span></div>
+              <div>
+                <span className={`badge ${business.is_active ? "active" : "off"}`}>
+                  {business.is_active ? "● Active" : "■ Blocked"}
+                </span>
+              </div>
+            </div>
+
+            {activity && (
+              <ActivityChart activity={activity} metrics={METRICS.filter((m) => m.key !== "businesses")} />
+            )}
+
+            <section>
+              <h3>Settings</h3>
+              <dl className="settings-list">
+                {settings.map(([label, value]) => (
+                  <div key={label}>
+                    <dt>{label}</dt>
+                    <dd dir="auto">{value || <span className="muted">—</span>}</dd>
+                  </div>
+                ))}
+                <div>
+                  <dt>Brand color</dt>
+                  <dd><span className="swatch" style={{ background: business.brand_color }} /> {business.brand_color}</dd>
+                </div>
+              </dl>
+            </section>
+
+            <section>
+              <h3>Knowledge base ({business.documents.length})</h3>
+              {business.documents.length === 0 ? (
+                <p className="muted">No documents uploaded.</p>
+              ) : (
+                <ul className="plain-list">
+                  {business.documents.map((d) => (
+                    <li key={d.id}>
+                      📄 {d.filename} <small className="muted">· {d.chunk_count} chunks · {formatDate(d.created_at)}</small>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
+            <section>
+              <h3>Latest conversations</h3>
+              {business.conversations.length === 0 ? (
+                <p className="muted">No conversations yet.</p>
+              ) : (
+                <ul className="plain-list chats">
+                  {business.conversations.map((c) => (
+                    <li key={c.id}>
+                      <button className="chat-row" onClick={() => toggleChat(c.id)} aria-expanded={openChat === c.id}>
+                        <span dir="auto">{c.title}</span>
+                        <small className="muted">
+                          {c.message_count} messages · {formatDate(c.last_message_at || c.created_at)}
+                        </small>
+                      </button>
+                      {openChat === c.id && (
+                        <div className="chat-thread">
+                          {!messages[c.id] ? (
+                            <p className="muted">Loading…</p>
+                          ) : (
+                            messages[c.id].map((m) => (
+                              <div key={m.id} className={`msg ${m.role}`} dir="auto">
+                                <small>{ROLE_NAMES[m.role]} · {formatDate(m.created_at)}</small>
+                                {m.role === "user" ? <p>{m.content}</p> : <Markdown>{m.content}</Markdown>}
+                              </div>
+                            ))
+                          )}
+                        </div>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
+            {!business.is_admin && (
+              <footer className="drawer-actions">
+                <button className="secondary" disabled={busy} onClick={() => onToggleActive(business)}>
+                  {business.is_active ? "Block business" : "Unblock business"}
+                </button>
+                <button className="secondary danger" disabled={busy} onClick={() => onDelete(business)}>
+                  Delete business
+                </button>
+              </footer>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

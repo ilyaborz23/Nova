@@ -22,8 +22,8 @@ export default function Menu() {
         <NavLink to="/" end>Home</NavLink>
         {business ? (
           <>
-            <NavLink to="/dashboard">Dashboard</NavLink>
-            {business.is_admin ? <NavLink to="/admin">Admin</NavLink> : null}
+            {/* A Nova admin has only the admin panel, not a business dashboard */}
+            {business.is_admin ? <NavLink to="/admin">Admin</NavLink> : <NavLink to="/dashboard">Dashboard</NavLink>}
             <button className="logout" onClick={logoutAndLeave}>Log out</button>
           </>
         ) : (

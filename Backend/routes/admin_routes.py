@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 from logic.admin_logic import AdminLogic
 from utils.auth import get_admin_id
@@ -33,6 +33,41 @@ def get_stats(admin_id=Depends(get_admin_id), dal=Depends(get_dal)):
 @router.get("/businesses")
 def get_businesses(admin_id=Depends(get_admin_id), dal=Depends(get_dal)):
     return AdminLogic(dal).get_businesses()
+
+
+# GET /api/admin/activity?days=30 - per-day counts of the whole platform (charts)
+@router.get("/activity")
+def get_activity(days: int = Query(30, ge=7, le=180), admin_id=Depends(get_admin_id), dal=Depends(get_dal)):
+    return AdminLogic(dal).get_activity(days)
+
+
+# GET /api/admin/businesses/{id} - settings, documents, latest conversations and totals of one business
+@router.get("/businesses/{business_id}")
+def get_business(business_id: int, admin_id=Depends(get_admin_id), dal=Depends(get_dal)):
+    business = AdminLogic(dal).get_business_details(business_id)
+    if not business:
+        raise HTTPException(status_code=404, detail="Business not found")
+    return business
+
+
+# GET /api/admin/businesses/{id}/activity?days=30 - per-day counts of one business
+@router.get("/businesses/{business_id}/activity")
+def get_business_activity(business_id: int, days: int = Query(30, ge=7, le=180),
+                          admin_id=Depends(get_admin_id), dal=Depends(get_dal)):
+    logic = AdminLogic(dal)
+    if not logic.get_business(business_id):
+        raise HTTPException(status_code=404, detail="Business not found")
+    return logic.get_activity(days, business_id)
+
+
+# GET /api/admin/businesses/{id}/conversations/{conversation_id}/messages - read one chat
+@router.get("/businesses/{business_id}/conversations/{conversation_id}/messages")
+def get_conversation_messages(business_id: int, conversation_id: str,
+                              admin_id=Depends(get_admin_id), dal=Depends(get_dal)):
+    messages = AdminLogic(dal).get_conversation_messages(business_id, conversation_id)
+    if messages is None:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    return messages
 
 
 # PATCH /api/admin/businesses/{id} - { is_active: false } blocks: chat off, owner logged out

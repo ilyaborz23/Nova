@@ -39,13 +39,13 @@
   overflow-x: auto;
 }
 
-.Dashboard.admin td.actions {
+.Dashboard.admin .row-buttons {
   display: flex;
   gap: 6px;
   justify-content: flex-end;
 }
 
-.Dashboard.admin td.actions button {
+.Dashboard.admin .row-buttons button {
   padding: 5px 12px;
   font-size: 0.85rem;
 }
@@ -81,4 +81,455 @@
   margin-inline-start: 6px;
   background: var(--hover);
   color: var(--text-muted);
+}
+
+/* ---------- chart colors (validated: series blue on the light and the dark surface) ---------- */
+.Dashboard.admin {
+  --viz-series: #257de0;
+  --viz-grid: #e7e7e7;
+  --viz-axis: #c2c2c2;
+  --viz-ink: #666666;
+  --viz-highlight: rgba(37, 125, 224, 0.08);
+  --delta-up: #006c10;
+  --delta-down: var(--error);
+}
+
+@media (prefers-color-scheme: dark) {
+  .Dashboard.admin {
+    --viz-series: #338ced;
+    --viz-grid: #3d3d3d;
+    --viz-axis: #555555;
+    --viz-ink: #a0a0a0;
+    --viz-highlight: rgba(51, 140, 237, 0.12);
+    --delta-up: #53c556;
+  }
+}
+
+.Dashboard.admin .admin-title {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.Dashboard.admin .admin-title h1 {
+  margin-bottom: 4px;
+}
+
+/* ---------- stat tiles ---------- */
+.Dashboard.admin .tiles {
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+}
+
+.Dashboard.admin .tile {
+  gap: 6px;
+  padding: 16px 18px;
+}
+
+.Dashboard.admin .tile:hover {
+  border-color: var(--border);
+}
+
+.Dashboard.admin .tile .label {
+  font-size: 0.88rem;
+}
+
+.Dashboard.admin .tile-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.Dashboard.admin .tile .value {
+  font-size: 2rem;
+  font-weight: 650;
+  line-height: 1;
+}
+
+.Dashboard.admin .sparkline polyline {
+  fill: none;
+  stroke: var(--viz-axis);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.Dashboard.admin .sparkline circle {
+  fill: var(--viz-series);
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+
+.Dashboard.admin .delta {
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.Dashboard.admin .delta.up { color: var(--delta-up); }
+.Dashboard.admin .delta.down { color: var(--delta-down); }
+.Dashboard.admin .delta.flat { color: var(--text-muted); font-weight: 500; }
+
+.Dashboard.admin .tile .note {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+
+/* ---------- activity chart ---------- */
+.Dashboard.admin .activity {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px;
+}
+
+.Dashboard.admin .segmented {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--bg);
+  align-self: flex-start;
+}
+
+.Dashboard.admin .segmented button {
+  border: none;
+  background: none;
+  color: var(--text-muted);
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.Dashboard.admin .segmented button.on {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+
+.Dashboard.admin .chart-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+
+.Dashboard.admin .chart-meta b {
+  color: var(--text);
+  font-size: 1.05rem;
+}
+
+.Dashboard.admin .link-button {
+  border: none;
+  background: none;
+  color: var(--accent);
+  font-size: 0.85rem;
+  padding: 2px 4px;
+}
+
+.Dashboard.admin .chart-plot {
+  position: relative;
+  width: 100%;
+  min-height: 220px;
+}
+
+.Dashboard.admin .chart-plot svg {
+  display: block;
+  outline: none;
+}
+
+.Dashboard.admin .chart-plot svg:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.Dashboard.admin .chart-plot .grid { stroke: var(--viz-grid); stroke-width: 1; }
+.Dashboard.admin .chart-plot .axis { stroke: var(--viz-axis); stroke-width: 1; }
+.Dashboard.admin .chart-plot .column { fill: var(--viz-series); }
+.Dashboard.admin .chart-plot .band-highlight { fill: var(--viz-highlight); }
+
+.Dashboard.admin .chart-plot .tick {
+  fill: var(--viz-ink);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.Dashboard.admin .chart-plot .value-label {
+  fill: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.Dashboard.admin .chart-tooltip {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+  padding: 6px 10px;
+  display: flex;
+  flex-direction: column;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.Dashboard.admin .chart-tooltip span { color: var(--text-muted); }
+
+.Dashboard.admin .chart-table {
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.Dashboard.admin .num {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- businesses table ---------- */
+.Dashboard.admin .count {
+  font-weight: 500;
+  font-size: 0.9rem;
+}
+
+.Dashboard.admin tr.clickable {
+  cursor: pointer;
+}
+
+.Dashboard.admin tr.clickable:hover td {
+  background: var(--hover);
+}
+
+.Dashboard.admin .name-button {
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--text);
+  font-weight: 600;
+  text-align: start;
+}
+
+.Dashboard.admin .name-button:hover {
+  color: var(--accent);
+}
+
+/* ---------- business drawer ---------- */
+.Dashboard.admin .drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.35);
+  z-index: 50;
+  display: flex;
+  justify-content: flex-end;
+  animation: fade-in 0.15s ease-out;
+}
+
+.Dashboard.admin .drawer {
+  width: min(620px, 100%);
+  height: 100%;
+  background: var(--bg);
+  border-left: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  animation: slide-in 0.2s ease-out;
+}
+
+.Dashboard.admin .drawer > header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 18px 22px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.Dashboard.admin .drawer > header h2 {
+  margin: 0 0 2px;
+  font-size: 1.25rem;
+}
+
+.Dashboard.admin .drawer > header a {
+  color: var(--accent);
+}
+
+.Dashboard.admin .icon-button {
+  border: none;
+  background: none;
+  color: var(--text-muted);
+  font-size: 1.1rem;
+  padding: 4px 8px;
+  border-radius: 8px;
+}
+
+.Dashboard.admin .icon-button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.Dashboard.admin .drawer > .error {
+  margin: 12px 22px 0;
+}
+
+.Dashboard.admin .drawer > .muted {
+  padding: 22px;
+}
+
+.Dashboard.admin .drawer-body {
+  overflow-y: auto;
+  padding: 18px 22px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.Dashboard.admin .drawer h3 {
+  margin: 0 0 8px;
+  font-size: 0.95rem;
+}
+
+.Dashboard.admin .mini-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 22px;
+}
+
+.Dashboard.admin .mini-stats > div {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+}
+
+.Dashboard.admin .mini-stats b {
+  font-size: 1.3rem;
+}
+
+.Dashboard.admin .mini-stats span {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.Dashboard.admin .settings-list {
+  margin: 0;
+  display: grid;
+  gap: 1px;
+  background: var(--border);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.Dashboard.admin .settings-list > div {
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  gap: 12px;
+  padding: 9px 14px;
+  background: var(--surface);
+  font-size: 0.9rem;
+}
+
+.Dashboard.admin .settings-list dt {
+  color: var(--text-muted);
+}
+
+.Dashboard.admin .settings-list dd {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.Dashboard.admin .swatch {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  vertical-align: -2px;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+}
+
+.Dashboard.admin .plain-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.9rem;
+}
+
+.Dashboard.admin .chats li {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.Dashboard.admin .chat-row {
+  width: 100%;
+  border: none;
+  background: none;
+  color: var(--text);
+  padding: 9px 12px;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: start;
+}
+
+.Dashboard.admin .chat-row span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.Dashboard.admin .chat-row small {
+  white-space: nowrap;
+}
+
+.Dashboard.admin .chat-row:hover {
+  background: var(--hover);
+}
+
+.Dashboard.admin .chat-thread {
+  border-top: 1px solid var(--border);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.Dashboard.admin .msg.owner {
+  border-inline-start: 3px solid var(--delta-up);
+}
+
+.Dashboard.admin .drawer-actions {
+  display: flex;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+@keyframes slide-in {
+  from { transform: translateX(40px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-color-scheme: dark) {
+  .Dashboard.admin .badge.active {
+    background: rgba(83, 197, 86, 0.16);
+    color: #53c556;
+  }
 }

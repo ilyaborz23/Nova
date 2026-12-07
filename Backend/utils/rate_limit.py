@@ -18,20 +18,36 @@ class RateLimiter:
         self.calls = defaultdict(deque)
         self.lock = Lock()
 
-    def check(self, key):
+    def check(self, key, message="Too many messages. Please wait a minute.", count=True):
+        """429 if `key` used up its calls; else counts this call (unless count=False: see record)."""
         now = time.monotonic()
         with self.lock:
             calls = self.calls[key]
             while calls and now - calls[0] > self.window:
                 calls.popleft()
             if len(calls) >= self.limit:
-                raise HTTPException(status_code=429, detail="Too many messages. Please wait a minute.")
-            calls.append(now)
+                raise HTTPException(status_code=429, detail=message)
+            if count:
+                calls.append(now)
+
+    def record(self, key):
+        """Counts one call, e.g. only the failed ones."""
+        with self.lock:
+            self.calls[key].append(time.monotonic())
 
 
 chat_limiter = RateLimiter(AppConfig.chat_rate_limit)
+# Login: password tries per visitor (IP), and wrong two-factor codes per owner
+login_limiter = RateLimiter(10, window=60)
+code_limiter = RateLimiter(5, window=300)
 
 
 def limit_chat(request: Request):
     """FastAPI dependency for the public chat endpoints."""
     chat_limiter.check(request.client.host if request.client else "unknown")
+
+
+def limit_login(request: Request):
+    """FastAPI dependency for register and login: slows down password guessing."""
+    login_limiter.check(request.client.host if request.client else "unknown",
+                        "Too many attempts. Please wait a minute.")

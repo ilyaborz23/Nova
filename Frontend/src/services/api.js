@@ -14,7 +14,8 @@ export const tokenStore = {
 // Every request of a logged-in owner carries their token
 api.interceptors.request.use((config) => {
   const token = tokenStore.get();
-  if (token) config.headers.Authorization = `Bearer ${token}`;
+  // A request that brings its own token (the two-factor login step) keeps it
+  if (token && !config.headers.Authorization) config.headers.Authorization = `Bearer ${token}`;
   return config;
 });
 
