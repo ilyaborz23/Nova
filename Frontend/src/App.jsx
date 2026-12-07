@@ -11,6 +11,7 @@ import Conversations from "./components/Dashboard/Conversations";
 import Knowledge from "./components/Dashboard/Knowledge";
 import Settings from "./components/Dashboard/Settings";
 import Widget from "./components/Dashboard/Widget";
+import Admin from "./components/Admin/Admin";
 
 export default function App() {
   return (
@@ -31,6 +32,7 @@ export default function App() {
           <Route path="settings" element={<Settings />} />
           <Route path="widget" element={<Widget />} />
         </Route>
+        <Route path="/admin" element={<Admin />} />
         <Route path="*" element={<Navigate to="/" />} />
       </Route>
     </Routes>

@@ -16,25 +16,78 @@ class ChatLogic:
         return self.get_conversation(business_id, conversation_id)
 
     def get_conversations(self, business_id):
-        """The business's conversations, newest first, with their message count."""
+        """The business's conversations with their message count.
+        Chats waiting for a person come first, then the newest."""
         return self.dal.get_table(
-            "SELECT c.id, c.title, c.created_at, COUNT(m.id) AS message_count "
+            "SELECT c.id, c.title, c.mode, c.needs_human, c.created_at, COUNT(m.id) AS message_count, "
+            "MAX(m.created_at) AS last_message_at "
             "FROM conversations c LEFT JOIN messages m ON m.conversation_id = c.id "
-            "WHERE c.business_id = %s GROUP BY c.id ORDER BY c.created_at DESC LIMIT 200",
+            "WHERE c.business_id = %s GROUP BY c.id "
+            "ORDER BY c.needs_human DESC, COALESCE(MAX(m.created_at), c.created_at) DESC LIMIT 200",
             (business_id,),
         )
 
     def get_conversation(self, business_id, conversation_id):
         return self.dal.get_scalar(
-            "SELECT id, title, created_at FROM conversations WHERE id = %s AND business_id = %s",
+            "SELECT id, title, mode, needs_human, created_at FROM conversations WHERE id = %s AND business_id = %s",
             (conversation_id, business_id),
         )
 
-    def get_messages(self, conversation_id):
+    def get_messages(self, conversation_id, after_id=0):
+        """All messages, or only those newer than `after_id` (the chat asks for new ones every few seconds)."""
         return self.dal.get_table(
             "SELECT id, conversation_id, role, content, created_at "
-            "FROM messages WHERE conversation_id = %s ORDER BY id",
+            "FROM messages WHERE conversation_id = %s AND id > %s ORDER BY id",
+            (conversation_id, after_id),
+        )
+
+    # ---------- human handoff ----------
+
+    def hand_to_human(self, conversation_id, requested_by_customer):
+        """A person from the business answers from now on; the bot stays silent.
+        `requested_by_customer` marks the chat as waiting for the owner."""
+        self.dal.execute(
+            "UPDATE conversations SET mode = 'human', human_since = NOW(), "
+            "needs_human = needs_human OR %s WHERE id = %s",
+            (bool(requested_by_customer), conversation_id),
+        )
+
+    def hand_to_bot(self, conversation_id):
+        self.dal.execute(
+            "UPDATE conversations SET mode = 'bot', needs_human = 0, human_since = NULL WHERE id = %s",
             (conversation_id,),
+        )
+
+    def add_owner_message(self, conversation_id, content):
+        """The owner writes to the customer: the conversation is theirs and no longer waits."""
+        self.dal.execute(
+            "UPDATE conversations SET mode = 'human', needs_human = 0, human_since = NOW() WHERE id = %s",
+            (conversation_id,),
+        )
+        return self.add_message(conversation_id, "owner", content)
+
+    def customer_waiting_seconds(self, conversation_id):
+        """In human mode: how long the customer has been waiting for a person, in seconds -
+        since their first message after the handoff or after the owner's last answer.
+        None if they are not waiting (no new message from them)."""
+        row = self.dal.get_scalar(
+            "SELECT TIMESTAMPDIFF(SECOND, MIN(m.created_at), NOW()) AS seconds "
+            "FROM conversations c JOIN messages m ON m.conversation_id = c.id "
+            "WHERE c.id = %s AND c.mode = 'human' AND m.role = 'user' AND m.created_at > GREATEST(c.human_since, "
+            "  COALESCE((SELECT MAX(o.created_at) FROM messages o "
+            "            WHERE o.conversation_id = c.id AND o.role = 'owner'), c.human_since))",
+            (conversation_id,),
+        )
+        return row["seconds"] if row else None
+
+    def mark_waiting(self, conversation_id):
+        """The customer wrote while a person handles the chat: show it to the owner as waiting."""
+        self.dal.execute("UPDATE conversations SET needs_human = 1 WHERE id = %s", (conversation_id,))
+
+    def resume_bot_after_timeout(self, conversation_id):
+        """Nobody answered in time: the bot takes the chat back, but it still waits for the owner."""
+        self.dal.execute(
+            "UPDATE conversations SET mode = 'bot', human_since = NULL WHERE id = %s", (conversation_id,)
         )
 
     def get_history(self, conversation_id, limit=AppConfig.history_limit):
@@ -50,6 +103,11 @@ class ChatLogic:
             ") AS latest ORDER BY id",
             (conversation_id, limit),
         )
+        # For the bot, what a person from the business wrote is the business's side of the chat
+        for m in history:
+            if m["role"] == "owner":
+                m["role"] = "assistant"
+                m["content"] = f"[A team member wrote:] {m['content']}"
         # Gemini expects the history to start with a user message
         while history and history[0]["role"] != "user":
             history.pop(0)

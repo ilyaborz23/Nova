@@ -23,6 +23,7 @@ export default function Menu() {
         {business ? (
           <>
             <NavLink to="/dashboard">Dashboard</NavLink>
+            {business.is_admin ? <NavLink to="/admin">Admin</NavLink> : null}
             <button className="logout" onClick={logoutAndLeave}>Log out</button>
           </>
         ) : (

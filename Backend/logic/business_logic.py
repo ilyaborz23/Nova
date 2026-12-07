@@ -5,7 +5,8 @@ from utils.text_tools import make_slug
 
 BUSINESS_FIELDS = (
     "id, slug, name, description, services, working_hours, tone, greeting, timezone, "
-    "bot_name, brand_color, widget_language, avatar_version, (avatar IS NOT NULL) AS has_avatar, created_at"
+    "bot_name, brand_color, widget_language, avatar_version, (avatar IS NOT NULL) AS has_avatar, is_active, "
+    "(SELECT o.is_admin FROM owners o WHERE o.id = businesses.owner_id) AS is_admin, created_at"
 )
 
 
@@ -14,6 +15,10 @@ class EmailTakenError(Exception):
 
 
 class SlugTakenError(Exception):
+    pass
+
+
+class BlockedError(Exception):
     pass
 
 
@@ -39,14 +44,17 @@ class BusinessLogic:
         return owner_id, self.get_business(business_id)
 
     def login(self, email, password):
-        """(owner_id, business) if the email and password are right, else None."""
+        """(owner_id, business) if the email and password are right, else None.
+        Raises BlockedError if a Nova admin blocked the business."""
         owner = self.dal.get_scalar(
-            "SELECT o.id, o.password_hash, b.id AS business_id FROM owners o "
+            "SELECT o.id, o.password_hash, b.id AS business_id, b.is_active FROM owners o "
             "JOIN businesses b ON b.owner_id = o.id WHERE o.email = %s",
             (email.lower(),),
         )
         if not owner or not check_password(password, owner["password_hash"]):
             return None
+        if not owner["is_active"]:
+            raise BlockedError()
         return owner["id"], self.get_business(owner["business_id"])
 
     def get_business(self, business_id):

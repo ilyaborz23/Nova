@@ -1,0 +1,84 @@
+/* The admin page reuses the dashboard look, without the side menu */
+.Dashboard.admin {
+  grid-template-columns: 1fr;
+}
+
+.Dashboard.admin .content {
+  max-width: 1300px;
+  margin: 0 auto;
+}
+
+.Dashboard.admin .stat .sub {
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+
+.Dashboard.admin .admin-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.Dashboard.admin .admin-toolbar h2 {
+  margin: 0;
+}
+
+.Dashboard.admin .admin-toolbar input {
+  width: min(320px, 100%);
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+.Dashboard.admin .table-scroll {
+  overflow-x: auto;
+}
+
+.Dashboard.admin td.actions {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.Dashboard.admin td.actions button {
+  padding: 5px 12px;
+  font-size: 0.85rem;
+}
+
+.Dashboard.admin .danger {
+  color: var(--error);
+}
+
+.Dashboard.admin tr.blocked td {
+  color: var(--text-muted);
+}
+
+.Dashboard.admin .badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.Dashboard.admin .badge.active {
+  background: #d1fadf;
+  color: #05603a;
+}
+
+.Dashboard.admin .badge.off {
+  background: var(--error-bg);
+  color: var(--error);
+}
+
+.Dashboard.admin .admin-badge {
+  margin-inline-start: 6px;
+  background: var(--hover);
+  color: var(--text-muted);
+}

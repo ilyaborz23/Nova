@@ -9,6 +9,8 @@ CREATE TABLE `owners` (
   `id` int NOT NULL AUTO_INCREMENT,
   `email` varchar(255) NOT NULL,
   `password_hash` varchar(100) NOT NULL,
+  -- A Nova platform admin: sees every business in /admin. Set with: python make_admin.py <email>
+  `is_admin` tinyint(1) NOT NULL DEFAULT 0,
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_owners_email` (`email`)
@@ -33,6 +35,8 @@ CREATE TABLE `businesses` (
   `avatar` mediumblob,
   `avatar_type` varchar(20) DEFAULT NULL,
   `avatar_version` int NOT NULL DEFAULT 0,
+  -- 0 = blocked by a Nova admin: the chat is off and the owner cannot log in
+  `is_active` tinyint(1) NOT NULL DEFAULT 1,
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_businesses_slug` (`slug`),
@@ -66,21 +70,28 @@ CREATE TABLE `document_chunks` (
   CONSTRAINT `fk_chunks_business` FOREIGN KEY (`business_id`) REFERENCES `businesses` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- A customer's chat with a business. `id` is a UUID only the customer's browser knows
+-- A customer's chat with a business. `id` is a UUID only the customer's browser knows.
+-- `mode`: who answers the customer - the bot, or a person from the business (human handoff).
+-- `needs_human`: the customer asked for a person and nobody has answered yet.
+-- `human_since`: when the conversation was handed to a person.
 CREATE TABLE `conversations` (
   `id` char(36) NOT NULL,
   `business_id` int NOT NULL,
   `title` varchar(100) NOT NULL DEFAULT 'New chat',
+  `mode` enum('bot','human') NOT NULL DEFAULT 'bot',
+  `needs_human` tinyint(1) NOT NULL DEFAULT 0,
+  `human_since` datetime DEFAULT NULL,
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   KEY `idx_conversations_business` (`business_id`, `created_at`),
   CONSTRAINT `fk_conversations_business` FOREIGN KEY (`business_id`) REFERENCES `businesses` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- `role`: user (the customer), assistant (the bot) or owner (a person from the business)
 CREATE TABLE `messages` (
   `id` int NOT NULL AUTO_INCREMENT,
   `conversation_id` char(36) NOT NULL,
-  `role` enum('user','assistant') NOT NULL,
+  `role` enum('user','assistant','owner') NOT NULL,
   `content` text NOT NULL,
   `created_at` datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id`),

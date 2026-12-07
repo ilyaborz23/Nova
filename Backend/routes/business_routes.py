@@ -1,9 +1,10 @@
-from fastapi import APIRouter, Depends, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile
 from logic.actions_logic import ActionsLogic
 from logic.business_logic import BusinessLogic, SlugTakenError
 from logic.chat_logic import ChatLogic
 from logic.knowledge_logic import KnowledgeLogic
 from models.business_models import BookingStatusModel, BusinessUpdateModel
+from models.message_model import NewMessageModel
 from utils.app_config import AppConfig
 from utils.auth import get_business_id
 from utils.dal import get_dal
@@ -119,16 +120,53 @@ def set_booking_status(booking_id: int, body: BookingStatusModel,
     return {"id": booking_id, "status": body.status}
 
 
-# ---------- customers' conversations (read only) ----------
+# ---------- customers' conversations ----------
 
 @router.get("/conversations")
 def get_conversations(business_id=Depends(get_business_id), dal=Depends(get_dal)):
     return ChatLogic(dal).get_conversations(business_id)
 
 
-@router.get("/conversations/{conversation_id}/messages")
-def get_conversation_messages(conversation_id: str, business_id=Depends(get_business_id), dal=Depends(get_dal)):
-    logic = ChatLogic(dal)
-    if not logic.get_conversation(business_id, conversation_id):
+def get_own_conversation(business_id, conversation_id, logic):
+    conversation = logic.get_conversation(business_id, conversation_id)
+    if not conversation:
         raise HTTPException(status_code=404, detail="Conversation not found")
-    return logic.get_messages(conversation_id)
+    return conversation
+
+
+# GET /api/business/conversations/{id}/messages?after={message id} - all messages, or only the newer ones
+@router.get("/conversations/{conversation_id}/messages")
+def get_conversation_messages(conversation_id: str, after: int = Query(0, ge=0),
+                              business_id=Depends(get_business_id), dal=Depends(get_dal)):
+    logic = ChatLogic(dal)
+    get_own_conversation(business_id, conversation_id, logic)
+    return logic.get_messages(conversation_id, after)
+
+
+# ---------- human handoff: the owner answers the customer instead of the bot ----------
+
+# POST /api/business/conversations/{id}/takeover - the bot stops answering, the owner writes
+@router.post("/conversations/{conversation_id}/takeover")
+def take_over(conversation_id: str, business_id=Depends(get_business_id), dal=Depends(get_dal)):
+    logic = ChatLogic(dal)
+    get_own_conversation(business_id, conversation_id, logic)
+    logic.hand_to_human(conversation_id, requested_by_customer=False)
+    return logic.get_conversation(business_id, conversation_id)
+
+
+# POST /api/business/conversations/{id}/release - give the conversation back to the bot
+@router.post("/conversations/{conversation_id}/release")
+def release(conversation_id: str, business_id=Depends(get_business_id), dal=Depends(get_dal)):
+    logic = ChatLogic(dal)
+    get_own_conversation(business_id, conversation_id, logic)
+    logic.hand_to_bot(conversation_id)
+    return logic.get_conversation(business_id, conversation_id)
+
+
+# POST /api/business/conversations/{id}/messages - the owner writes to the customer (takes the chat over)
+@router.post("/conversations/{conversation_id}/messages", status_code=201)
+def send_owner_message(conversation_id: str, message: NewMessageModel,
+                       business_id=Depends(get_business_id), dal=Depends(get_dal)):
+    logic = ChatLogic(dal)
+    get_own_conversation(business_id, conversation_id, logic)
+    return logic.add_owner_message(conversation_id, message.content.strip())

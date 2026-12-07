@@ -17,6 +17,12 @@ collects leads and books appointments. Powered by Google Gemini.
 - Chat button and window look: assistant name, brand color, own icon/logo, chat language (English, Hebrew with RTL, Russian), with a live preview.
 - "Add to your site": a one-line `<script>` that adds the chat button to any website, and a direct chat link.
 
+**For the Nova platform admin (`/admin`, admins only)**
+- Platform totals: businesses (new this week, blocked), conversations, customer messages, leads, bookings, documents.
+- Every business with its owner's email, usage and last activity; search by name, address or email.
+- Block a business (its chat stops and the owner cannot log in) or unblock it; delete a business with all its data.
+- An admin's own business cannot be blocked or deleted.
+
 **For the business's customers (no login)**
 - Chat at `/chat/{slug}` or in the widget on the business's site.
 - Answers in the customer's language, only about the business, without invented prices.
@@ -43,8 +49,8 @@ so one business never sees another's data.
 
 | Table | Purpose |
 |-------|---------|
-| `owners` | Dashboard users: email and bcrypt password hash |
-| `businesses` | One per owner: name, details for the bot, time zone, `slug` (public chat address), widget look (`bot_name`, `brand_color`, `widget_language`, `avatar` image) |
+| `owners` | Dashboard users: email, bcrypt password hash, `is_admin` (Nova platform admin) |
+| `businesses` | One per owner: name, details for the bot, time zone, `slug` (public chat address), widget look (`bot_name`, `brand_color`, `widget_language`, `avatar` image), `is_active` (0 = blocked by an admin) |
 | `documents` | Uploaded knowledge base files |
 | `document_chunks` | The files cut into ~1000-character pieces, each with its Gemini embedding (768 float32 numbers) |
 | `conversations` | A customer's chat with a business. `id` is a UUID only the customer's browser knows |
@@ -72,6 +78,7 @@ Two customers cannot book the same time: the second one hears that the slot is t
 ### 1. Database
 Import `Database/NovaDb.sql` into MySQL (Workbench: *Server > Data Import*, or `mysql -u root -p < Database/NovaDb.sql`).
 It creates the empty `NovaDB` database with its tables.
+An existing `NovaDB` from an older version is updated with the files in `Database/migrations/`, in order.
 
 ### 2. Backend
 ```bash
@@ -109,6 +116,12 @@ npm install
 npm run dev                    # http://localhost:5173
 ```
 
+To open the admin panel, register an owner and make them an admin (from `Backend/`):
+```bash
+python make_admin.py you@example.com          # --remove takes it away
+```
+Log out and in again: **Admin** appears in the top menu.
+
 Open http://localhost:5173, click **Get started**, fill in your business, upload a document and open the chat from
 **Add to your site**.
 
@@ -133,6 +146,14 @@ Open http://localhost:5173, click **Get started**, fill in your business, upload
 | PATCH | `/api/business/bookings/{id}` | `{ status: "new" \| "confirmed" \| "cancelled" }` |
 | GET | `/api/business/conversations` | Customers' conversations |
 | GET | `/api/business/conversations/{id}/messages` | Messages of one conversation |
+
+**Nova admin** (header `Authorization: Bearer <token>` of an owner with `is_admin = 1`; others get 403)
+| Method | Route | Description |
+|--------|-------|-------------|
+| GET | `/api/admin/stats` | Platform totals and the last 7 days |
+| GET | `/api/admin/businesses` | Every business with its owner and usage |
+| PATCH | `/api/admin/businesses/{id}` | `{ is_active: false }` blocks, `true` unblocks |
+| DELETE | `/api/admin/businesses/{id}` | Delete the business, its owner and all its data |
 
 **Public chat** (no login, rate limited)
 | Method | Route | Description |

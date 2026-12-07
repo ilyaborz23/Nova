@@ -1,8 +1,9 @@
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from logic.business_logic import BusinessLogic
 from logic.chat_logic import ChatLogic
 from models.message_model import NewMessageModel
 from services.assistant_service import AssistantService
+from utils.app_config import AppConfig
 from utils.dal import get_dal
 from utils.rate_limit import limit_chat
 
@@ -13,7 +14,7 @@ router = APIRouter(prefix="/api/public", tags=["public chat (customers)"])
 
 def get_existing_business(slug, dal):
     business = BusinessLogic(dal).get_by_slug(slug)
-    if not business:
+    if not business or not business["is_active"]:  # a blocked business has no chat
         raise HTTPException(status_code=404, detail="Business not found")
     return business
 
@@ -54,30 +55,82 @@ def create_conversation(slug: str, dal=Depends(get_dal)):
     return ChatLogic(dal).create_conversation(business["id"])
 
 
+def get_existing_conversation(business, conversation_id, logic):
+    conversation = logic.get_conversation(business["id"], conversation_id)
+    if not conversation:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    return conversation
+
+
 # GET /api/public/{slug}/conversations/{id}/messages - restore the chat after a page reload
 @router.get("/{slug}/conversations/{conversation_id}/messages")
 def get_messages(slug: str, conversation_id: str, dal=Depends(get_dal)):
     business = get_existing_business(slug, dal)
     logic = ChatLogic(dal)
-    if not logic.get_conversation(business["id"], conversation_id):
-        raise HTTPException(status_code=404, detail="Conversation not found")
+    get_existing_conversation(business, conversation_id, logic)
     return logic.get_messages(conversation_id)
 
 
-# POST /api/public/{slug}/conversations/{id}/messages - send a message, get the bot's reply
+# GET /api/public/{slug}/conversations/{id}/updates?after={message id}
+# The chat asks every few seconds: who answers now (bot / person), the messages newer than `after`,
+# and how long the customer has been waiting for a person.
+@router.get("/{slug}/conversations/{conversation_id}/updates")
+def get_updates(slug: str, conversation_id: str, after: int = Query(0, ge=0), dal=Depends(get_dal)):
+    business = get_existing_business(slug, dal)
+    logic = ChatLogic(dal)
+    conversation = get_existing_conversation(business, conversation_id, logic)
+    return {
+        "mode": conversation["mode"],
+        "waiting_seconds": logic.customer_waiting_seconds(conversation_id),
+        "handoff_timeout_seconds": AppConfig.handoff_timeout_minutes * 60,
+        "messages": logic.get_messages(conversation_id, after),
+    }
+
+
+# POST /api/public/{slug}/conversations/{id}/bot - nobody from the team answered: the customer goes back to the bot
+@router.post("/{slug}/conversations/{conversation_id}/bot", dependencies=[Depends(limit_chat)])
+def back_to_bot(slug: str, conversation_id: str, dal=Depends(get_dal)):
+    business = get_existing_business(slug, dal)
+    logic = ChatLogic(dal)
+    get_existing_conversation(business, conversation_id, logic)
+    logic.resume_bot_after_timeout(conversation_id)  # the owner still sees that the customer waited
+    return {"mode": "bot"}
+
+
+NOBODY_ANSWERED = (
+    "The customer asked for a person, but nobody from the team has replied yet. Apologize briefly, "
+    "help them yourself as well as you can, and offer to take their name and phone so the team calls back. "
+    "Do not call request_human again in this answer."
+)
+
+
+# POST /api/public/{slug}/conversations/{id}/messages - send a message, get the bot's reply.
+# While a person from the business handles the chat, the bot is silent: assistant_message is null.
 @router.post("/{slug}/conversations/{conversation_id}/messages", status_code=201,
              dependencies=[Depends(limit_chat)])
 def send_message(slug: str, conversation_id: str, message: NewMessageModel, dal=Depends(get_dal)):
     business = get_existing_business(slug, dal)
     logic = ChatLogic(dal)
-    if not logic.get_conversation(business["id"], conversation_id):
-        raise HTTPException(status_code=404, detail="Conversation not found")
+    conversation = get_existing_conversation(business, conversation_id, logic)
+
+    note = None
+    if conversation["mode"] == "human":
+        waited = logic.customer_waiting_seconds(conversation_id)
+        if waited is None or waited < AppConfig.handoff_timeout_minutes * 60:
+            # A person answers: just save the message, the owner sees it in the dashboard
+            user_message = logic.add_message(conversation_id, "user", message.content)
+            logic.mark_waiting(conversation_id)
+            logic.set_title_if_new(conversation_id, message.content)
+            return {"user_message": user_message, "assistant_message": None, "mode": "human"}
+        # The customer waited too long: the bot answers again
+        logic.resume_bot_after_timeout(conversation_id)
+        note = NOBODY_ANSWERED
 
     history = logic.get_history(conversation_id)
     history.append({"role": "user", "content": message.content})
 
     try:
-        reply = AssistantService(dal).answer(business, conversation_id, history)
+        reply = AssistantService(dal).answer(business, conversation_id, history, note)
     except Exception as err:
         raise HTTPException(status_code=502, detail=f"The assistant is unavailable: {err}")
 
@@ -87,4 +140,6 @@ def send_message(slug: str, conversation_id: str, message: NewMessageModel, dal=
     assistant_message = logic.add_message(conversation_id, "assistant", reply)
     logic.set_title_if_new(conversation_id, message.content)
 
-    return {"user_message": user_message, "assistant_message": assistant_message}
+    # The bot may have passed the chat to a person (request_human) while answering
+    mode = logic.get_conversation(business["id"], conversation_id)["mode"]
+    return {"user_message": user_message, "assistant_message": assistant_message, "mode": mode}

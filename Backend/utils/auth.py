@@ -4,6 +4,7 @@ import jwt
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from utils.app_config import AppConfig
+from utils.dal import get_dal
 
 bearer = HTTPBearer(auto_error=False)
 
@@ -29,12 +30,34 @@ def create_token(owner_id, business_id):
     return jwt.encode(payload, _secret(), algorithm="HS256")
 
 
-def get_business_id(credentials: HTTPAuthorizationCredentials = Depends(bearer)):
-    """FastAPI dependency: the business of the logged-in owner, or 401."""
+def _token_payload(credentials):
     if not credentials:
         raise HTTPException(status_code=401, detail="Not logged in")
     try:
         payload = jwt.decode(credentials.credentials, _secret(), algorithms=["HS256"])
-        return int(payload["business_id"])
+        return int(payload["sub"]), int(payload["business_id"])
     except (jwt.PyJWTError, KeyError, ValueError):
         raise HTTPException(status_code=401, detail="Session expired, please log in again")
+
+
+def get_business_id(credentials: HTTPAuthorizationCredentials = Depends(bearer), dal=Depends(get_dal)):
+    """FastAPI dependency: the business of the logged-in owner, or 401.
+    A business blocked by a Nova admin is logged out at once (403)."""
+    _, business_id = _token_payload(credentials)
+    row = dal.get_scalar("SELECT is_active FROM businesses WHERE id = %s", (business_id,))
+    if not row:
+        raise HTTPException(status_code=401, detail="Session expired, please log in again")
+    if not row["is_active"]:
+        raise HTTPException(status_code=403, detail="This account is blocked. Contact Nova support.")
+    return business_id
+
+
+def get_admin_id(credentials: HTTPAuthorizationCredentials = Depends(bearer), dal=Depends(get_dal)):
+    """FastAPI dependency: the logged-in owner, only if they are a Nova admin (checked in the DB, not the token)."""
+    owner_id, _ = _token_payload(credentials)
+    row = dal.get_scalar("SELECT is_admin FROM owners WHERE id = %s", (owner_id,))
+    if not row:
+        raise HTTPException(status_code=401, detail="Session expired, please log in again")
+    if not row["is_admin"]:
+        raise HTTPException(status_code=403, detail="Admins only")
+    return owner_id

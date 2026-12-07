@@ -1,10 +1,12 @@
 from fastapi import APIRouter, Depends, HTTPException
-from logic.business_logic import BusinessLogic, EmailTakenError
+from logic.business_logic import BlockedError, BusinessLogic, EmailTakenError
 from models.business_models import LoginModel, RegisterModel
 from utils.auth import create_token
 from utils.dal import get_dal
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
+
+BLOCKED_MESSAGE = "This account is blocked. Contact Nova support."
 
 
 # POST /api/auth/register - a new owner and their business
@@ -20,7 +22,10 @@ def register(body: RegisterModel, dal=Depends(get_dal)):
 # POST /api/auth/login
 @router.post("/login")
 def login(body: LoginModel, dal=Depends(get_dal)):
-    result = BusinessLogic(dal).login(body.email, body.password)
+    try:
+        result = BusinessLogic(dal).login(body.email, body.password)
+    except BlockedError:
+        raise HTTPException(status_code=403, detail=BLOCKED_MESSAGE)
     if not result:
         raise HTTPException(status_code=401, detail="Wrong email or password")
     owner_id, business = result

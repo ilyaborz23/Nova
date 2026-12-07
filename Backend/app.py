@@ -3,6 +3,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from mysql.connector import Error as MySQLError
+from routes.admin_routes import router as admin_router
 from routes.auth_routes import router as auth_router
 from routes.business_routes import router as business_router
 from routes.public_routes import router as public_router
@@ -22,6 +23,7 @@ app.add_middleware(
 app.include_router(auth_router)
 app.include_router(business_router)
 app.include_router(public_router)
+app.include_router(admin_router)
 
 
 @app.exception_handler(MySQLError)

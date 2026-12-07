@@ -22,6 +22,9 @@ class AppConfig:
     # Public chat: messages one visitor (IP) may send per minute
     chat_rate_limit = int(os.getenv("CHAT_RATE_LIMIT", "20"))
 
+    # Human handoff: if no person answers a waiting customer for this many minutes, the bot takes over again
+    handoff_timeout_minutes = int(os.getenv("HANDOFF_TIMEOUT_MINUTES", "5"))
+
     # Signs the owners' login tokens. Must be a long random secret.
     jwt_secret = os.getenv("JWT_SECRET")
     jwt_days = int(os.getenv("JWT_DAYS", "7"))
