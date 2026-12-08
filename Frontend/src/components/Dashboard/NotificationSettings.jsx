@@ -86,12 +86,15 @@ export default function NotificationSettings() {
           <small>{channels && !channels.email ? t("notify.serverOff") : t("notify.emailHint")}</small>
         </label>
 
-        <label>
-          {t("notify.whatsapp")}
-          <input type="tel" dir="ltr" value={form.notify_whatsapp} maxLength={30}
-                 onChange={(e) => change("notify_whatsapp", e.target.value)} placeholder="+972 52 123 4567" />
-          <small>{channels && !channels.whatsapp ? t("notify.serverOff") : t("notify.whatsappHint")}</small>
-        </label>
+        {/* WhatsApp is off unless this Nova server has a WhatsApp Business account set up */}
+        {channels?.whatsapp && (
+          <label>
+            {t("notify.whatsapp")}
+            <input type="tel" dir="ltr" value={form.notify_whatsapp} maxLength={30}
+                   onChange={(e) => change("notify_whatsapp", e.target.value)} placeholder="+972 52 123 4567" />
+            <small>{t("notify.whatsappHint")}</small>
+          </label>
+        )}
 
         <div className="field">
           <span className="field-label">{t("notify.events")}</span>

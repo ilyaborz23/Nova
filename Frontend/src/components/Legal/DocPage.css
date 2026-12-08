@@ -1,0 +1,53 @@
+/* Text pages: accessibility statement, privacy policy, terms of use */
+.DocPage {
+  height: 100%;
+  overflow-y: auto;
+}
+
+.DocPage .container {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 40px 24px 96px;
+  line-height: 1.7;
+}
+
+.DocPage h1 {
+  margin: 0 0 16px;
+  font-size: 2rem;
+}
+
+.DocPage h2 {
+  margin: 32px 0 8px;
+  font-size: 1.2rem;
+}
+
+.DocPage ul {
+  margin: 0;
+  padding-inline-start: 22px;
+  display: grid;
+  gap: 6px;
+}
+
+.DocPage a {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.DocPage .updated {
+  margin-top: 36px;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.DocPage .container {
+  padding-bottom: 56px;
+}
+
+.DocPage h3 {
+  margin: 20px 0 6px;
+  font-size: 1.02rem;
+}
+
+.DocPage p {
+  margin: 0 0 10px;
+}

@@ -6,6 +6,9 @@
  * (an iframe of the Nova app) above it, in the bottom corner. Optional attributes:
  *   data-position="left"   button on the bottom left (otherwise the side chosen in the Nova dashboard)
  *   data-theme="dark"      the chat's dark (or "light") style, e.g. to match the site's own dark mode
+ *
+ * A few seconds after the page opens, a greeting bubble (and up to two questions) pops up next to the button,
+ * unless the business turned it off. Closing it, or opening the chat, keeps it away for a day.
  */
 (function () {
   var script = document.currentScript;
@@ -36,12 +39,40 @@
   css.id = "nova-widget-style";
   css.textContent =
     "#nova-launcher{position:fixed;bottom:20px;z-index:2147483646;width:64px;height:64px;" +
-    "padding:0;border:none;border-radius:50%;cursor:pointer;display:none;place-items:center;overflow:hidden;" +
+    "padding:0;border:none;border-radius:50%;cursor:pointer;display:none;place-items:center;" +
     "background:var(--nova-brand,#6d4aff);box-shadow:0 10px 28px rgba(30,20,80,.35);" +
     "transition:transform .2s ease,box-shadow .2s ease;animation:nova-pop .35s ease-out}" +
     "#nova-launcher:hover{transform:scale(1.07);box-shadow:0 14px 34px rgba(30,20,80,.42)}" +
     "#nova-launcher:focus-visible{outline:3px solid #fff;outline-offset:2px}" +
-    "#nova-launcher img{width:100%;height:100%;object-fit:cover;display:block}" +
+    "#nova-launcher img{width:100%;height:100%;object-fit:cover;display:block;border-radius:50%}" +
+    // green "online" dot and the "1" of the greeting waiting to be read
+    "#nova-launcher .nova-dot{position:absolute;bottom:3px;width:13px;height:13px;border-radius:50%;" +
+    "background:#22c55e;border:2px solid #fff}" +
+    "#nova-launcher.nova-right .nova-dot{right:3px}#nova-launcher.nova-left .nova-dot{left:3px}" +
+    "#nova-launcher .nova-badge{position:absolute;top:-4px;min-width:20px;height:20px;padding:0 5px;" +
+    "border-radius:10px;background:#ef4444;color:#fff;font:700 12px/20px system-ui,sans-serif;text-align:center;" +
+    "box-sizing:border-box;border:2px solid #fff}" +
+    "#nova-launcher.nova-right .nova-badge{right:-4px}#nova-launcher.nova-left .nova-badge{left:-4px}" +
+    "#nova-launcher.nova-open .nova-dot,#nova-launcher.nova-open .nova-badge{display:none}" +
+    // the greeting bubble and its questions, above the button
+    "#nova-teaser{position:fixed;bottom:96px;z-index:2147483646;display:flex;flex-direction:column;gap:8px;" +
+    "max-width:min(300px,calc(100vw - 40px));font:15px/1.45 system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;" +
+    "animation:nova-up .35s ease-out}" +
+    "#nova-teaser.nova-right{right:20px;align-items:flex-end}#nova-teaser.nova-left{left:20px;align-items:flex-start}" +
+    "#nova-teaser .nova-bubble{position:relative}" +
+    "#nova-teaser .nova-say{display:block;width:100%;margin:0;padding:12px 16px;border:none;border-radius:16px;" +
+    "background:#fff;color:#1f1f24;font:inherit;text-align:start;cursor:pointer;" +
+    "box-shadow:0 10px 30px rgba(20,20,60,.22)}" +
+    "#nova-teaser .nova-say b{display:block;margin-bottom:2px;font-size:12px;color:#6e6e80}" +
+    "#nova-teaser .nova-x{position:absolute;top:-9px;width:24px;height:24px;padding:0;border:none;border-radius:50%;" +
+    "background:#fff;color:#555;font:16px/24px system-ui,sans-serif;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.25)}" +
+    "#nova-teaser.nova-right .nova-x{left:-9px}#nova-teaser.nova-left .nova-x{right:-9px}" +
+    "#nova-teaser .nova-ask{margin:0;padding:8px 14px;border:1px solid rgba(0,0,0,.08);border-radius:999px;background:#fff;" +
+    "color:#1f1f24;font:inherit;font-size:14px;cursor:pointer;box-shadow:0 6px 18px rgba(20,20,60,.16)}" +
+    "#nova-teaser button:hover{filter:brightness(.97)}" +
+    "#nova-teaser button:focus-visible{outline:3px solid var(--nova-brand,#6d4aff);outline-offset:2px}" +
+    "@keyframes nova-up{from{transform:translateY(10px);opacity:0}to{transform:none;opacity:1}}" +
+    "@media (prefers-reduced-motion:reduce){#nova-teaser,#nova-launcher{animation:none}}" +
     "#nova-launcher.nova-open img{display:none}" +
     "@keyframes nova-pop{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}" +
     "#nova-launcher.nova-right,#nova-frame.nova-right{right:20px}" +
@@ -56,7 +87,8 @@
     "transition:opacity .22s ease,transform .22s ease}" +
     // Phones: the chat takes the whole screen; its own header has the close button
     "@media (max-width:520px){#nova-frame,#nova-frame.nova-left,#nova-frame.nova-right{inset:0;width:100%;height:100%;max-width:none;max-height:none;border-radius:0}" +
-    "#nova-launcher.nova-open{display:none !important}}";
+    "#nova-launcher.nova-open{display:none !important}#nova-teaser .nova-ask{display:none}" +
+    "#nova-teaser{bottom:92px}}";
   document.head.appendChild(css);
 
   var launcher = document.createElement("button");
@@ -74,6 +106,92 @@
 
   var config = null;
   var isOpen = false;
+  var teaser = null;       // the greeting bubble, while it is shown
+  var teaserTimer = null;
+  var TEASER_KEY = "nova-teaser:" + slug;
+  var TEASER_PAUSE = 24 * 60 * 60 * 1000; // after it was closed or the chat opened: not again for a day
+
+  function teaserWasSeen() {
+    try {
+      return Date.now() - Number(localStorage.getItem(TEASER_KEY) || 0) < TEASER_PAUSE;
+    } catch {
+      return false;
+    }
+  }
+
+  function hideTeaser(remember) {
+    clearTimeout(teaserTimer);
+    if (teaser) teaser.remove();
+    teaser = null;
+    if (remember) {
+      try { localStorage.setItem(TEASER_KEY, String(Date.now())); } catch { /* ignore */ }
+    }
+    render();
+  }
+
+  // A question under the greeting: open the chat and ask it, or open its link
+  function ask(reply) {
+    hideTeaser(true);
+    if (reply.url) {
+      if (reply.url.charAt(0) === "/") window.location.href = origin + reply.url; // a page of the Nova site
+      else window.open(reply.url, "_blank", "noopener");
+      return;
+    }
+    setOpen(true);
+    if (frame.contentWindow) {
+      frame.contentWindow.postMessage({ source: "nova-widget", type: "ask", text: reply.label }, origin);
+    }
+  }
+
+  function el(tag, className, text) {
+    var node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text) node.textContent = text; // the business's texts are never read as HTML
+    return node;
+  }
+
+  function showTeaser() {
+    var data = config && config.teaser;
+    // the widget may have been taken off the page meanwhile (Nova's own site does that between pages)
+    if (!data || isOpen || teaser || teaserWasSeen() || !document.body.contains(launcher)) return;
+    teaser = el("div");
+    teaser.id = "nova-teaser";
+    teaser.dir = data.dir === "rtl" ? "rtl" : "ltr";
+    teaser.setAttribute("role", "complementary");
+    teaser.setAttribute("aria-label", config.name || "Chat");
+
+    var bubble = el("div", "nova-bubble");
+    var say = el("button", "nova-say");
+    say.type = "button";
+    if (config.name) say.appendChild(el("b", "", config.name));
+    say.appendChild(document.createTextNode(String(data.text || "").slice(0, 300)));
+    say.addEventListener("click", function () {
+      hideTeaser(true);
+      setOpen(true);
+    });
+    var close = el("button", "nova-x", "×");
+    close.type = "button";
+    close.setAttribute("aria-label", data.close || "Close");
+    close.addEventListener("click", function () {
+      hideTeaser(true);
+    });
+    bubble.appendChild(say);
+    bubble.appendChild(close);
+    teaser.appendChild(bubble);
+
+    (data.replies || []).slice(0, 2).forEach(function (reply) {
+      if (!reply || !reply.label) return;
+      var button = el("button", "nova-ask", String(reply.label).slice(0, 60));
+      button.type = "button";
+      button.addEventListener("click", function () {
+        ask(reply);
+      });
+      teaser.appendChild(button);
+    });
+
+    document.body.appendChild(teaser);
+    render();
+  }
 
   function render() {
     var color = (config && config.color) || "#6d4aff";
@@ -84,6 +202,7 @@
     ["left", "right"].forEach(function (s) {
       launcher.classList.toggle("nova-" + s, s === side);
       frame.classList.toggle("nova-" + s, s === side);
+      if (teaser) teaser.classList.toggle("nova-" + s, s === side);
     });
     launcher.classList.toggle("nova-open", isOpen);
     frame.classList.toggle("nova-open", isOpen);
@@ -102,12 +221,17 @@
     } else {
       launcher.innerHTML = defaultIcon(color);
     }
+    if (!isOpen) {
+      launcher.appendChild(el("span", "nova-dot"));
+      if (teaser) launcher.appendChild(el("span", "nova-badge", "1"));
+    }
     var label = isOpen ? "Close chat" : "Chat with " + ((config && config.name) || "us");
     launcher.setAttribute("aria-label", label);
     launcher.title = label;
   }
 
   function setOpen(open) {
+    if (open && teaser) hideTeaser(true);
     isOpen = open;
     render();
     if (open && frame.contentWindow) {
@@ -133,6 +257,8 @@
       config = data;
       launcher.style.display = "grid"; // show the button only once we know the business exists
       render();
+      clearTimeout(teaserTimer);
+      if (data.teaser && !teaserWasSeen()) teaserTimer = setTimeout(showTeaser, 4000);
     } else if (data.type === "close") {
       setOpen(false);
     }

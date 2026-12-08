@@ -11,6 +11,8 @@ export const widgetStrings = {
     poweredBy: "Powered by",
     notFound: "Chat not found",
     notFoundText: "Check the link and try again.",
+    team: (name) => (name ? `${name} team` : "Team"),
+    humanMode: "A person from the team is answering you here",
   },
   he: {
     dir: "rtl",
@@ -23,6 +25,8 @@ export const widgetStrings = {
     poweredBy: "מופעל על ידי",
     notFound: "הצ'אט לא נמצא",
     notFoundText: "בדקו את הקישור ונסו שוב.",
+    team: (name) => (name ? `הצוות של ${name}` : "הצוות"),
+    humanMode: "נציג מהצוות עונה לכם כאן",
   },
   ru: {
     dir: "ltr",
@@ -35,6 +39,8 @@ export const widgetStrings = {
     poweredBy: "Работает на",
     notFound: "Чат не найден",
     notFoundText: "Проверьте ссылку и попробуйте снова.",
+    team: (name) => (name ? `Команда ${name}` : "Команда"),
+    humanMode: "Вам отвечает сотрудник",
   },
 };
 

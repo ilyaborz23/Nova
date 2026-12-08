@@ -43,7 +43,7 @@ CREATE TABLE `businesses` (
   `working_hours` varchar(255) DEFAULT NULL,
   `tone` varchar(255) DEFAULT NULL,
   `greeting` varchar(255) DEFAULT NULL,
-  `timezone` varchar(64) NOT NULL DEFAULT 'UTC',
+  `timezone` varchar(64) NOT NULL DEFAULT 'Asia/Jerusalem',
   -- The chat widget on the business's site: bot name, button color, language, icon (PNG/JPEG/WEBP/GIF)
   `bot_name` varchar(50) DEFAULT NULL,
   -- The chat's welcome screen: a short line under the name, and up to 3 quick-reply buttons as JSON:

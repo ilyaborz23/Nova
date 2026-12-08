@@ -22,6 +22,21 @@ const storage = {
   },
 };
 
+// How often the chat asks for new messages: often while a person from the team answers, rarely otherwise
+// (the owner can also take over a bot chat from the dashboard)
+const POLL_HUMAN_MS = 3000;
+const POLL_BOT_MS = 10000;
+
+// Adds messages that are not in the list yet (the same message can come from a reply and from polling)
+function mergeMessages(list, incoming) {
+  const ids = new Set(list.map((m) => m.id));
+  return [...list, ...incoming.filter((m) => m && !ids.has(m.id))];
+}
+
+function lastSavedId(list) {
+  return list.reduce((max, m) => (typeof m.id === "number" && m.id > max ? m.id : max), 0);
+}
+
 // Tell the page around the widget iframe (the business's site) what to do
 function postToSite(message) {
   if (window.parent !== window) window.parent.postMessage({ source: "nova-chat", ...message }, "*");
@@ -40,6 +55,7 @@ export default function ChatArea() {
   const [notFound, setNotFound] = useState(false);
   const [conversationId, setConversationId] = useState(() => storage.get(storageKey));
   const [messages, setMessages] = useState([]);
+  const [mode, setMode] = useState("bot"); // "human": a person from the business answers
   const [text, setText] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
@@ -59,9 +75,17 @@ export default function ChatArea() {
         setBusiness(b);
         document.title = `${b.name} · Chat`;
         // The widget's chat button takes the business's color and icon from here
+        const strings = widgetStrings[b.language] || widgetStrings.en;
         postToSite({
           type: "config", color: b.brand_color, avatarUrl: avatarSrc(b.avatar_url), name: b.bot_name || b.name,
           position: b.theme?.position, chatBg: b.theme?.chat_bg, bubble: b.theme?.bubble,
+          // The greeting bubble next to the closed button, and up to two of the quick-reply buttons under it
+          teaser: b.theme?.teaser === false ? null : {
+            text: b.theme?.teaser_text || b.greeting || strings.greeting(b.name),
+            replies: (b.quick_replies || []).slice(0, 2),
+            dir: strings.dir,
+            close: strings.close,
+          },
         });
       })
       .catch((err) => (err.response?.status === 404 ? setNotFound(true) : setError(getErrorMessage(err))));
@@ -84,12 +108,51 @@ export default function ChatArea() {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, isLoading]);
 
-  // The site opened the widget: put the cursor in the input
+  // The polling below reads the latest state through these
+  const messagesRef = useRef(messages);
+  const isLoadingRef = useRef(isLoading);
+  const modeRef = useRef(mode);
+  useEffect(() => {
+    messagesRef.current = messages;
+    isLoadingRef.current = isLoading;
+    modeRef.current = mode;
+  }, [messages, isLoading, mode]);
+
+  // New messages from the team (the owner answers in the dashboard), while the chat is open
+  useEffect(() => {
+    if (!conversationId) return undefined;
+    let stopped = false;
+    let timer;
+    async function poll() {
+      // skip while a message is being sent, or the page is in a hidden tab
+      if (!isLoadingRef.current && document.visibilityState === "visible") {
+        try {
+          const updates = await chatService.getUpdates(slug, conversationId, lastSavedId(messagesRef.current));
+          if (stopped) return;
+          setMode(updates.mode);
+          if (updates.messages.length) setMessages((prev) => mergeMessages(prev, updates.messages));
+        } catch { /* try again next time */ }
+      }
+      if (!stopped) timer = setTimeout(poll, modeRef.current === "human" ? POLL_HUMAN_MS : POLL_BOT_MS);
+    }
+    timer = setTimeout(poll, POLL_HUMAN_MS);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [slug, conversationId]);
+
+  // Messages from the widget on the site: it opened the chat (cursor into the input),
+  // or the customer clicked a question under the greeting bubble (send it to the bot)
+  const sendTextRef = useRef(null);
+  useEffect(() => {
+    sendTextRef.current = sendText;
+  });
   useEffect(() => {
     function onMessage(e) {
-      if (e.source === window.parent && e.data?.source === "nova-widget" && e.data.type === "opened") {
-        inputRef.current?.focus();
-      }
+      if (e.source !== window.parent || e.data?.source !== "nova-widget") return;
+      if (e.data.type === "opened") inputRef.current?.focus();
+      if (e.data.type === "ask" && typeof e.data.text === "string") sendTextRef.current?.(e.data.text.slice(0, 200));
     }
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
@@ -107,7 +170,8 @@ export default function ChatArea() {
     setText("");
     setIsLoading(true);
     // Show the customer's message right away
-    setMessages((prev) => [...prev, { id: `temp-${Date.now()}`, role: "user", content }]);
+    const tempId = `temp-${Date.now()}`;
+    setMessages((prev) => [...prev, { id: tempId, role: "user", content }]);
 
     try {
       let id = conversationId;
@@ -116,10 +180,12 @@ export default function ChatArea() {
         setConversationId(id);
         storage.set(storageKey, id);
       }
-      const { user_message, assistant_message } = await chatService.sendMessage(slug, id, content);
-      setMessages((prev) => [...prev.slice(0, -1), user_message, assistant_message]);
+      // assistant_message is null while a person from the team answers
+      const { user_message, assistant_message, mode: newMode } = await chatService.sendMessage(slug, id, content);
+      setMessages((prev) => mergeMessages(prev.filter((m) => m.id !== tempId), [user_message, assistant_message]));
+      if (newMode) setMode(newMode);
     } catch (err) {
-      setMessages((prev) => prev.slice(0, -1));
+      setMessages((prev) => prev.filter((m) => m.id !== tempId));
       setText(content);
       setError(getErrorMessage(err));
     } finally {
@@ -132,6 +198,7 @@ export default function ChatArea() {
     storage.set(storageKey, null);
     setConversationId(null);
     setMessages([]);
+    setMode("bot");
     setText("");
     setError("");
     inputRef.current?.focus();
@@ -194,14 +261,16 @@ export default function ChatArea() {
         )}
 
         {messages.map((m) => (
-          <div key={m.id} className={`message ${m.role}`}>
+          <div key={m.id} className={`message ${m.role === "user" ? "user" : "assistant"} ${m.role}`}>
             <div className="bubble" dir="auto">
-              {m.role === "assistant" ? <Markdown components={MARKDOWN_COMPONENTS}>{m.content}</Markdown> : m.content}
+              {/* a reply typed by a person from the business, not the bot */}
+              {m.role === "owner" && <span className="from-team">{t.team(business?.name || "")}</span>}
+              {m.role === "user" ? m.content : <Markdown components={MARKDOWN_COMPONENTS}>{m.content}</Markdown>}
             </div>
           </div>
         ))}
 
-        {isLoading && (
+        {isLoading && mode !== "human" && (
           <div className="message assistant">
             <div className="bubble typing">
               <span /><span /><span />
@@ -213,6 +282,7 @@ export default function ChatArea() {
 
       <form className="composer" onSubmit={send}>
         {error && <div className="error" dir="auto">{error}</div>}
+        {mode === "human" && <div className="human-note" dir="auto"><span className="online-dot" />{t.humanMode}</div>}
         {business?.cta && <MainButton cta={business.cta} />}
         <div className="input-row">
           <textarea

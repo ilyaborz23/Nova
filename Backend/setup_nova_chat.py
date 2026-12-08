@@ -38,6 +38,9 @@ SETTINGS = {
     # The main button, always above the message box
     "cta_label": "נסו בחינם",
     "cta_url": "/register",
+    # The greeting next to the closed chat button
+    "widget_theme": {"chat_bg": "#f6f6fb", "bubble": "#ffffff", "radius": "round", "position": "right",
+                     "teaser": True, "teaser_text": "היי! 👋 רוצים עוזר AI שעונה ללקוחות שלכם 24/7?"},
 }
 
 

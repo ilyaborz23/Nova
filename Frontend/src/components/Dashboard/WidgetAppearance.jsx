@@ -219,6 +219,21 @@ export default function WidgetAppearance() {
           </div>
 
           <div className="field">
+            <span className="field-label">{tr("look.teaser")}</span>
+            <label className="toggle">
+              <input type="checkbox" checked={theme.teaser !== false}
+                     onChange={(e) => changeTheme({ teaser: e.target.checked })} />
+              {tr("look.teaserOn")}
+            </label>
+            {theme.teaser !== false && (
+              <input dir="auto" value={theme.teaser_text || ""} maxLength={160} aria-label={tr("look.teaserText")}
+                     placeholder={business.greeting || t.greeting(business.name)}
+                     onChange={(e) => changeTheme({ teaser_text: e.target.value })} />
+            )}
+            <small>{tr("look.teaserHint")}</small>
+          </div>
+
+          <div className="field">
             <span className="field-label">{tr("look.side")}</span>
             {/* left is on the left in every language */}
             <Choice dir="ltr" value={theme.position} onChange={(v) => changeTheme({ position: v })} options={[

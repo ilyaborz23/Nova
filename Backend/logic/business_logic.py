@@ -12,7 +12,8 @@ BUSINESS_FIELDS = (
 )
 
 
-DEFAULT_THEME = {"chat_bg": "#f6f6fb", "bubble": "#ffffff", "radius": "round", "position": "right"}
+DEFAULT_THEME = {"chat_bg": "#f6f6fb", "bubble": "#ffffff", "radius": "round", "position": "right",
+                 "teaser": True, "teaser_text": ""}
 
 
 def _parsed(business):

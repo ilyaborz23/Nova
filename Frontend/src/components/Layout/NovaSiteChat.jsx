@@ -26,6 +26,7 @@ export default function NovaSiteChat() {
       document.getElementById("nova-widget-style")?.remove();
       document.getElementById("nova-launcher")?.remove();
       document.getElementById("nova-frame")?.remove();
+      document.getElementById("nova-teaser")?.remove();
     };
   }, [isOn, theme]);
 

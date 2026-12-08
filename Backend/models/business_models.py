@@ -59,6 +59,14 @@ class WidgetThemeModel(BaseModel):
     bubble: str = Field(default="#ffffff", pattern=HEX_COLOR)    # the assistant's messages and the input
     radius: Literal["round", "medium", "square"] = "round"
     position: Literal["right", "left"] = "right"                # the chat button's corner on the site
+    # A greeting bubble that pops up next to the closed chat button (empty text = the bot's greeting)
+    teaser: bool = True
+    teaser_text: str = Field(default="", max_length=160)
+
+    @field_validator("teaser_text")
+    @classmethod
+    def clean_teaser(cls, value):
+        return " ".join(value.split())
 
 
 class BusinessUpdateModel(BaseModel):

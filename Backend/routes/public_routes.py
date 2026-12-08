@@ -136,7 +136,7 @@ def send_message(slug: str, conversation_id: str, message: NewMessageModel, dal=
     history.append({"role": "user", "content": message.content})
 
     try:
-        reply = AssistantService(dal).answer(business, conversation_id, history, note)
+        reply = AssistantService(dal).answer(business, conversation_id, history, note, message.timezone)
     except Exception as err:
         raise HTTPException(status_code=502, detail=f"The assistant is unavailable: {err}")
 

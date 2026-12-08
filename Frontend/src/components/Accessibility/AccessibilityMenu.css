@@ -1,0 +1,288 @@
+/* ---------- the menu: a round button in the bottom left corner and its panel ---------- */
+.AccessibilityMenu {
+  position: fixed;
+  left: 20px;
+  bottom: 20px;
+  z-index: 2147483640; /* above the page, below the Nova chat widget */
+  font-size: 1rem;
+}
+
+.AccessibilityMenu .a11y-button {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: #1f6feb;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28);
+  transition: transform 0.15s;
+}
+
+.AccessibilityMenu .a11y-button:hover {
+  transform: scale(1.06);
+}
+
+.AccessibilityMenu .a11y-button:focus-visible,
+.AccessibilityMenu button:focus-visible,
+.AccessibilityMenu a:focus-visible {
+  outline: 3px solid #ffbf00;
+  outline-offset: 2px;
+}
+
+.AccessibilityMenu .a11y-panel {
+  position: absolute;
+  left: 0;
+  bottom: 66px;
+  width: min(340px, calc(100vw - 40px));
+  max-height: calc(100dvh - 110px);
+  overflow-y: auto;
+  border-radius: 20px;
+  border: 1px solid var(--border);
+  color: var(--text);
+  background: var(--surface);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+  animation: a11y-in 0.18s ease-out;
+}
+
+@keyframes a11y-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+.AccessibilityMenu .a11y-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--border);
+}
+
+.AccessibilityMenu h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.AccessibilityMenu .a11y-close {
+  width: 34px;
+  height: 34px;
+  border: none;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  color: var(--text-muted);
+  background: transparent;
+}
+
+.AccessibilityMenu .a11y-close:hover {
+  color: var(--text);
+  background: var(--hover);
+}
+
+.AccessibilityMenu .a11y-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 18px;
+}
+
+.AccessibilityMenu .a11y-label,
+.AccessibilityMenu .a11y-level {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+.AccessibilityMenu .a11y-level {
+  margin: -4px 0 6px;
+}
+
+.AccessibilityMenu .a11y-text-row {
+  display: flex;
+  gap: 8px;
+}
+
+.AccessibilityMenu .a11y-option {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 50px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  color: var(--text);
+  background: var(--bg);
+  font-size: 0.95rem;
+  font-weight: 600;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.AccessibilityMenu .a11y-option.grow {
+  flex: 1;
+}
+
+.AccessibilityMenu .a11y-option:hover:not(:disabled) {
+  border-color: #1f6feb;
+}
+
+.AccessibilityMenu .a11y-option:disabled,
+.AccessibilityMenu .a11y-reset-all:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.AccessibilityMenu .a11y-option.toggle {
+  justify-content: flex-start;
+  text-align: start;
+}
+
+.AccessibilityMenu .a11y-option.on {
+  border-color: #1f6feb;
+  background: color-mix(in srgb, #1f6feb, transparent 85%);
+}
+
+.AccessibilityMenu .a11y-icon {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--hover);
+}
+
+.AccessibilityMenu .a11y-on {
+  margin-inline-start: auto;
+  color: #1f6feb;
+  font-weight: 800;
+}
+
+.AccessibilityMenu .a11y-reset-all {
+  margin-top: 4px;
+  padding: 12px;
+  border: none;
+  border-radius: 12px;
+  color: var(--text);
+  background: transparent;
+  font-weight: 700;
+}
+
+.AccessibilityMenu .a11y-reset-all:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.AccessibilityMenu .a11y-foot {
+  margin: 0;
+  padding: 12px 18px 16px;
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
+.AccessibilityMenu .a11y-foot a {
+  color: #1f6feb;
+  font-weight: 700;
+}
+
+:root[data-theme="dark"] .AccessibilityMenu .a11y-foot a,
+:root[data-theme="dark"] .AccessibilityMenu .a11y-on {
+  color: #79b8ff;
+}
+
+/* ============ the adjustments themselves (classes on <html>) ============ */
+
+/* Bigger text: the site's sizes are in rem, so they all grow */
+:root[data-a11y-text="1"] { font-size: 112.5%; }
+:root[data-a11y-text="2"] { font-size: 125%; }
+:root[data-a11y-text="3"] { font-size: 140%; }
+
+/* High contrast: black, white and yellow, no gradients or soft greys */
+:root.a11y-contrast {
+  --bg: #000;
+  --surface: #000;
+  --hover: #1a1a1a;
+  --border: #fff;
+  --text: #fff;
+  --text-muted: #fff;
+  --gemini-gradient: linear-gradient(#ffe600, #ffe600);
+  color-scheme: dark;
+  color: #fff;
+  background: #000;
+}
+
+:root.a11y-contrast body,
+:root.a11y-contrast input,
+:root.a11y-contrast select,
+:root.a11y-contrast textarea {
+  color: #fff;
+  background-color: #000;
+}
+
+:root.a11y-contrast a {
+  color: #ffe600 !important;
+}
+
+:root.a11y-contrast .primary,
+:root.a11y-contrast .pill-button,
+:root.a11y-contrast .number {
+  color: #000 !important;
+  background: #ffe600 !important;
+}
+
+:root.a11y-contrast .accent,
+:root.a11y-contrast h1 {
+  color: #ffe600 !important;
+  -webkit-text-fill-color: #ffe600;
+  background: none !important;
+}
+
+:root.a11y-contrast img,
+:root.a11y-contrast svg {
+  filter: none !important;
+}
+
+/* Reading mode: a plain font, more space between lines and letters, shorter lines */
+:root.a11y-readable body {
+  font-family: Arial, Helvetica, sans-serif;
+  line-height: 1.8;
+  letter-spacing: 0.02em;
+  word-spacing: 0.12em;
+}
+
+:root.a11y-readable p,
+:root.a11y-readable li {
+  max-width: 70ch;
+}
+
+/* Highlighted links */
+:root.a11y-links a {
+  text-decoration: underline !important;
+  text-decoration-thickness: 2px !important;
+  text-underline-offset: 3px;
+  outline: 1px dashed currentColor;
+  outline-offset: 2px;
+}
+
+/* No animations or transitions */
+:root.a11y-still *,
+:root.a11y-still *::before,
+:root.a11y-still *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+
+/* A strong frame around whatever has the keyboard focus */
+:root.a11y-focus *:focus,
+:root.a11y-focus *:focus-visible {
+  outline: 4px solid #ffbf00 !important;
+  outline-offset: 3px !important;
+  box-shadow: 0 0 0 7px rgba(0, 0, 0, 0.6) !important;
+}
+
+@media (max-width: 520px) {
+  .AccessibilityMenu { left: 12px; bottom: 12px; }
+  .AccessibilityMenu .a11y-button { width: 46px; height: 46px; }
+}

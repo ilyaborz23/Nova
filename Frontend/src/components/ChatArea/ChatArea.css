@@ -435,3 +435,27 @@
 @media (max-width: 340px) {
   .ChatArea .header-buttons .new-chat span { display: none; }
 }
+
+/* A reply typed by a person from the business */
+.ChatArea .from-team {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: color-mix(in srgb, var(--brand), var(--bubble-text) 25%);
+}
+
+.ChatArea .message.owner .bubble {
+  border-inline-start: 3px solid var(--brand);
+}
+
+/* "A person is answering you" above the message box */
+.ChatArea .human-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin-bottom: 8px;
+  font-size: 0.8rem;
+  color: var(--bubble-muted);
+}

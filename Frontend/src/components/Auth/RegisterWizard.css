@@ -187,3 +187,11 @@
   .Wizard .wizard-steps { font-size: 0.75rem; }
   .Wizard .wizard-steps .num { display: none; }
 }
+
+/* "By signing up you agree to the terms and the privacy policy" */
+.Wizard .terms-note {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  line-height: 1.5;
+}

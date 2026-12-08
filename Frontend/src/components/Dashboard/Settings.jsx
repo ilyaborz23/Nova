@@ -4,8 +4,7 @@ import { usePreferences } from "../../context/PreferencesContext";
 import { getErrorMessage } from "../../services/api";
 import { businessService } from "../../services/businessService";
 import NotificationSettings from "./NotificationSettings";
-
-const timezones = Intl.supportedValuesOf?.("timeZone") ?? [];
+import TimezoneSelect from "./TimezoneSelect";
 
 // label / placeholder / hint are keys in i18n/strings.js
 const fields = [
@@ -70,14 +69,7 @@ export default function Settings() {
           </label>
         ))}
 
-        <label>
-          {t("settings.timezone")}
-          <input name="timezone" value={form.timezone} onChange={change} list="timezones" required dir="ltr" />
-          <datalist id="timezones">
-            {timezones.map((tz) => <option key={tz} value={tz} />)}
-          </datalist>
-          <small>{t("settings.timezoneHint")}</small>
-        </label>
+        <TimezoneSelect value={form.timezone} onChange={change} />
 
         {message && <div className={message.ok ? "success" : "error"}>{message.text}</div>}
         <button className="primary" disabled={isSaving}>{isSaving ? t("dash.saving") : t("dash.save")}</button>

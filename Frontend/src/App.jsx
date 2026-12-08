@@ -14,6 +14,9 @@ import Settings from "./components/Dashboard/Settings";
 import Widget from "./components/Dashboard/Widget";
 import Integrations from "./components/Dashboard/Integrations";
 import Admin from "./components/Admin/Admin";
+import AccessibilityStatement from "./components/Accessibility/AccessibilityStatement";
+import Privacy from "./components/Legal/Privacy";
+import Terms from "./components/Legal/Terms";
 
 export default function App() {
   return (
@@ -36,6 +39,9 @@ export default function App() {
           <Route path="integrations" element={<Integrations />} />
         </Route>
         <Route path="/admin" element={<Admin />} />
+        <Route path="/accessibility" element={<AccessibilityStatement />} />
+        <Route path="/privacy" element={<Privacy />} />
+        <Route path="/terms" element={<Terms />} />
         <Route path="*" element={<Navigate to="/" />} />
       </Route>
     </Routes>

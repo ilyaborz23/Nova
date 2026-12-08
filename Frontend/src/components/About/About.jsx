@@ -1,21 +1,38 @@
-import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useAuth } from "../../context/AuthContext";
 import { usePreferences } from "../../context/PreferencesContext";
 import Logo from "../Logo/Logo";
+import Footer from "../Footer/Footer";
 import ChatPreview from "./ChatPreview";
 import { CalendarIcon, CrmIcon, ShopifyIcon, WixIcon, WordPressIcon } from "./PlatformIcons";
 import "./About.css";
 
+// Where "try it" buttons lead: sign-up, or the dashboard for an owner who is already logged in
+function useStart() {
+  const { business } = useAuth();
+  const { t } = usePreferences();
+  if (!business) return { isOwner: false, to: "/register", label: t("home.create") };
+  return { isOwner: true, to: business.is_admin ? "/admin" : "/dashboard", label: t("home.toDashboard") };
+}
+
 // Nova's home page: what it does, what customers see, what it connects to, how to start
 export default function About() {
   const { t } = usePreferences();
+  const start = useStart();
+  const { hash } = useLocation();
+
+  // Footer links like /#how scroll to their section, also when coming from another page
+  useEffect(() => {
+    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: "smooth" });
+  }, [hash]);
 
   return (
     <div className="About">
       <div className="container">
         <Hero />
 
-        <section>
+        <section id="see">
           <h2 className="eyebrow">{t("home.seeTitle")}</h2>
           <ChatPreview />
         </section>
@@ -27,9 +44,10 @@ export default function About() {
         <section className="closing">
           <h2>{t("home.closing.title")}</h2>
           <p>{t("home.closing.text")}</p>
-          <Link className="primary big" to="/register">{t("home.create")}</Link>
+          <Link className="primary big" to={start.to}>{start.label}</Link>
         </section>
       </div>
+      <Footer />
     </div>
   );
 }
@@ -37,6 +55,7 @@ export default function About() {
 // The first screen: the promise, and the shortest way to try it - the business's own website address
 function Hero() {
   const { t } = usePreferences();
+  const { isOwner } = useStart();
 
   return (
     <header className="hero">
@@ -49,7 +68,7 @@ function Hero() {
       <p className="lead">{t("home.lead")}</p>
 
       <TryForm />
-      <p className="fine">{t("home.fine")}</p>
+      {!isOwner && <p className="fine">{t("home.fine")}</p>}
 
       <ul className="checks inline">
         {[1, 2, 3, 4].map((n) => <li key={n}><Check />{t(`home.point${n}`)}</li>)}
@@ -61,6 +80,7 @@ function Hero() {
 // "Connects to what you already have": only what Nova really does today
 function Integrations() {
   const { t } = usePreferences();
+  const start = useStart();
   const code = `<script src="${window.location.origin}/widget.js" data-business="your-business" defer></script>`;
   const tiles = [
     { icon: <WordPressIcon />, name: "WordPress", text: t("home.int.wordpress") },
@@ -70,7 +90,7 @@ function Integrations() {
   ];
 
   return (
-    <section className="integrations">
+    <section className="integrations" id="integrations">
       <div className="int-text">
         <span className="eyebrow dot">{t("home.int.eyebrow")}</span>
         <h2 className="big-title">
@@ -80,8 +100,8 @@ function Integrations() {
         <ul className="checks">
           {[1, 2, 3, 4].map((n) => <li key={n}><Check />{t(`home.int.point${n}`)}</li>)}
         </ul>
-        <Link className="pill-button" to="/register">
-          {t("home.int.cta")}
+        <Link className="pill-button" to={start.to}>
+          {start.isOwner ? start.label : t("home.int.cta")}
           <span className="arrow" aria-hidden="true">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4"
                  strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
@@ -124,15 +144,21 @@ function TryForm({ className = "" }) {
   const { t } = usePreferences();
   const navigate = useNavigate();
   const [url, setUrl] = useState("");
+  const start = useStart();
 
-  function start(e) {
+  function submit(e) {
     e.preventDefault();
     const address = url.trim();
     navigate(address ? `/register?url=${encodeURIComponent(address)}` : "/register");
   }
 
+  // Already an owner: nothing to sign up for, just the way to the dashboard
+  if (start.isOwner) {
+    return <Link className={`primary big to-dashboard ${className}`} to={start.to}>{start.label}</Link>;
+  }
+
   return (
-    <form className={`try ${className}`} onSubmit={start}>
+    <form className={`try ${className}`} onSubmit={submit}>
       <input dir={url ? "ltr" : undefined} value={url} onChange={(e) => setUrl(e.target.value)} maxLength={500}
              placeholder={t("home.urlPh")} aria-label={t("home.urlLabel")} inputMode="url"
              spellCheck={false} autoComplete="url" autoCapitalize="none" />
@@ -147,7 +173,7 @@ function HowToStart() {
   const pictures = [<AddressPicture key={1} />, <LearningPicture key={2} />, <ChatPicture key={3} />];
 
   return (
-    <section className="how">
+    <section className="how" id="how">
       <span className="eyebrow dot">{t("home.howTitle")}</span>
       <h2 className="big-title">
         {t("home.how.title1")}

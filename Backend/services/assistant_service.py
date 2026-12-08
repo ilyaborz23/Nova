@@ -16,7 +16,7 @@ PROMPT = """{intro} You chat with the business's customers on its website.
 ## About the business
 {about}
 
-Current date and time at the business ({timezone}): {now}
+Current date and time at the business ({timezone}): {now}{visitor_time}
 
 ## How to answer
 - Help only with questions about {name}: its services, prices, hours, location, policies and booking.
@@ -132,9 +132,10 @@ class AssistantService:
         self.actions = ActionsLogic(dal)
         self.chat = ChatLogic(dal)
 
-    def answer(self, business, conversation_id, history, note=None):
+    def answer(self, business, conversation_id, history, note=None, visitor_timezone=None):
         """`history` ends with the customer's new message.
-        `note` is extra guidance for this answer (e.g. the team did not reply in time)."""
+        `note` is extra guidance for this answer (e.g. the team did not reply in time).
+        `visitor_timezone` is the customer's own time zone (from their browser), if known."""
         now = datetime.now(ZoneInfo(business["timezone"])).replace(tzinfo=None, second=0, microsecond=0)
 
         # Search the knowledge base with the latest two customer messages,
@@ -142,7 +143,7 @@ class AssistantService:
         user_messages = [m["content"] for m in history if m["role"] == "user"]
         chunks = self.knowledge.search(business["id"], "\n".join(user_messages[-2:]))
 
-        prompt = self.build_prompt(business, chunks, now, note)
+        prompt = self.build_prompt(business, chunks, now, note, visitor_timezone)
         tools = self._tools(business, conversation_id, now)
         return self.llm.get_reply(history, prompt, tools)
 
@@ -156,7 +157,33 @@ class AssistantService:
                 f"If asked who you are, say you are the {business['name']} virtual assistant.")
 
     @staticmethod
-    def build_prompt(business, chunks, now, note=None):
+    def _visitor_time(business_timezone, visitor_timezone):
+        """A customer in another time zone: times stay the business's, with the customer's own in brackets.
+        Empty when the customer's clock shows the same time as the business's (almost always in Israel)."""
+        if not visitor_timezone:
+            return ""
+        utc_now = datetime.now(ZoneInfo("UTC"))
+        here = utc_now.astimezone(ZoneInfo(business_timezone))
+        there = utc_now.astimezone(ZoneInfo(visitor_timezone))
+        difference = there.utcoffset() - here.utcoffset()
+        if not difference:
+            return ""
+        minutes = int(abs(difference.total_seconds()) // 60)
+        hours = minutes // 60
+        gap = f"{hours}h{minutes % 60:02d}" if minutes % 60 else f"{hours} hour{'s' if hours != 1 else ''}"
+        side = "ahead of" if difference.total_seconds() > 0 else "behind"
+        example = (datetime(2000, 1, 1, 10, 0) + difference).strftime("%H:%M")  # 10:00 at the business
+        return (
+            f"\nThe customer is in another time zone ({visitor_timezone}), {gap} {side} the business: "
+            f"it is {there.strftime('%A %H:%M')} there now. Every time you give (opening hours, free times, "
+            "bookings) is the business's time: say so and add the customer's own time in brackets, e.g. "
+            f"\"10:00 business time ({example} your time)\" in the customer's language, naming the business's "
+            "city or country. If the customer gives a time and it is unclear whose time they mean, ask. "
+            "Always book in the business's time."
+        )
+
+    @staticmethod
+    def build_prompt(business, chunks, now, note=None, visitor_timezone=None):
         about = "\n".join(
             f"{label}: {business[key].strip()}"
             for label, key in [
@@ -178,6 +205,7 @@ class AssistantService:
             about=about,
             timezone=business["timezone"],
             now=now.strftime("%A, %Y-%m-%d %H:%M"),
+            visitor_time=AssistantService._visitor_time(business["timezone"], visitor_timezone),
             tone=business.get("tone") or "friendly, warm and professional.",
             hours_rule=hours_rule,
             note=f"\n\nNow: {note}" if note else "",

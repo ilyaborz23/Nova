@@ -126,6 +126,11 @@ function AccountStep({ onBack, onDone }) {
         <small>{t("auth.passwordHint")}</small>
       </label>
       {error && <div className="error">{error}</div>}
+      <p className="terms-note">
+        {/* the spaces are in the texts: in Hebrew "ל" sticks to the next word */}
+        {t("wiz.account.agree")}<Link to="/terms" target="_blank">{t("footer.terms")}</Link>
+        {t("wiz.account.and")}<Link to="/privacy" target="_blank">{t("footer.privacy")}</Link>.
+      </p>
       <button className="primary" disabled={isLoading}>{isLoading ? t("auth.wait") : t("wiz.account.create")}</button>
       <button type="button" className="link" onClick={onBack} disabled={isLoading}>{t("wiz.back")}</button>
     </form>

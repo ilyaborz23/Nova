@@ -22,6 +22,16 @@
         }
         root.dataset.theme = theme;
         if (lang === "he") { root.lang = "he"; root.dir = "rtl"; }
+        // Accessibility settings (AccessibilityMenu), before the first paint; not in a business's chat
+        if (location.pathname.indexOf("/chat/") !== 0) {
+          try {
+            var a11y = JSON.parse(localStorage.getItem("nova-a11y") || "{}");
+            if (a11y.text > 0) root.dataset.a11yText = String(Math.min(a11y.text, 3));
+            ["contrast", "readable", "links", "still", "focus"].forEach(function (key) {
+              if (a11y[key] === true) root.classList.add("a11y-" + key);
+            });
+          } catch (e) {}
+        }
       })();
     </script>
   </head>

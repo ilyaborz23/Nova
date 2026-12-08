@@ -648,6 +648,15 @@
   font-size: 1.1rem;
 }
 
+/* For a logged-in owner the address field becomes a button to the dashboard */
+.About .hero .to-dashboard {
+  margin-top: 30px;
+}
+
+.About .start-bar .to-dashboard {
+  margin-inline-start: auto;
+}
+
 .About .try.flat {
   flex: 1;
   max-width: none;
