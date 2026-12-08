@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, Navigate } from "react-router-dom";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { usePreferences } from "../../context/PreferencesContext";
 import { getErrorMessage } from "../../services/api";
@@ -16,7 +16,9 @@ export default function RegisterWizard() {
   const { business } = useAuth();
   const { t } = usePreferences();
   const [step, setStep] = useState(0);
-  const [site, setSite] = useState({ url: "", goal: "", none: false });
+  const [searchParams] = useSearchParams();
+  // The home page's "build my assistant" field sends the address here: /register?url=bella.co.il
+  const [site, setSite] = useState(() => ({ url: searchParams.get("url") || "", goal: "", none: false }));
 
   // Already logged in and just opened /register: nothing to sign up for
   if (business && step === 0) return <Navigate to={business.is_admin ? "/admin" : "/dashboard"} replace />;

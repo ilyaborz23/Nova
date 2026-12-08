@@ -32,6 +32,7 @@ def get_business(business_id=Depends(get_business_id), dal=Depends(get_dal)):
 def update_business(body: BusinessUpdateModel, business_id=Depends(get_business_id), dal=Depends(get_dal)):
     fields = {k: (v.strip() if isinstance(v, str) else v)
               for k, v in body.model_dump(exclude_unset=True).items() if v is not None}
+    # quick_replies stays a list of {label, url}: BusinessLogic stores it as JSON
     try:
         return BusinessLogic(dal).update_business(business_id, fields)
     except SlugTakenError:

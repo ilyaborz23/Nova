@@ -28,7 +28,13 @@ def get_business_card(slug: str, dal=Depends(get_dal)):
         "name": b["name"],
         "greeting": b["greeting"],
         "bot_name": b["bot_name"],
+        "tagline": b["tagline"],
+        "quick_replies": b["quick_replies"],
+        # The main button above the message box, or null
+        "cta": {"label": b["cta_label"], "url": b["cta_url"]} if b["cta_label"] and b["cta_url"] else None,
         "brand_color": b["brand_color"],
+        # chat background, assistant bubble color, corner shape, button side
+        "theme": b["widget_theme"],
         "language": b["widget_language"],
         # The version in the URL changes with every new icon, so browsers may cache it for long
         "avatar_url": f"/api/public/{b['slug']}/avatar?v={b['avatar_version']}" if b["has_avatar"] else None,

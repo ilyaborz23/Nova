@@ -1,5 +1,6 @@
 import { Outlet } from "react-router-dom";
 import Menu from "../Menu/Menu";
+import NovaSiteChat from "./NovaSiteChat";
 import "./Layout.css";
 
 export default function Layout() {
@@ -11,6 +12,7 @@ export default function Layout() {
       <main>
         <Outlet />
       </main>
+      <NovaSiteChat />
     </div>
   );
 }

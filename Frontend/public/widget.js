@@ -4,7 +4,8 @@
  *
  * It adds a round chat button in the business's color and icon. A click opens the chat
  * (an iframe of the Nova app) above it, in the bottom corner. Optional attributes:
- *   data-position="left"   button on the bottom left instead of the bottom right
+ *   data-position="left"   button on the bottom left (otherwise the side chosen in the Nova dashboard)
+ *   data-theme="dark"      the chat's dark (or "light") style, e.g. to match the site's own dark mode
  */
 (function () {
   var script = document.currentScript;
@@ -16,7 +17,8 @@
   if (document.getElementById("nova-launcher")) return; // the script was added twice
 
   var origin = new URL(script.src).origin;
-  var side = script.getAttribute("data-position") === "left" ? "left" : "right";
+  var fixedSide = script.getAttribute("data-position"); // set on the tag: wins over the dashboard setting
+  var style = script.getAttribute("data-theme");
 
   var CLOSE_ICON =
     '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
@@ -30,9 +32,10 @@
     );
   }
 
-  var style = document.createElement("style");
-  style.textContent =
-    "#nova-launcher{position:fixed;" + side + ":20px;bottom:20px;z-index:2147483646;width:64px;height:64px;" +
+  var css = document.createElement("style");
+  css.id = "nova-widget-style";
+  css.textContent =
+    "#nova-launcher{position:fixed;bottom:20px;z-index:2147483646;width:64px;height:64px;" +
     "padding:0;border:none;border-radius:50%;cursor:pointer;display:none;place-items:center;overflow:hidden;" +
     "background:var(--nova-brand,#6d4aff);box-shadow:0 10px 28px rgba(30,20,80,.35);" +
     "transition:transform .2s ease,box-shadow .2s ease;animation:nova-pop .35s ease-out}" +
@@ -41,17 +44,20 @@
     "#nova-launcher img{width:100%;height:100%;object-fit:cover;display:block}" +
     "#nova-launcher.nova-open img{display:none}" +
     "@keyframes nova-pop{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}" +
-    "#nova-frame{position:fixed;" + side + ":20px;bottom:96px;z-index:2147483647;width:390px;height:620px;" +
+    "#nova-launcher.nova-right,#nova-frame.nova-right{right:20px}" +
+    "#nova-launcher.nova-left,#nova-frame.nova-left{left:20px}" +
+    "#nova-frame.nova-right{transform-origin:bottom right}#nova-frame.nova-left{transform-origin:bottom left}" +
+    "#nova-frame{position:fixed;bottom:96px;z-index:2147483647;width:390px;height:620px;" +
     "max-width:calc(100vw - 40px);max-height:calc(100vh - 120px);border:none;border-radius:20px;background:#f6f6fb;" +
     "box-shadow:0 18px 50px rgba(30,20,80,.28);opacity:0;visibility:hidden;pointer-events:none;" +
-    "transform:translateY(16px) scale(.97);transform-origin:bottom " + side + ";" +
+    "transform:translateY(16px) scale(.97);" +
     "transition:opacity .22s ease,transform .22s ease,visibility 0s linear .22s}" +
     "#nova-frame.nova-open{opacity:1;visibility:visible;pointer-events:auto;transform:none;" +
     "transition:opacity .22s ease,transform .22s ease}" +
     // Phones: the chat takes the whole screen; its own header has the close button
-    "@media (max-width:520px){#nova-frame{inset:0;width:100%;height:100%;max-width:none;max-height:none;border-radius:0}" +
+    "@media (max-width:520px){#nova-frame,#nova-frame.nova-left,#nova-frame.nova-right{inset:0;width:100%;height:100%;max-width:none;max-height:none;border-radius:0}" +
     "#nova-launcher.nova-open{display:none !important}}";
-  document.head.appendChild(style);
+  document.head.appendChild(css);
 
   var launcher = document.createElement("button");
   launcher.id = "nova-launcher";
@@ -63,20 +69,31 @@
   frame.id = "nova-frame";
   frame.title = "Chat";
   frame.setAttribute("aria-hidden", "true");
-  frame.src = origin + "/chat/" + encodeURIComponent(slug) + "?embed=1";
+  frame.src = origin + "/chat/" + encodeURIComponent(slug) + "?embed=1" +
+    (style === "dark" || style === "light" ? "&theme=" + style : "");
 
   var config = null;
   var isOpen = false;
 
   function render() {
     var color = (config && config.color) || "#6d4aff";
+    var side = fixedSide || (config && config.position);
+    side = side === "left" ? "left" : "right";
     launcher.style.setProperty("--nova-brand", color);
+    if (config && config.chatBg) frame.style.background = config.chatBg;
+    ["left", "right"].forEach(function (s) {
+      launcher.classList.toggle("nova-" + s, s === side);
+      frame.classList.toggle("nova-" + s, s === side);
+    });
     launcher.classList.toggle("nova-open", isOpen);
     frame.classList.toggle("nova-open", isOpen);
     frame.setAttribute("aria-hidden", isOpen ? "false" : "true");
+    launcher.style.background = "";
     if (isOpen) {
       launcher.innerHTML = CLOSE_ICON;
     } else if (config && config.avatarUrl) {
+      // A logo sits on the chat's own message color (light or dark style), not on the main color
+      launcher.style.background = config.bubble || "#fff";
       launcher.innerHTML = "";
       var img = document.createElement("img");
       img.src = config.avatarUrl;

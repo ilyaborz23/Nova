@@ -46,7 +46,15 @@ CREATE TABLE `businesses` (
   `timezone` varchar(64) NOT NULL DEFAULT 'UTC',
   -- The chat widget on the business's site: bot name, button color, language, icon (PNG/JPEG/WEBP/GIF)
   `bot_name` varchar(50) DEFAULT NULL,
+  -- The chat's welcome screen: a short line under the name, and up to 3 quick-reply buttons as JSON:
+  -- [{"label": "Prices", "url": null}, {"label": "Book online", "url": "https://..."}] (no url = sends the label)
+  `tagline` varchar(100) DEFAULT NULL,
+  `quick_replies` text,
+  -- The main button, always shown above the message box: its text and link (https:// or a Nova path)
+  `cta_label` varchar(60) DEFAULT NULL,
+  `cta_url` varchar(500) DEFAULT NULL,
   `brand_color` char(7) NOT NULL DEFAULT '#6d4aff',
+  `widget_theme` varchar(500) DEFAULT NULL,
   `widget_language` enum('en','he','ru') NOT NULL DEFAULT 'en',
   `avatar` mediumblob,
   `avatar_type` varchar(20) DEFAULT NULL,

@@ -19,6 +19,48 @@ class LoginModel(BaseModel):
     password: str = Field(max_length=72)
 
 
+def safe_link(value):
+    """A link in the chat: https:// or a path of the Nova site (/register), never javascript: or another scheme.
+    Empty = no link (None)."""
+    value = (value or "").strip()
+    if not value:
+        return None
+    # A path must not start with // or /\ : browsers read those as another site
+    if not (re.fullmatch(r"https://\S+", value) or re.fullmatch(r"/(?![/\\])\S*", value)):
+        raise ValueError("A button link must start with https://")
+    return value
+
+
+class QuickReplyModel(BaseModel):
+    """A button on the chat's welcome screen: sends `label` to the bot, or opens `url`."""
+    label: str = Field(min_length=1, max_length=60)
+    url: Optional[str] = Field(default=None, max_length=500)
+
+    @field_validator("label")
+    @classmethod
+    def clean_label(cls, value):
+        value = value.strip()
+        if not value:
+            raise ValueError("A button needs a text")
+        return value
+
+    @field_validator("url")
+    @classmethod
+    def safe_url(cls, value):
+        return safe_link(value)
+
+
+HEX_COLOR = r"^#[0-9a-fA-F]{6}$"
+
+
+class WidgetThemeModel(BaseModel):
+    """The chat's look beyond the main color. Text colors are picked from these, so they always read well."""
+    chat_bg: str = Field(default="#f6f6fb", pattern=HEX_COLOR)   # behind the messages
+    bubble: str = Field(default="#ffffff", pattern=HEX_COLOR)    # the assistant's messages and the input
+    radius: Literal["round", "medium", "square"] = "round"
+    position: Literal["right", "left"] = "right"                # the chat button's corner on the site
+
+
 class BusinessUpdateModel(BaseModel):
     """Body of PUT /api/business. Only the fields sent are changed."""
     name: Optional[str] = Field(default=None, min_length=2, max_length=100)
@@ -30,7 +72,18 @@ class BusinessUpdateModel(BaseModel):
     greeting: Optional[str] = Field(default=None, max_length=255)
     timezone: Optional[str] = Field(default=None, max_length=64)
     bot_name: Optional[str] = Field(default=None, max_length=50)
-    brand_color: Optional[str] = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
+    tagline: Optional[str] = Field(default=None, max_length=100)
+    quick_replies: Optional[list[QuickReplyModel]] = Field(default=None, max_length=3)
+    # The main button above the message box. Empty strings remove it.
+    cta_label: Optional[str] = Field(default=None, max_length=60)
+    cta_url: Optional[str] = Field(default=None, max_length=500)
+
+    @field_validator("cta_url")
+    @classmethod
+    def safe_cta_url(cls, value):
+        return value if value is None else (safe_link(value) or "")
+    brand_color: Optional[str] = Field(default=None, pattern=HEX_COLOR)
+    widget_theme: Optional[WidgetThemeModel] = None
     widget_language: Optional[Literal["en", "he", "ru"]] = None
 
     # Owner notifications. An empty email / WhatsApp number turns that channel off.

@@ -5,6 +5,7 @@ import { getErrorMessage } from "../../services/api";
 import { chatService } from "../../services/chatService";
 import Logo from "../Logo/Logo";
 import BotAvatar from "./BotAvatar";
+import { THEME_PRESETS, themeVars } from "./chatTheme";
 import { avatarSrc, DEFAULT_BRAND_COLOR, widgetStrings } from "./widgetStrings";
 import "./ChatArea.css";
 
@@ -31,6 +32,8 @@ export default function ChatArea() {
   const { slug } = useParams();
   const [searchParams] = useSearchParams();
   const isEmbed = searchParams.get("embed") === "1";
+  // ?theme=dark|light (the site's data-theme) replaces the business's background and message colors
+  const forcedStyle = THEME_PRESETS[searchParams.get("theme")] || null;
   const storageKey = `nova-chat-${slug}`;
 
   const [business, setBusiness] = useState(null);
@@ -52,13 +55,17 @@ export default function ChatArea() {
     chatService
       .getBusiness(slug)
       .then((b) => {
+        if (forcedStyle) b = { ...b, theme: { ...b.theme, ...forcedStyle } };
         setBusiness(b);
         document.title = `${b.name} · Chat`;
         // The widget's chat button takes the business's color and icon from here
-        postToSite({ type: "config", color: b.brand_color, avatarUrl: avatarSrc(b.avatar_url), name: b.bot_name || b.name });
+        postToSite({
+          type: "config", color: b.brand_color, avatarUrl: avatarSrc(b.avatar_url), name: b.bot_name || b.name,
+          position: b.theme?.position, chatBg: b.theme?.chat_bg, bubble: b.theme?.bubble,
+        });
       })
       .catch((err) => (err.response?.status === 404 ? setNotFound(true) : setError(getErrorMessage(err))));
-  }, [slug]);
+  }, [slug, forcedStyle]);
 
   // Returning customer: show their earlier conversation
   useEffect(() => {
@@ -88,9 +95,12 @@ export default function ChatArea() {
     return () => window.removeEventListener("message", onMessage);
   }, []);
 
-  async function send(e) {
+  function send(e) {
     e.preventDefault();
-    const content = text.trim();
+    sendText(text.trim());
+  }
+
+  async function sendText(content) {
     if (!content || isLoading) return;
 
     setError("");
@@ -135,7 +145,7 @@ export default function ChatArea() {
   const rootProps = {
     className: `ChatArea ${isEmbed ? "embed" : ""}`,
     dir: t.dir,
-    style: { "--brand": brandColor },
+    style: themeVars(brandColor, business?.theme),
   };
 
   if (notFound) {
@@ -152,15 +162,19 @@ export default function ChatArea() {
         <span className="avatar"><BotAvatar src={avatar} size={avatar ? 40 : 30} /></span>
         <div className="who">
           <strong>{botName || "…"}</strong>
-          <small><span className="online-dot" />{business?.bot_name ? business.name : t.online}</small>
+          <small>
+            <span className="online-dot" />
+            {t.online}
+          </small>
         </div>
         <div className="header-buttons">
           {messages.length > 0 && (
-            <button onClick={newChat} disabled={isLoading} title={t.newChat} aria-label={t.newChat}>
+            <button className="new-chat" onClick={newChat} disabled={isLoading} title={t.newChat}>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"
                    strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" />
+                <path d="M12 5v14M5 12h14" />
               </svg>
+              <span>{t.newChat}</span>
             </button>
           )}
           {isEmbed && (
@@ -175,16 +189,14 @@ export default function ChatArea() {
       </header>
 
       <div className="messages">
-        {messages.length === 0 && !isLoading && (
-          <div className="message assistant">
-            <div className="bubble" dir="auto">{business?.greeting || t.greeting(business?.name || "")}</div>
-          </div>
+        {messages.length === 0 && !isLoading && business && (
+          <Welcome business={business} avatar={avatar} botName={botName} t={t} onAsk={sendText} />
         )}
 
         {messages.map((m) => (
           <div key={m.id} className={`message ${m.role}`}>
             <div className="bubble" dir="auto">
-              {m.role === "assistant" ? <Markdown>{m.content}</Markdown> : m.content}
+              {m.role === "assistant" ? <Markdown components={MARKDOWN_COMPONENTS}>{m.content}</Markdown> : m.content}
             </div>
           </div>
         ))}
@@ -201,6 +213,7 @@ export default function ChatArea() {
 
       <form className="composer" onSubmit={send}>
         {error && <div className="error" dir="auto">{error}</div>}
+        {business?.cta && <MainButton cta={business.cta} />}
         <div className="input-row">
           <textarea
             ref={inputRef}
@@ -223,6 +236,79 @@ export default function ChatArea() {
           {t.poweredBy} <Logo size={12} /> <b>Nova</b>
         </a>
       </form>
+    </div>
+  );
+}
+
+// Links in the assistant's answers: Nova's own pages (/register) take the whole tab, other sites open a new one.
+// Only http(s) and site paths are links; anything else (javascript:, data:) is shown as plain text.
+function ChatLink({ href = "", children }) {
+  if (/^https?:\/\//i.test(href)) return <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>;
+  if (/^\/(?![/\\])/.test(href)) return <a href={href} target="_top">{children}</a>;
+  if (/^(mailto|tel):/i.test(href)) return <a href={href}>{children}</a>;
+  return <span>{children}</span>;
+}
+
+const MARKDOWN_COMPONENTS = { a: ChatLink };
+
+// The business's main action (e.g. "Book online"), always above the message box.
+// Nova's own pages (/register) take the whole tab; the business's links open a new one.
+function MainButton({ cta }) {
+  const isOwnPage = cta.url.startsWith("/");
+  return (
+    <a className="cta" href={cta.url} target={isOwnPage ? "_top" : "_blank"} rel="noreferrer" dir="auto">
+      <span>{cta.label}</span>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"
+           strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+    </a>
+  );
+}
+
+// Icons of the quick-reply buttons, by kind (generic, so they fit any business)
+const ICONS = {
+  link: <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" />,
+  ask: <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" />,
+  idea: <><path d="M9 18h6M10 21h4" /><path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z" /></>,
+};
+
+// The first screen of an empty chat: who answers, the greeting and the quick-reply buttons
+function Welcome({ business, avatar, botName, t, onAsk }) {
+  const replies = business.quick_replies || [];
+  return (
+    <div className="welcome">
+      <span className="welcome-avatar"><BotAvatar src={avatar} size={avatar ? 72 : 48} /></span>
+      <h2 dir="auto">{botName}</h2>
+      {(business.tagline || business.bot_name) && (
+        <p className="tagline" dir="auto">{business.tagline || business.name}</p>
+      )}
+      <p className="welcome-text" dir="auto">{business.greeting || t.greeting(business.name)}</p>
+
+      {replies.length > 0 && (
+        <ul className="quick-replies">
+          {replies.map((r, i) => {
+            const kind = r.url ? "link" : i === replies.length - 1 ? "idea" : "ask";
+            const content = (
+              <>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
+                     strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{ICONS[kind]}</svg>
+                <span dir="auto">{r.label}</span>
+                <svg className="chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+              </>
+            );
+            return (
+              <li key={i}>
+                {r.url ? (
+                  // Nova's own pages (/register) take the whole tab; the business's links open a new one
+                  <a href={r.url} target={r.url.startsWith("/") ? "_top" : "_blank"} rel="noreferrer">{content}</a>
+                ) : (
+                  <button type="button" onClick={() => onAsk(r.label)}>{content}</button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </div>
   );
 }

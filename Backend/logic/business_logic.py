@@ -1,3 +1,4 @@
+import json
 import secrets
 from mysql.connector import IntegrityError
 from utils.auth import check_password, hash_password
@@ -5,10 +6,27 @@ from utils.text_tools import make_slug
 
 BUSINESS_FIELDS = (
     "id, slug, name, description, services, working_hours, tone, greeting, timezone, "
-    "bot_name, brand_color, widget_language, avatar_version, (avatar IS NOT NULL) AS has_avatar, is_active, "
+    "bot_name, tagline, quick_replies, cta_label, cta_url, brand_color, widget_theme, widget_language, avatar_version, (avatar IS NOT NULL) AS has_avatar, is_active, "
     "notify_email, notify_whatsapp, notify_language, notify_leads, notify_bookings, notify_handoff, "
     "(SELECT o.is_admin FROM owners o WHERE o.id = businesses.owner_id) AS is_admin, created_at"
 )
+
+
+DEFAULT_THEME = {"chat_bg": "#f6f6fb", "bubble": "#ffffff", "radius": "round", "position": "right"}
+
+
+def _parsed(business):
+    """quick_replies and widget_theme are stored as JSON text: the API gives a list and an object."""
+    if business:
+        try:
+            business["quick_replies"] = json.loads(business["quick_replies"] or "[]")
+        except ValueError:
+            business["quick_replies"] = []
+        try:
+            business["widget_theme"] = {**DEFAULT_THEME, **json.loads(business["widget_theme"] or "{}")}
+        except ValueError:
+            business["widget_theme"] = dict(DEFAULT_THEME)
+    return business
 
 
 class EmailTakenError(Exception):
@@ -61,15 +79,19 @@ class BusinessLogic:
         return owner["id"], self.get_business(owner["business_id"])
 
     def get_business(self, business_id):
-        return self.dal.get_scalar(f"SELECT {BUSINESS_FIELDS} FROM businesses WHERE id = %s", (business_id,))
+        return _parsed(self.dal.get_scalar(f"SELECT {BUSINESS_FIELDS} FROM businesses WHERE id = %s", (business_id,)))
 
     def get_by_slug(self, slug):
-        return self.dal.get_scalar(f"SELECT {BUSINESS_FIELDS} FROM businesses WHERE slug = %s", (slug,))
+        return _parsed(self.dal.get_scalar(f"SELECT {BUSINESS_FIELDS} FROM businesses WHERE slug = %s", (slug,)))
 
     def update_business(self, business_id, fields):
         """Saves the settings the owner changed. `fields` holds only allowed columns."""
         if "slug" in fields and self._slug_owner(fields["slug"]) not in (None, business_id):
             raise SlugTakenError()
+        if "quick_replies" in fields:
+            fields = {**fields, "quick_replies": json.dumps(fields["quick_replies"], ensure_ascii=False)}
+        if "widget_theme" in fields:
+            fields = {**fields, "widget_theme": json.dumps(fields["widget_theme"])}
         if fields:
             columns = ", ".join(f"{name} = %s" for name in fields)
             self.dal.execute(

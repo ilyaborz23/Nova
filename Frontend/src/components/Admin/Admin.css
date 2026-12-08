@@ -4,8 +4,7 @@
 }
 
 .Dashboard.admin .content {
-  max-width: 1300px;
-  margin: 0 auto;
+  padding-inline: max(32px, calc((100% - 1236px) / 2));
 }
 
 .Dashboard.admin .stat .sub {

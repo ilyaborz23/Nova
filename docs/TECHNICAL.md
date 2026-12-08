@@ -248,6 +248,11 @@ Only `https` addresses on the public internet are allowed, and redirects are not
 ```
 The script adds a round button in the business's color with its icon. A click opens the chat window above it in the
 bottom corner (full screen on phones); the button turns into ✕. `data-position="left"` puts it on the left.
+The chat's look comes from the owner's settings (`businesses.widget_theme`, migration 009): background and
+assistant-message colors, corner shape and the button's side. Text colors are picked by contrast, never chosen.
+On the tag, `data-position="left|right"` and `data-theme="light|dark"` override the settings (Nova's own site
+uses `data-theme` to follow its light/dark switch). A logo on the button sits on the chat's message color.
+The main button (`cta_label` + `cta_url`, migration 008) is always shown above the message box.
 The chat is an iframe of the Nova app (`/chat/{slug}?embed=1`); it tells the button its color and icon and asks
 it to close through `postMessage`, and the widget accepts messages only from the Nova origin.
 
