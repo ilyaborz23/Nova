@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
+import { usePreferences } from "../../context/PreferencesContext";
 import { getErrorMessage } from "../../services/api";
 import { businessService } from "../../services/businessService";
 
 export default function Overview() {
   const { business } = useAuth();
+  const { t } = usePreferences();
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
 
@@ -21,24 +23,24 @@ export default function Overview() {
   }, []);
 
   if (error) return <div className="error">{error}</div>;
-  if (!data) return <p className="muted">Loading…</p>;
+  if (!data) return <p className="muted">{t("dash.loading")}</p>;
 
   const stats = [
-    { label: "New bookings", value: data.bookings.filter((b) => b.status === "new").length, to: "bookings" },
-    { label: "Leads", value: data.leads.length, to: "leads" },
-    { label: "Conversations", value: data.conversations.length, to: "conversations" },
-    { label: "Documents", value: data.documents.length, to: "knowledge" },
+    { label: t("overview.newBookings"), value: data.bookings.filter((b) => b.status === "new").length, to: "bookings" },
+    { label: t("overview.leads"), value: data.leads.length, to: "leads" },
+    { label: t("overview.conversations"), value: data.conversations.length, to: "conversations" },
+    { label: t("overview.documents"), value: data.documents.length, to: "knowledge" },
   ];
 
   const steps = [
-    { done: Boolean(business.description || business.services), text: "Describe your business and services", to: "settings" },
-    { done: data.documents.length > 0, text: "Upload documents: price list, FAQ, policies", to: "knowledge" },
-    { done: data.conversations.length > 0, text: "Try the chat and add it to your website", to: "widget" },
+    { done: Boolean(business.description || business.services), text: t("overview.step1"), to: "settings" },
+    { done: data.documents.length > 0, text: t("overview.step2"), to: "knowledge" },
+    { done: data.conversations.length > 0, text: t("overview.step3"), to: "widget" },
   ];
 
   return (
     <>
-      <h1>Overview</h1>
+      <h1>{t("overview.title")}</h1>
       <div className="stats">
         {stats.map((s) => (
           <Link key={s.label} to={s.to} className="card stat">
@@ -50,7 +52,7 @@ export default function Overview() {
 
       {steps.some((s) => !s.done) && (
         <div className="card">
-          <h2>Get started</h2>
+          <h2>{t("overview.getStarted")}</h2>
           <ul className="steps">
             {steps.map((s) => (
               <li key={s.text} className={s.done ? "done" : ""}>

@@ -1,0 +1,189 @@
+/* Sign-up wizard: site -> account -> services -> done */
+.Wizard .wizard-card {
+  width: min(560px, 100%);
+  gap: 22px;
+}
+
+.Wizard .wizard-steps {
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 0.85rem;
+}
+
+.Wizard .wizard-steps li {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 4px;
+  border-radius: 999px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.Wizard .wizard-steps li.current {
+  color: var(--text);
+  font-weight: 600;
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.Wizard .wizard-steps .num {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 0.72rem;
+  background: var(--border);
+}
+
+.Wizard .wizard-steps .done .num,
+.Wizard .wizard-steps .current .num {
+  background: var(--accent);
+  color: #fff;
+}
+
+.Wizard .wizard-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.Wizard h1 {
+  text-align: start;
+}
+
+.Wizard .counter {
+  font-variant-numeric: tabular-nums;
+}
+
+.Wizard .button {
+  text-align: center;
+}
+
+.Wizard .note {
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+
+/* Nova reads the site */
+.Wizard .import-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+  border-radius: 14px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+
+.Wizard .bar-head {
+  display: flex;
+  justify-content: space-between;
+  font-weight: 600;
+  font-size: 0.92rem;
+}
+
+.Wizard .bar {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.Wizard .bar div {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--gemini-gradient);
+  transition: width 0.6s ease;
+}
+
+.Wizard .import-progress ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.92rem;
+  color: var(--text-muted);
+}
+
+.Wizard .import-progress li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.Wizard .import-progress li.done {
+  color: var(--text);
+}
+
+.Wizard .tick {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  display: grid;
+  place-items: center;
+  font-size: 0.7rem;
+  color: #fff;
+}
+
+.Wizard .done .tick {
+  border-color: #12b76a;
+  background: #12b76a;
+}
+
+.Wizard .import-progress li:not(.done):first-of-type .tick,
+.Wizard .import-progress li.done + li:not(.done) .tick {
+  border-top-color: var(--accent);
+  animation: wizard-spin 0.9s linear infinite;
+}
+
+@keyframes wizard-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .Wizard .tick { animation: none !important; }
+  .Wizard .bar div { transition: none; }
+}
+
+/* Done */
+.Wizard .wizard-body.done {
+  text-align: center;
+}
+
+.Wizard .wizard-body.done h1 {
+  text-align: center;
+}
+
+.Wizard .big-check {
+  margin: 0 auto;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 1.8rem;
+  color: #fff;
+  background: #12b76a;
+}
+
+@media (max-width: 520px) {
+  .Wizard .wizard-steps { font-size: 0.75rem; }
+  .Wizard .wizard-steps .num { display: none; }
+}

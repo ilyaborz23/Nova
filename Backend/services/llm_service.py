@@ -1,3 +1,4 @@
+import json
 import numpy as np
 from google import genai
 from google.genai import types
@@ -58,6 +59,22 @@ class LLMService:
             contents.append(types.Content(role="user", parts=results))
 
         raise RuntimeError("The assistant called tools too many times")
+
+    def extract_json(self, instructions, text):
+        """Gemini reads `text` and answers only with a JSON object, as `instructions` describe."""
+        response = self.client.models.generate_content(
+            model=AppConfig.gemini_model,
+            contents=text,
+            config=types.GenerateContentConfig(
+                system_instruction=instructions,
+                response_mime_type="application/json",
+                temperature=0.1,  # copy facts, don't be creative
+            ),
+        )
+        result = json.loads(response.text or "{}")
+        if not isinstance(result, dict):
+            raise ValueError("The model did not answer with a JSON object")
+        return result
 
     def embed(self, texts, task_type):
         """Embeddings of `texts` as a float32 matrix (one row per text, rows normalized).

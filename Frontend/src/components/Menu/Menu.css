@@ -75,3 +75,77 @@
   color: #fff;
   background: var(--gemini-gradient);
 }
+
+/* ---------- theme and language ---------- */
+.Menu .start {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.Menu .preferences {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.Menu .theme-toggle {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  transition: color 0.2s, background 0.2s, transform 0.3s;
+}
+
+.Menu .theme-toggle:hover {
+  color: var(--text);
+  background: var(--hover);
+}
+
+.Menu .theme-toggle:active {
+  transform: rotate(-20deg);
+}
+
+.Menu .lang-switch {
+  display: flex;
+  padding: 3px;
+  gap: 2px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.Menu .lang-switch button {
+  min-width: 34px;
+  padding: 4px 8px;
+  border: none;
+  border-radius: 7px;
+  background: none;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.Menu .lang-switch button.on {
+  color: #fff;
+  background: var(--gemini-gradient);
+}
+
+.Menu .lang-switch button:not(.on):hover {
+  color: var(--text);
+}
+
+@media (max-width: 640px) {
+  .Menu {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .Menu .brand .name {
+    display: none;
+  }
+}

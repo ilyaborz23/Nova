@@ -1,13 +1,20 @@
+from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile
+from pydantic import BaseModel, Field
 from logic.actions_logic import ActionsLogic
 from logic.business_logic import BusinessLogic, SlugTakenError
 from logic.chat_logic import ChatLogic
+from logic.integrations_logic import IntegrationsLogic
 from logic.knowledge_logic import KnowledgeLogic
+from logic.site_import_logic import ImportBusyError, SiteImportLogic
 from models.business_models import BookingStatusModel, BusinessUpdateModel
 from models.message_model import NewMessageModel
+from services.notification_service import NotificationService, email_configured, whatsapp_configured
+from services.site_reader import SiteReadError
 from utils.app_config import AppConfig
 from utils.auth import get_business_id
 from utils.dal import get_dal
+from utils.rate_limit import RateLimiter
 from utils.text_tools import SUPPORTED_EXTENSIONS
 
 # The owner's dashboard. Every route works only on the logged-in owner's business.
@@ -29,6 +36,53 @@ def update_business(body: BusinessUpdateModel, business_id=Depends(get_business_
         return BusinessLogic(dal).update_business(business_id, fields)
     except SlugTakenError:
         raise HTTPException(status_code=409, detail="This address is taken, choose another one")
+
+
+# ---------- "Learn from your website" ----------
+
+import_limiter = RateLimiter(5, window=3600)
+
+
+class SiteImportModel(BaseModel):
+    """Body of POST /api/business/site-import"""
+    url: str = Field(max_length=500)
+    goal: Optional[str] = Field(default=None, max_length=500)  # sign-up wizard: "What are you looking for?"
+
+
+# POST /api/business/site-import - { url, goal? }: start reading the site (the browser then polls GET)
+@router.post("/site-import", status_code=202)
+def start_site_import(body: SiteImportModel, business_id=Depends(get_business_id), dal=Depends(get_dal)):
+    import_limiter.check(f"business-{business_id}", "Too many imports. Please try again in an hour.")
+    try:
+        return SiteImportLogic(dal).start(business_id, body.url, body.goal)
+    except SiteReadError as err:
+        raise HTTPException(status_code=400, detail=str(err))
+    except ImportBusyError:
+        raise HTTPException(status_code=409, detail="Your site is being read right now. Please wait a minute.")
+
+
+# GET /api/business/site-import - the latest import: status, step, progress (0-100), result or error; null if none
+@router.get("/site-import")
+def get_site_import(business_id=Depends(get_business_id), dal=Depends(get_dal)):
+    return SiteImportLogic(dal).latest(business_id)
+
+
+# ---------- notifications to the owner (new leads, bookings, customers asking for a person) ----------
+
+test_limiter = RateLimiter(5, window=600)
+
+
+# GET /api/business/notifications/channels - which channels this Nova server can send on
+@router.get("/notifications/channels")
+def notification_channels(business_id=Depends(get_business_id)):
+    return {"email": email_configured(), "whatsapp": whatsapp_configured()}
+
+
+# POST /api/business/notifications/test - a test message to the saved email / WhatsApp number
+@router.post("/notifications/test")
+def send_test_notification(business_id=Depends(get_business_id), dal=Depends(get_dal)):
+    test_limiter.check(f"business-{business_id}", "Too many tests. Please wait a few minutes.")
+    return NotificationService().send_test(BusinessLogic(dal).get_business(business_id))
 
 
 # ---------- widget icon ----------
@@ -117,6 +171,8 @@ def set_booking_status(booking_id: int, body: BookingStatusModel,
                        business_id=Depends(get_business_id), dal=Depends(get_dal)):
     if not ActionsLogic(dal).set_booking_status(business_id, booking_id, body.status):
         raise HTTPException(status_code=404, detail="Booking not found")
+    if body.status == "cancelled":  # free the time in the owner's Google Calendar too
+        IntegrationsLogic(dal).cancel_calendar_event(BusinessLogic(dal).get_business(business_id), booking_id)
     return {"id": booking_id, "status": body.status}
 
 

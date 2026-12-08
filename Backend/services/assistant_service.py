@@ -1,11 +1,15 @@
 import re
-from datetime import datetime, timedelta
+from datetime import date as date_cls, datetime, timedelta
 from zoneinfo import ZoneInfo
 from google.genai import types
 from logic.actions_logic import ActionsLogic, SlotTakenError
 from logic.chat_logic import ChatLogic
+from logic.integrations_logic import IntegrationsLogic
 from logic.knowledge_logic import KnowledgeLogic
+from services.google_calendar_service import CalendarError
 from services.llm_service import LLMService
+from services.notification_service import NotificationService
+from utils.app_config import AppConfig
 
 PROMPT = """{intro} You chat with the business's customers on its website.
 
@@ -33,6 +37,8 @@ note of what they need. Then tell them the team will contact them.
 To book, you need: the service, the date and time, the customer's name and phone number.
 Ask for whatever is missing, one or two things at a time.{hours_rule}
 Turn relative dates ("tomorrow at 5") into an exact date using the current date above.
+Before you suggest or accept a time, call check_availability for that date and offer only free times.
+Pass duration_minutes: the length of the service from "About the business", or 60 if it is not written there.
 Before calling book_appointment, repeat the details and get the customer's "yes".
 After the call, tell the customer the result. A booking is a request: the team confirms it.
 If the time is taken, offer to choose another time.
@@ -78,6 +84,18 @@ REQUEST_HUMAN = types.FunctionDeclaration(
     },
 )
 
+CHECK_AVAILABILITY = types.FunctionDeclaration(
+    name="check_availability",
+    description="The busy times of one day in the business's calendar. Every other time inside the working hours is free.",
+    parameters_json_schema={
+        "type": "object",
+        "properties": {
+            "date": {"type": "string", "description": "The day, format YYYY-MM-DD"},
+        },
+        "required": ["date"],
+    },
+)
+
 BOOK_APPOINTMENT = types.FunctionDeclaration(
     name="book_appointment",
     description="Book a service for the customer, after they confirmed the details.",
@@ -91,6 +109,7 @@ BOOK_APPOINTMENT = types.FunctionDeclaration(
                 "type": "string",
                 "description": "Local date and time at the business, format YYYY-MM-DDTHH:MM",
             },
+            "duration_minutes": {"type": "integer", "description": "How long the service takes, in minutes"},
             "note": {"type": "string", "description": "Anything else the customer asked for"},
         },
         "required": ["name", "phone", "service", "date_time"],
@@ -105,8 +124,10 @@ def _valid_phone(phone):
 class AssistantService:
     """Answers a customer of one business: business info + RAG knowledge + tools."""
 
-    def __init__(self, dal, llm=None):
+    def __init__(self, dal, llm=None, notifier=None):
         self.llm = llm or LLMService()
+        self.notifier = notifier or NotificationService()
+        self.integrations = IntegrationsLogic(dal)
         self.knowledge = KnowledgeLogic(dal, self.llm)
         self.actions = ActionsLogic(dal)
         self.chat = ChatLogic(dal)
@@ -122,7 +143,7 @@ class AssistantService:
         chunks = self.knowledge.search(business["id"], "\n".join(user_messages[-2:]))
 
         prompt = self.build_prompt(business, chunks, now, note)
-        tools = self._tools(business["id"], conversation_id, now)
+        tools = self._tools(business, conversation_id, now)
         return self.llm.get_reply(history, prompt, tools)
 
     @staticmethod
@@ -163,17 +184,58 @@ class AssistantService:
             knowledge=knowledge,
         )
 
-    def _tools(self, business_id, conversation_id, now):
-        """Tool handlers bound to this business and conversation: the model can never pick another."""
+    def _tools(self, business, conversation_id, now):
+        """Tool handlers bound to this business and conversation: the model can never pick another.
+        New leads, bookings and requests for a person are also sent to the owner (email / WhatsApp)."""
+        business_id = business["id"]
+        link = f"{AppConfig.frontend_url}/dashboard/conversations?open={conversation_id}"
+        calendar_cache = []
+
+        def calendar():
+            """The owner's Google calendar (looked up once, only when a tool needs it), or None."""
+            if not calendar_cache:
+                calendar_cache.append(self.integrations.calendar(business))
+            return calendar_cache[0]
+
+        def emit(event, **data):
+            self.integrations.emit(business, event, conversation_id, self.notifier, **data)
+
+        def check_availability(date=""):
+            try:
+                day = date_cls.fromisoformat(str(date).strip()[:10])
+            except ValueError:
+                return {"ok": False, "error": "date must look like 2026-05-20"}
+            if day < now.date():
+                return {"ok": False, "error": "That day has already passed."}
+            start = datetime.combine(day, datetime.min.time())
+            busy = None
+            cal = calendar()
+            if cal:
+                try:
+                    busy = [f"{s:%H:%M}-{e:%H:%M}" for s, e in cal.busy(start, start + timedelta(days=1))]
+                except CalendarError as err:
+                    self.integrations.calendar_failed(business_id, err)
+            if busy is None:
+                busy = [f"{t:%H:%M} (booked)" for t in self.actions.bookings_on(business_id, day)]
+            return {
+                "ok": True,
+                "date": day.isoformat(),
+                "weekday": day.strftime("%A"),
+                "busy": busy or "nothing booked yet",
+                "working_hours": business.get("working_hours") or "not written",
+                "now": now.strftime("%Y-%m-%d %H:%M") if day == now.date() else None,
+            }
 
         def save_lead(name="", phone="", note=None):
             if not name.strip() or not _valid_phone(phone):
                 return {"ok": False, "error": "Ask the customer for their name and a valid phone number."}
-            self.actions.save_lead(business_id, conversation_id, name.strip()[:100], phone.strip()[:40],
-                                   (note or "").strip()[:500] or None)
+            name, phone, note = name.strip()[:100], phone.strip()[:40], (note or "").strip()[:500] or None
+            _, is_new = self.actions.save_lead(business_id, conversation_id, name, phone, note)
+            if is_new:
+                emit("lead", name=name, phone=phone, note=note)
             return {"ok": True}
 
-        def book_appointment(name="", phone="", service="", date_time="", note=None):
+        def book_appointment(name="", phone="", service="", date_time="", note=None, duration_minutes=60):
             if not name.strip() or not _valid_phone(phone) or not service.strip():
                 return {"ok": False, "error": "Name, a valid phone number and the service are required."}
             try:
@@ -184,20 +246,57 @@ class AssistantService:
                 return {"ok": False, "error": "That time has already passed. Ask for a future time."}
             if starts_at > now + timedelta(days=365):
                 return {"ok": False, "error": "Bookings are possible up to one year ahead."}
+            name, phone, service = name.strip()[:100], phone.strip()[:40], service.strip()[:150]
+            note = (note or "").strip()[:500] or None
             try:
-                booking_id = self.actions.book(business_id, conversation_id, name.strip()[:100],
-                                               phone.strip()[:40], service.strip()[:150], starts_at,
-                                               (note or "").strip()[:500] or None)
+                duration = min(max(int(duration_minutes or 60), 10), 480)
+            except (TypeError, ValueError):
+                duration = 60
+            ends_at = starts_at + timedelta(minutes=duration)
+
+            # The owner's calendar decides whether the time is free. If Google does not answer,
+            # Nova still takes the booking (the owner is emailed and confirms it anyway).
+            cal = calendar()
+            if cal:
+                try:
+                    if any(s < ends_at and e > starts_at for s, e in cal.busy(starts_at, ends_at)):
+                        return {"ok": False, "error": "That time is busy in the business's calendar. "
+                                                      "Call check_availability and offer a free time."}
+                except CalendarError as err:
+                    self.integrations.calendar_failed(business_id, err)
+                    cal = None
+            try:
+                booking_id, is_new = self.actions.book(business_id, conversation_id, name, phone, service,
+                                                       starts_at, note)
             except SlotTakenError:
                 return {"ok": False, "error": "This time is already booked. Offer the customer another time."}
+            if is_new and cal:
+                try:
+                    event_id = cal.create_event(
+                        f"{service} - {name}",
+                        f"Phone: {phone}\nNote: {note or '-'}\nBooked in the Nova chat: {link}",
+                        starts_at, ends_at,
+                    )
+                    self.actions.set_calendar_event(booking_id, event_id)
+                    self.integrations.record_result(business_id, "google_calendar")
+                except CalendarError as err:
+                    self.integrations.calendar_failed(business_id, err)
+            if is_new:
+                emit("booking", booking_id=booking_id, name=name, phone=phone, service=service,
+                     starts_at=starts_at, duration_minutes=duration, note=note)
             return {"ok": True, "booking_id": booking_id, "status": "request sent, the team will confirm"}
 
         def request_human(reason=None):
+            # Notify once: not again while the chat is already waiting for the team
+            already_waiting = (self.chat.get_conversation(business_id, conversation_id) or {}).get("needs_human")
             self.chat.hand_to_human(conversation_id, requested_by_customer=True)
+            if not already_waiting:
+                emit("handoff", reason=reason)
             return {"ok": True, "status": "The team is notified and will reply in this chat."}
 
         return {
             "save_lead": (SAVE_LEAD, save_lead),
             "request_human": (REQUEST_HUMAN, request_human),
             "book_appointment": (BOOK_APPOINTMENT, book_appointment),
+            "check_availability": (CHECK_AVAILABILITY, check_availability),
         }

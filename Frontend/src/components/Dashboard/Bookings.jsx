@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { usePreferences } from "../../context/PreferencesContext";
 import { getErrorMessage } from "../../services/api";
 import { businessService, formatDate } from "../../services/businessService";
 
 export default function Bookings() {
+  const { t } = usePreferences();
   const [bookings, setBookings] = useState(null);
   const [error, setError] = useState("");
 
@@ -23,36 +25,39 @@ export default function Bookings() {
 
   return (
     <>
-      <h1>Bookings</h1>
-      <p className="muted">Booking requests the assistant took. Call the customer, then confirm or cancel.</p>
+      <h1>{t("bookings.title")}</h1>
+      <p className="muted">{t("bookings.intro")}</p>
 
       {error && <div className="error">{error}</div>}
       {bookings === null ? (
-        !error && <p className="muted">Loading…</p>
+        !error && <p className="muted">{t("dash.loading")}</p>
       ) : bookings.length === 0 ? (
-        <div className="card empty">No bookings yet.</div>
+        <div className="card empty">{t("bookings.empty")}</div>
       ) : (
         <table>
           <thead>
-            <tr><th>When</th><th>Service</th><th>Customer</th><th>Note</th><th>Status</th><th /></tr>
+            <tr>
+              <th>{t("bookings.when")}</th><th>{t("bookings.service")}</th><th>{t("bookings.customer")}</th>
+              <th>{t("bookings.note")}</th><th>{t("bookings.status")}</th><th />
+            </tr>
           </thead>
           <tbody>
             {bookings.map((b) => (
               <tr key={b.id} className={b.status}>
                 <td>{formatDate(b.starts_at)}</td>
                 <td>{b.service}</td>
-                <td>{b.name}<br /><a href={`tel:${b.phone}`}>{b.phone}</a></td>
+                <td>{b.name}<br /><a href={`tel:${b.phone}`} dir="ltr">{b.phone}</a></td>
                 <td>{b.note}</td>
                 <td>
                   <select value={b.status} onChange={(e) => setStatus(b, e.target.value)}
                           className={`status ${b.status}`}>
-                    <option value="new">New</option>
-                    <option value="confirmed">Confirmed</option>
-                    <option value="cancelled">Cancelled</option>
+                    <option value="new">{t("bookings.new")}</option>
+                    <option value="confirmed">{t("bookings.confirmed")}</option>
+                    <option value="cancelled">{t("bookings.cancelled")}</option>
                   </select>
                 </td>
                 <td className="actions">
-                  {b.conversation_id && <Link to={`/dashboard/conversations?open=${b.conversation_id}`}>Chat</Link>}
+                  {b.conversation_id && <Link to={`/dashboard/conversations?open=${b.conversation_id}`}>{t("dash.chat")}</Link>}
                 </td>
               </tr>
             ))}

@@ -1,0 +1,236 @@
+import json
+import logging
+import re
+import smtplib
+import urllib.error
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from email.message import EmailMessage
+from email.utils import formataddr
+from fastapi import HTTPException
+from utils.app_config import AppConfig
+from utils.rate_limit import RateLimiter
+
+logger = logging.getLogger("nova.notify")
+
+# Sending takes a few seconds (SMTP, Meta API): it runs here, after the customer already got the answer.
+_executor = ThreadPoolExecutor(max_workers=4, thread_name_prefix="notify")
+_hourly = RateLimiter(AppConfig.notify_hourly_limit, window=3600)
+
+# Which business setting turns each event on, and its WhatsApp template (approved in Meta, see docs/WHATSAPP.md)
+EVENTS = {
+    "lead": {"setting": "notify_leads", "template": "nova_new_lead"},
+    "booking": {"setting": "notify_bookings", "template": "nova_new_booking"},
+    "handoff": {"setting": "notify_handoff", "template": "nova_human_needed"},
+}
+
+# Email texts. {link} opens the conversation in the dashboard.
+TEXTS = {
+    "en": {
+        "lead_subject": "New lead: {name}, {phone}",
+        "lead_body": "New lead from the {business} chat.\n\nName: {name}\nPhone: {phone}\nRequest: {note}\n\n"
+                     "Call them back soon. The conversation: {link}",
+        "booking_subject": "New booking request: {service}, {when}",
+        "booking_body": "New booking request from the {business} chat.\n\nService: {service}\nWhen: {when}\n"
+                        "Name: {name}\nPhone: {phone}\nNote: {note}\n\n"
+                        "Confirm or cancel it in the dashboard (Bookings). The conversation: {link}",
+        "handoff_subject": "A customer is waiting for you in the chat",
+        "handoff_body": "A customer in the {business} chat asked to talk to a person.\nReason: {reason}\n\n"
+                        "Reply within {minutes} minutes, or the bot answers them again: {link}",
+        "test_subject": "Nova: test notification",
+        "test_body": "It works! Notifications from the {business} chat will arrive here.",
+        "none": "-",
+    },
+    "he": {
+        "lead_subject": "ליד חדש: {name}, {phone}",
+        "lead_body": "ליד חדש מהצ'אט של {business}.\n\nשם: {name}\nטלפון: {phone}\nבקשה: {note}\n\n"
+                     "כדאי לחזור אליו בהקדם. השיחה: {link}",
+        "booking_subject": "בקשת תור חדשה: {service}, {when}",
+        "booking_body": "בקשת תור חדשה מהצ'אט של {business}.\n\nשירות: {service}\nמתי: {when}\n"
+                        "שם: {name}\nטלפון: {phone}\nהערה: {note}\n\n"
+                        "אשרו או בטלו אותה בלוח הבקרה (תורים). השיחה: {link}",
+        "handoff_subject": "לקוח מחכה לכם בצ'אט",
+        "handoff_body": "לקוח בצ'אט של {business} ביקש לדבר עם נציג.\nסיבה: {reason}\n\n"
+                        "ענו תוך {minutes} דקות, אחרת הבוט יחזור לענות לו: {link}",
+        "test_subject": "Nova: הודעת בדיקה",
+        "test_body": "זה עובד! ההתראות מהצ'אט של {business} יגיעו לכאן.",
+        "none": "-",
+    },
+    "ru": {
+        "lead_subject": "Новый лид: {name}, {phone}",
+        "lead_body": "Новый лид из чата {business}.\n\nИмя: {name}\nТелефон: {phone}\nЗапрос: {note}\n\n"
+                     "Перезвоните поскорее. Переписка: {link}",
+        "booking_subject": "Новая запись: {service}, {when}",
+        "booking_body": "Новая заявка на запись из чата {business}.\n\nУслуга: {service}\nКогда: {when}\n"
+                        "Имя: {name}\nТелефон: {phone}\nКомментарий: {note}\n\n"
+                        "Подтвердите или отмените её в кабинете (Записи). Переписка: {link}",
+        "handoff_subject": "Клиент ждёт вас в чате",
+        "handoff_body": "Клиент в чате {business} просит живого человека.\nПричина: {reason}\n\n"
+                        "Ответьте в течение {minutes} мин., иначе бот снова начнёт отвечать сам: {link}",
+        "test_subject": "Nova: тестовое уведомление",
+        "test_body": "Работает! Уведомления из чата {business} будут приходить сюда.",
+        "none": "-",
+    },
+}
+
+
+def email_configured():
+    return bool(AppConfig.smtp_host and AppConfig.smtp_from)
+
+
+def whatsapp_configured():
+    return bool(AppConfig.whatsapp_token and AppConfig.whatsapp_phone_number_id)
+
+
+def _one_line(value, limit=300):
+    """Customer text in a subject or a WhatsApp parameter: one line (no header injection), not too long.
+    WhatsApp refuses parameters with new lines, tabs or more than 4 spaces in a row."""
+    return re.sub(r"\s+", " ", str(value or "")).strip()[:limit]
+
+
+def _format_when(starts_at, language):
+    return starts_at.strftime("%b %d, %Y %H:%M" if language == "en" else "%d.%m.%Y %H:%M")
+
+
+class NotificationService:
+    """Tells the business owner about new leads, bookings and customers who ask for a person."""
+
+    def notify(self, business, event, conversation_id, **data):
+        """Queues the notification and returns at once. Never raises: a failed email must not break the chat."""
+        try:
+            if not business.get(EVENTS[event]["setting"]):
+                return
+            email = (business.get("notify_email") or "").strip() if email_configured() else ""
+            phone = (business.get("notify_whatsapp") or "").strip() if whatsapp_configured() else ""
+            if not email and not phone:
+                return
+            try:
+                _hourly.check(f"business-{business['id']}")
+            except HTTPException:
+                logger.warning("Business %s reached %s notifications this hour, skipped a %s",
+                               business["id"], AppConfig.notify_hourly_limit, event)
+                return
+
+            language = business.get("notify_language") or "en"
+            if "starts_at" in data:
+                data["when"] = _format_when(data.pop("starts_at"), language)
+            values = self._values(business, language, conversation_id, data)
+            texts = TEXTS[language]
+            if email:
+                subject = _one_line(texts[f"{event}_subject"].format(**values), 150)
+                body = texts[f"{event}_body"].format(**values)
+                _executor.submit(self._safe, self.send_email, email, subject, body)
+            if phone:
+                params = self._template_params(event, values)
+                _executor.submit(self._safe, self.send_whatsapp, phone, EVENTS[event]["template"], language, params)
+        except Exception:
+            logger.exception("Could not queue a %s notification", event)
+
+    def send_test(self, business):
+        """Sends a test message right now on every channel the owner filled in.
+        Returns {"email": result, "whatsapp": result}: "sent", "off" (no address / not set up on the server)
+        or the error text."""
+        language = business.get("notify_language") or "en"
+        texts = TEXTS[language]
+        results = {}
+
+        email = (business.get("notify_email") or "").strip()
+        if not email or not email_configured():
+            results["email"] = "off"
+        else:
+            body = texts["test_body"].format(business=business["name"])
+            results["email"] = self._try(self.send_email, email, texts["test_subject"], body)
+
+        phone = (business.get("notify_whatsapp") or "").strip()
+        if not phone or not whatsapp_configured():
+            results["whatsapp"] = "off"
+        else:
+            # hello_world comes with every WhatsApp Business account: no approval needed for a test
+            results["whatsapp"] = self._try(self.send_whatsapp, phone, "hello_world", "en_US", [])
+        return results
+
+    # ---------- channels ----------
+
+    @staticmethod
+    def send_email(to, subject, body):
+        message = EmailMessage()
+        message["Subject"] = subject
+        message["From"] = formataddr(("Nova", AppConfig.smtp_from))
+        message["To"] = to
+        message.set_content(body)
+
+        if AppConfig.smtp_port == 465:
+            server = smtplib.SMTP_SSL(AppConfig.smtp_host, AppConfig.smtp_port, timeout=15)
+        else:
+            server = smtplib.SMTP(AppConfig.smtp_host, AppConfig.smtp_port, timeout=15)
+        with server:
+            if AppConfig.smtp_port != 465 and server.has_extn("starttls"):
+                server.starttls()
+            if AppConfig.smtp_user:
+                server.login(AppConfig.smtp_user, AppConfig.smtp_password or "")
+            server.send_message(message)
+
+    @staticmethod
+    def send_whatsapp(phone, template, language, params):
+        """A template message through the WhatsApp Cloud API (a business may start a chat only with a template)."""
+        template_body = {"name": template, "language": {"code": language}}
+        if params:
+            template_body["components"] = [{
+                "type": "body",
+                "parameters": [{"type": "text", "text": p} for p in params],
+            }]
+        payload = {"messaging_product": "whatsapp", "to": phone, "type": "template", "template": template_body}
+        url = (f"https://graph.facebook.com/{AppConfig.whatsapp_api_version}/"
+               f"{AppConfig.whatsapp_phone_number_id}/messages")
+        request = urllib.request.Request(
+            url, data=json.dumps(payload).encode(), method="POST",
+            headers={"Authorization": f"Bearer {AppConfig.whatsapp_token}", "Content-Type": "application/json"},
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=15) as response:
+                response.read()
+        except urllib.error.HTTPError as err:
+            # Meta explains what is wrong (unapproved template, number not allowed, ...); never log the token
+            try:
+                detail = json.loads(err.read())["error"]["message"]
+            except Exception:
+                detail = f"HTTP {err.code}"
+            raise RuntimeError(f"WhatsApp: {detail}") from None
+
+    # ---------- helpers ----------
+
+    @staticmethod
+    def _values(business, language, conversation_id, data):
+        none = TEXTS[language]["none"]
+        values = {k: (_one_line(v) or none) for k, v in data.items()}
+        values.setdefault("note", none)
+        values.setdefault("reason", none)
+        values["business"] = _one_line(business["name"], 100)
+        values["minutes"] = AppConfig.handoff_timeout_minutes
+        values["link"] = f"{AppConfig.frontend_url}/dashboard/conversations?open={conversation_id}"
+        return values
+
+    @staticmethod
+    def _template_params(event, v):
+        """The {{1}}, {{2}}... values of the event's WhatsApp template, in the order of docs/WHATSAPP.md."""
+        order = {
+            "lead": ["business", "name", "phone", "note", "link"],
+            "booking": ["business", "service", "when", "name", "phone", "link"],
+            "handoff": ["business", "reason", "minutes", "link"],
+        }[event]
+        return [str(v[key]) for key in order]
+
+    @staticmethod
+    def _safe(send, *args):
+        try:
+            send(*args)
+        except Exception as err:
+            logger.error("Notification not sent (%s): %s", send.__name__, err)
+
+    @staticmethod
+    def _try(send, *args):
+        try:
+            send(*args)
+            return "sent"
+        except Exception as err:
+            return str(err) or err.__class__.__name__

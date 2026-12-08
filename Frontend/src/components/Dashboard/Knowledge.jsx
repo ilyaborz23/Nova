@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
+import { usePreferences } from "../../context/PreferencesContext";
 import { getErrorMessage } from "../../services/api";
 import { businessService, formatDate } from "../../services/businessService";
 
 export default function Knowledge() {
+  const { t } = usePreferences();
   const [documents, setDocuments] = useState(null);
   const [error, setError] = useState("");
   const [isUploading, setIsUploading] = useState(false);
@@ -29,7 +31,7 @@ export default function Knowledge() {
   }
 
   async function remove(doc) {
-    if (!confirm(`Delete "${doc.filename}"? The bot will stop using it.`)) return;
+    if (!confirm(t("knowledge.confirmDelete", doc.filename))) return;
     try {
       await businessService.deleteDocument(doc.id);
       setDocuments((prev) => prev.filter((d) => d.id !== doc.id));
@@ -40,15 +42,12 @@ export default function Knowledge() {
 
   return (
     <>
-      <h1>Knowledge base</h1>
-      <p className="muted">
-        Upload your price list, FAQ, menu or policies (.pdf, .txt, .md, up to 5 MB).
-        For each question the assistant finds the matching parts of these documents and answers from them.
-      </p>
+      <h1>{t("knowledge.title")}</h1>
+      <p className="muted">{t("knowledge.intro")}</p>
 
       <div className="toolbar">
         <label className={`primary upload ${isUploading ? "disabled" : ""}`}>
-          {isUploading ? "Reading the document…" : "Upload document"}
+          {isUploading ? t("knowledge.reading") : t("knowledge.upload")}
           <input ref={fileRef} type="file" accept=".pdf,.txt,.md" onChange={upload} disabled={isUploading} hidden />
         </label>
       </div>
@@ -56,22 +55,22 @@ export default function Knowledge() {
       {error && <div className="error">{error}</div>}
 
       {documents === null ? (
-        <p className="muted">Loading…</p>
+        <p className="muted">{t("dash.loading")}</p>
       ) : documents.length === 0 ? (
-        <div className="card empty">No documents yet.</div>
+        <div className="card empty">{t("knowledge.empty")}</div>
       ) : (
         <table>
           <thead>
-            <tr><th>File</th><th>Parts</th><th>Uploaded</th><th /></tr>
+            <tr><th>{t("knowledge.file")}</th><th>{t("knowledge.parts")}</th><th>{t("knowledge.uploaded")}</th><th /></tr>
           </thead>
           <tbody>
             {documents.map((d) => (
               <tr key={d.id}>
-                <td>{d.filename}</td>
+                <td dir="auto">{d.filename}</td>
                 <td>{d.chunk_count}</td>
                 <td>{formatDate(d.created_at)}</td>
                 <td className="actions">
-                  <button className="link danger" onClick={() => remove(d)}>Delete</button>
+                  <button className="link danger" onClick={() => remove(d)}>{t("dash.delete")}</button>
                 </td>
               </tr>
             ))}

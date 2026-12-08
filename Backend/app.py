@@ -6,6 +6,8 @@ from mysql.connector import Error as MySQLError
 from routes.admin_routes import router as admin_router
 from routes.auth_routes import router as auth_router
 from routes.business_routes import router as business_router
+from routes.integrations_routes import public_router as integrations_public_router
+from routes.integrations_routes import router as integrations_router
 from routes.public_routes import router as public_router
 from utils.app_config import AppConfig
 
@@ -22,6 +24,8 @@ app.add_middleware(
 
 app.include_router(auth_router)
 app.include_router(business_router)
+app.include_router(integrations_router)
+app.include_router(integrations_public_router)
 app.include_router(public_router)
 app.include_router(admin_router)
 

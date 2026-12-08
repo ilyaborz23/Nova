@@ -117,7 +117,7 @@ export default function Admin() {
   ];
 
   return (
-    <div className="Dashboard admin">
+    <div className="Dashboard admin" dir="ltr" lang="en">
       <section className="content">
         <div className="admin-title">
           <div>

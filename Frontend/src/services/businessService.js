@@ -36,6 +36,52 @@ class BusinessService {
     return (await api.put("/business", fields)).data;
   }
 
+  // Owner notifications: { email: bool, whatsapp: bool } - which channels the server is set up for
+  async getNotificationChannels() {
+    return (await api.get("/business/notifications/channels")).data;
+  }
+
+  // { email, whatsapp }: "sent", "off" or the error text
+  async sendTestNotification() {
+    return (await api.post("/business/notifications/test")).data;
+  }
+
+  // Integrations: { google_calendar: {...}, webhook: {...} }
+  async getIntegrations() {
+    return (await api.get("/business/integrations")).data;
+  }
+
+  // The Google page where the owner allows access to their calendar
+  async startGoogleCalendar() {
+    return (await api.post("/business/integrations/google/start")).data.url;
+  }
+
+  async disconnectGoogleCalendar() {
+    await api.delete("/business/integrations/google");
+  }
+
+  async saveWebhook(url) {
+    return (await api.put("/business/integrations/webhook", { url })).data;
+  }
+
+  async deleteWebhook() {
+    await api.delete("/business/integrations/webhook");
+  }
+
+  async testWebhook() {
+    return (await api.post("/business/integrations/webhook/test")).data;
+  }
+
+  // "Learn from your website": starts reading the site; then poll getSiteImport()
+  async startSiteImport(url, goal) {
+    return (await api.post("/business/site-import", { url, goal: goal || null })).data;
+  }
+
+  // The latest import: { status, step, progress, pages, result, error } or null
+  async getSiteImport() {
+    return (await api.get("/business/site-import")).data;
+  }
+
   async uploadAvatar(file) {
     const form = new FormData();
     form.append("file", file);
@@ -87,7 +133,8 @@ function mfaHeader(mfaToken) {
 
 export const businessService = new BusinessService();
 
-// "2026-12-07T11:00:00" -> "Dec 7, 2026, 11:00 AM" (the wall-clock time, as saved)
+// "2026-12-07T11:00:00" -> "Dec 7, 2026, 11:00 AM" (the wall-clock time, as saved), in the site's language
 export function formatDate(value) {
-  return value ? new Date(value).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "";
+  const locale = document.documentElement.lang === "he" ? "he-IL" : undefined;
+  return value ? new Date(value).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" }) : "";
 }

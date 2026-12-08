@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
+import { usePreferences } from "../../context/PreferencesContext";
 import { getErrorMessage } from "../../services/api";
 import { businessService } from "../../services/businessService";
 import Logo from "../Logo/Logo";
@@ -11,6 +12,7 @@ import "./Auth.css";
 export default function Auth({ mode }) {
   const isRegister = mode === "register";
   const { business, login } = useAuth();
+  const { t } = usePreferences();
   const [form, setForm] = useState({ email: "", password: "", businessName: "" });
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -75,38 +77,38 @@ export default function Auth({ mode }) {
     <div className="Auth">
       <form className="card" onSubmit={submit}>
         <Logo size={48} className="logo" />
-        <h1>{isRegister ? "Create your business assistant" : "Welcome back"}</h1>
+        <h1>{isRegister ? t("auth.registerTitle") : t("auth.loginTitle")}</h1>
 
         {isRegister && (
           <label>
-            Business name
+            {t("auth.businessName")}
             <input name="businessName" value={form.businessName} onChange={change}
-                   required minLength={2} maxLength={100} placeholder="Bella Hair Studio" />
+                   required minLength={2} maxLength={100} placeholder={t("auth.businessPlaceholder")} />
           </label>
         )}
         <label>
-          Email
-          <input name="email" type="email" value={form.email} onChange={change} required autoComplete="email" />
+          {t("auth.email")}
+          <input name="email" dir="ltr" type="email" value={form.email} onChange={change} required autoComplete="email" />
         </label>
         <label>
-          Password
-          <input name="password" type="password" value={form.password} onChange={change} required
+          {t("auth.password")}
+          <input name="password" dir="ltr" type="password" value={form.password} onChange={change} required
                  minLength={isRegister ? 8 : undefined} maxLength={72}
                  autoComplete={isRegister ? "new-password" : "current-password"} />
-          {isRegister && <small>At least 8 characters</small>}
+          {isRegister && <small>{t("auth.passwordHint")}</small>}
         </label>
 
         {error && <div className="error">{error}</div>}
 
         <button className="primary" disabled={isLoading}>
-          {isLoading ? "Please wait…" : isRegister ? "Create account" : "Log in"}
+          {isLoading ? t("auth.wait") : isRegister ? t("auth.create") : t("auth.login")}
         </button>
 
         <p className="switch">
           {isRegister ? (
-            <>Already have an account? <Link to="/login">Log in</Link></>
+            <>{t("auth.haveAccount")} <Link to="/login">{t("auth.toLogin")}</Link></>
           ) : (
-            <>New to Nova? <Link to="/register">Create an account</Link></>
+            <>{t("auth.newHere")} <Link to="/register">{t("auth.toRegister")}</Link></>
           )}
         </p>
       </form>

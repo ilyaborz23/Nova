@@ -1,22 +1,25 @@
 import { Navigate, NavLink, Outlet } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
+import { usePreferences } from "../../context/PreferencesContext";
 import "./Dashboard.css";
 
 const sections = [
-  { to: "/dashboard", label: "Overview", end: true },
-  { to: "/dashboard/bookings", label: "Bookings" },
-  { to: "/dashboard/leads", label: "Leads" },
-  { to: "/dashboard/conversations", label: "Conversations" },
-  { to: "/dashboard/knowledge", label: "Knowledge base" },
-  { to: "/dashboard/settings", label: "Business settings" },
-  { to: "/dashboard/widget", label: "Add to your site" },
+  { to: "/dashboard", label: "dash.nav.overview", end: true },
+  { to: "/dashboard/bookings", label: "dash.nav.bookings" },
+  { to: "/dashboard/leads", label: "dash.nav.leads" },
+  { to: "/dashboard/conversations", label: "dash.nav.conversations" },
+  { to: "/dashboard/knowledge", label: "dash.nav.knowledge" },
+  { to: "/dashboard/settings", label: "dash.nav.settings" },
+  { to: "/dashboard/integrations", label: "dash.nav.integrations" },
+  { to: "/dashboard/widget", label: "dash.nav.widget" },
 ];
 
 // The owner's area: a side menu and the chosen section. Only for logged-in owners.
 export default function Dashboard() {
   const { business, isChecking } = useAuth();
+  const { t } = usePreferences();
 
-  if (isChecking) return <div className="Dashboard loading">Loading…</div>;
+  if (isChecking) return <div className="Dashboard loading">{t("dash.loading")}</div>;
   if (!business) return <Navigate to="/login" />;
   if (business.is_admin) return <Navigate to="/admin" />; // admins have the admin panel instead
 
@@ -26,7 +29,7 @@ export default function Dashboard() {
         <div className="business-name">{business.name}</div>
         <nav>
           {sections.map((s) => (
-            <NavLink key={s.to} to={s.to} end={s.end}>{s.label}</NavLink>
+            <NavLink key={s.to} to={s.to} end={s.end}>{t(s.label)}</NavLink>
           ))}
         </nav>
       </aside>

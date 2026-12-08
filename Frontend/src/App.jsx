@@ -3,6 +3,7 @@ import Layout from "./components/Layout/Layout";
 import ChatArea from "./components/ChatArea/ChatArea";
 import About from "./components/About/About";
 import Auth from "./components/Auth/Auth";
+import RegisterWizard from "./components/Auth/RegisterWizard";
 import Dashboard from "./components/Dashboard/Dashboard";
 import Overview from "./components/Dashboard/Overview";
 import Bookings from "./components/Dashboard/Bookings";
@@ -11,6 +12,7 @@ import Conversations from "./components/Dashboard/Conversations";
 import Knowledge from "./components/Dashboard/Knowledge";
 import Settings from "./components/Dashboard/Settings";
 import Widget from "./components/Dashboard/Widget";
+import Integrations from "./components/Dashboard/Integrations";
 import Admin from "./components/Admin/Admin";
 
 export default function App() {
@@ -22,7 +24,7 @@ export default function App() {
       <Route element={<Layout />}>
         <Route path="/" element={<About />} />
         <Route path="/login" element={<Auth mode="login" />} />
-        <Route path="/register" element={<Auth mode="register" />} />
+        <Route path="/register" element={<RegisterWizard />} />
         <Route path="/dashboard" element={<Dashboard />}>
           <Route index element={<Overview />} />
           <Route path="bookings" element={<Bookings />} />
@@ -31,6 +33,7 @@ export default function App() {
           <Route path="knowledge" element={<Knowledge />} />
           <Route path="settings" element={<Settings />} />
           <Route path="widget" element={<Widget />} />
+          <Route path="integrations" element={<Integrations />} />
         </Route>
         <Route path="/admin" element={<Admin />} />
         <Route path="*" element={<Navigate to="/" />} />

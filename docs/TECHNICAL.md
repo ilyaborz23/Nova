@@ -10,12 +10,25 @@ collects leads and books appointments. Powered by Google Gemini.
 
 ## Features
 **For the business owner (dashboard, login required)**
-- Register: email, password and business name. Each owner has one business.
+- Sign-up wizard (`/register`): 1. the website address (+ "what are you looking for?") 2. email, password, business name
+  3. Nova reads the site (home page and up to 15 pages of the same site, price lists in PDF, respecting robots.txt),
+  Gemini fills the empty settings (description, services and prices, hours, tone, greeting, chat language) and
+  the pages + FAQ become a knowledge base document; the owner checks services and hours 4. try the chat.
+  Without a site, step 3 is a short form. Each owner has one business.
 - Business settings: description, services and prices, working hours, greeting, tone of voice, time zone, chat address.
 - Knowledge base: upload `.pdf`, `.txt`, `.md` files (price list, FAQ, policies). The bot answers from them.
 - Bookings: the requests the bot took, with status *new / confirmed / cancelled*.
 - Leads: customers who left a phone number to be called back.
 - Conversations: read every chat between customers and the bot.
+- Integrations page:
+  - **Google Calendar** (one-button Google login): the bot offers only times that are free in the owner's calendar,
+    checks again before booking and adds each booking as an event; cancelling in Nova deletes the event.
+    If Google fails, the booking is still taken and the error is shown on the page.
+  - **Webhook** to any CRM, directly or through Make / Zapier: every new lead, booking and request for a person
+    is POSTed as JSON, signed with HMAC-SHA256 (see "Webhooks" below).
+- Notifications by email and WhatsApp about new leads, new booking requests and customers asking for a person,
+  with a link to the conversation. The owner picks the address, the number, the events and the language,
+  and can send a test. Sent in the background, so the customer never waits; at most 30 per business per hour.
 - Chat button and window look: assistant name, brand color, own icon/logo, chat language (English, Hebrew with RTL, Russian), with a live preview.
 - "Add to your site": a one-line `<script>` that adds the chat button to any website, and a direct chat link.
 
@@ -118,7 +131,12 @@ python app.py                  # http://localhost:8000  (Swagger: /docs)
 | `TOTP_ENCRYPTION_KEY` | Encrypts the two-factor secrets in the DB. Generate once: `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`. Changing it breaks everyone's 2FA (reset them) |
 | `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`, `MYSQL_PASSWORD` | MySQL connection |
 | `MYSQL_DATABASE` | `NovaDB` |
-| `FRONTEND_URL` | React app address allowed by CORS (default `http://localhost:5173`) |
+| `FRONTEND_URL` | React app address allowed by CORS (default `http://localhost:5173`); also the dashboard links in notifications |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | Email notifications to owners. Empty `SMTP_HOST` = no emails. Port 587 = STARTTLS, 465 = SSL |
+| `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_API_VERSION` | WhatsApp notifications to owners through the Meta Cloud API: see [WHATSAPP.md](WHATSAPP.md). Empty = no WhatsApp |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | The Google OAuth client for the Google Calendar integration: see [GOOGLE_CALENDAR.md](GOOGLE_CALENDAR.md). Empty = the Connect button is off |
+| `BACKEND_URL` | This API's public address (default `http://localhost:8000`): Google's redirect goes to `BACKEND_URL/api/integrations/google/callback` |
+| `NOTIFY_HOURLY_LIMIT` | Most notifications one business gets per hour (30), so the public chat cannot flood an owner |
 
 The `.env` file holds the API key and the JWT secret, so it is listed in `.gitignore` and is **not** uploaded to GitHub.
 Only `.env.example` (without secrets) is uploaded.
@@ -163,6 +181,16 @@ The `mfa_token` lasts 10 minutes and opens only the `/2fa` routes; the dashboard
 | GET | `/api/business/leads` | Collected leads |
 | GET | `/api/business/bookings` | Bookings |
 | PATCH | `/api/business/bookings/{id}` | `{ status: "new" \| "confirmed" \| "cancelled" }` |
+| POST | `/api/business/site-import` | `{ url, goal? }` → 202: starts reading the site in the background (5 per hour, one at a time) |
+| GET | `/api/business/site-import` | The latest import: `{ status, step, progress, pages, result, error }` or `null` |
+| GET | `/api/business/integrations` | Google Calendar and webhook: connected, account, the latest error (and the webhook signing key) |
+| POST | `/api/business/integrations/google/start` | → `{ url }`: the Google page where the owner allows access; Google then redirects to `/api/integrations/google/callback` and back to the dashboard |
+| DELETE | `/api/business/integrations/google` | Disconnect (Nova's access is also revoked in Google) |
+| PUT | `/api/business/integrations/webhook` | `{ url }` (https only, no private addresses): new leads, bookings and requests for a person are POSTed there |
+| DELETE | `/api/business/integrations/webhook` | Stop sending |
+| POST | `/api/business/integrations/webhook/test` | Sends an example booking now; 400 with the reason if it was not delivered |
+| GET | `/api/business/notifications/channels` | `{ email, whatsapp }`: which notification channels this server is set up for |
+| POST | `/api/business/notifications/test` | Sends a test to the saved email / WhatsApp → `{ email, whatsapp }`: `"sent"`, `"off"` or the error |
 | GET | `/api/business/conversations` | Customers' conversations |
 | GET | `/api/business/conversations/{id}/messages` | Messages of one conversation |
 
@@ -191,6 +219,28 @@ The Postman collection `Backend/Nova-Business.postman_collection.json` runs the 
 set the widget look and icon, upload a document, a customer asks a question and books, the owner confirms the booking. In Postman set
 *Settings > General > Working directory* to the `Backend` folder so the uploads find `sample-faq.txt` and `sample-logo.png`; or run
 `postman collection run Nova-Business.postman_collection.json --working-dir .` from `Backend/`.
+
+## Webhooks
+
+Events: `lead.created`, `booking.created`, `handoff.requested`. Body:
+```json
+{
+  "event": "booking.created",
+  "sent_at": "2026-12-08T10:15:00+00:00",
+  "business": { "id": 1, "slug": "bella", "name": "Bella" },
+  "data": { "booking_id": 42, "name": "Dan", "phone": "052-1234567", "service": "Men's haircut",
+            "starts_at": "2026-12-09T17:00", "duration_minutes": 30, "note": null },
+  "conversation_url": "https://.../dashboard/conversations?open=..."
+}
+```
+`starts_at` is the business's local time. Headers: `X-Nova-Event` and `X-Nova-Signature: sha256=<hex>`,
+the HMAC-SHA256 of the raw body with the business's signing key (Integrations page). To check it:
+```python
+expected = "sha256=" + hmac.new(key.encode(), raw_body, hashlib.sha256).hexdigest()
+ok = hmac.compare_digest(expected, request.headers["X-Nova-Signature"])
+```
+Sent in the background, once, with a 10-second timeout; a failure is shown on the Integrations page.
+Only `https` addresses on the public internet are allowed, and redirects are not followed.
 
 ## Adding the chat to a website
 ```html

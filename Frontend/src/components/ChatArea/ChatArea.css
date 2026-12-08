@@ -17,12 +17,10 @@
   max-width: none;
 }
 
-@media (prefers-color-scheme: dark) {
-  .ChatArea:not(.embed) {
-    --chat-bg: #212121;
-    --bubble: #2f2f2f;
-    color: #ececec;
-  }
+:root[data-theme="dark"] .ChatArea:not(.embed) {
+  --chat-bg: #212121;
+  --bubble: #2f2f2f;
+  color: #ececec;
 }
 
 /* ---------- header ---------- */

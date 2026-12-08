@@ -53,6 +53,14 @@ CREATE TABLE `businesses` (
   `avatar_version` int NOT NULL DEFAULT 0,
   -- 0 = blocked by a Nova admin: the chat is off and the owner cannot log in
   `is_active` tinyint(1) NOT NULL DEFAULT 1,
+  -- Notifications to the owner about new leads, bookings and customers asking for a person.
+  -- Empty email / WhatsApp number = that channel is off. WhatsApp: international digits, e.g. 972521234567
+  `notify_email` varchar(255) DEFAULT NULL,
+  `notify_whatsapp` varchar(20) DEFAULT NULL,
+  `notify_language` enum('en','he','ru') NOT NULL DEFAULT 'en',
+  `notify_leads` tinyint(1) NOT NULL DEFAULT 1,
+  `notify_bookings` tinyint(1) NOT NULL DEFAULT 1,
+  `notify_handoff` tinyint(1) NOT NULL DEFAULT 1,
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_businesses_slug` (`slug`),
@@ -142,9 +150,50 @@ CREATE TABLE `bookings` (
   `starts_at` datetime NOT NULL,
   `note` varchar(500) DEFAULT NULL,
   `status` enum('new','confirmed','cancelled') NOT NULL DEFAULT 'new',
+  -- The event in the owner's Google Calendar (deleted from there when the booking is cancelled)
+  `calendar_event_id` varchar(255) DEFAULT NULL,
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   KEY `idx_bookings_business` (`business_id`, `starts_at`),
   CONSTRAINT `fk_bookings_business` FOREIGN KEY (`business_id`) REFERENCES `businesses` (`id`) ON DELETE CASCADE,
   CONSTRAINT `fk_bookings_conversation` FOREIGN KEY (`conversation_id`) REFERENCES `conversations` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- A business's connections to other systems.
+-- google_calendar: `account` = the Google email, `secret` = the refresh token (encrypted with TOTP_ENCRYPTION_KEY).
+-- webhook: `account` = the URL that gets new leads and bookings, `secret` = the signing key (encrypted).
+-- `last_error`: the latest failure, shown to the owner on the Integrations page.
+CREATE TABLE `integrations` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `business_id` int NOT NULL,
+  `provider` enum('google_calendar','webhook') NOT NULL,
+  `account` varchar(500) DEFAULT NULL,
+  `secret` text,
+  `last_error` varchar(500) DEFAULT NULL,
+  `last_error_at` datetime DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_integrations_business_provider` (`business_id`, `provider`),
+  CONSTRAINT `fk_integrations_business` FOREIGN KEY (`business_id`) REFERENCES `businesses` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- "Learn from your website": Nova reads the business's site and fills in its settings and knowledge base.
+-- `step` / `progress` (0-100) drive the progress screen; `result` is a JSON summary of what was found.
+CREATE TABLE `site_imports` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `business_id` int NOT NULL,
+  `url` varchar(500) NOT NULL,
+  -- From the sign-up wizard: "What are you looking for?" (optional)
+  `goal` varchar(500) DEFAULT NULL,
+  `status` enum('running','done','failed') NOT NULL DEFAULT 'running',
+  `step` enum('reading','learning','saving','done') NOT NULL DEFAULT 'reading',
+  `progress` tinyint NOT NULL DEFAULT 0,
+  `pages` int NOT NULL DEFAULT 0,
+  `result` text,
+  `error` varchar(500) DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `finished_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_site_imports_business` (`business_id`, `created_at`),
+  CONSTRAINT `fk_site_imports_business` FOREIGN KEY (`business_id`) REFERENCES `businesses` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

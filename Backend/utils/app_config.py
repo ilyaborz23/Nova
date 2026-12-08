@@ -39,3 +39,25 @@ class AppConfig:
     mysql_database = os.getenv("MYSQL_DATABASE", "NovaDB")
 
     frontend_url = os.getenv("FRONTEND_URL", "http://localhost:5173")
+
+    # Owner notifications by email (any SMTP server). Without SMTP_HOST no emails are sent.
+    smtp_host = os.getenv("SMTP_HOST")
+    smtp_port = int(os.getenv("SMTP_PORT", "587"))  # 587 = STARTTLS, 465 = SSL
+    smtp_user = os.getenv("SMTP_USER")
+    smtp_password = os.getenv("SMTP_PASSWORD")
+    smtp_from = os.getenv("SMTP_FROM") or os.getenv("SMTP_USER")
+
+    # Owner notifications by WhatsApp (Meta WhatsApp Cloud API). Without both, no WhatsApp messages are sent.
+    whatsapp_token = os.getenv("WHATSAPP_TOKEN")
+    whatsapp_phone_number_id = os.getenv("WHATSAPP_PHONE_NUMBER_ID")
+    whatsapp_api_version = os.getenv("WHATSAPP_API_VERSION", "v23.0")
+
+    # Google Calendar integration (an OAuth client from Google Cloud, see docs/GOOGLE_CALENDAR.md).
+    # Without both, the "Connect Google Calendar" button is off.
+    google_client_id = os.getenv("GOOGLE_CLIENT_ID")
+    google_client_secret = os.getenv("GOOGLE_CLIENT_SECRET")
+    # This API's own public address: Google sends the owner back to {backend_url}/api/integrations/google/callback
+    backend_url = os.getenv("BACKEND_URL", "http://localhost:8000").rstrip("/")
+
+    # A business gets at most this many notifications per hour (the public chat must not flood the owner)
+    notify_hourly_limit = int(os.getenv("NOTIFY_HOURLY_LIMIT", "30"))

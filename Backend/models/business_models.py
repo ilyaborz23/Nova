@@ -1,3 +1,4 @@
+import re
 from typing import Literal, Optional
 from zoneinfo import available_timezones
 from pydantic import BaseModel, Field, field_validator
@@ -31,6 +32,37 @@ class BusinessUpdateModel(BaseModel):
     bot_name: Optional[str] = Field(default=None, max_length=50)
     brand_color: Optional[str] = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
     widget_language: Optional[Literal["en", "he", "ru"]] = None
+
+    # Owner notifications. An empty email / WhatsApp number turns that channel off.
+    notify_email: Optional[str] = Field(default=None, max_length=255)
+    notify_whatsapp: Optional[str] = Field(default=None, max_length=30)
+    notify_language: Optional[Literal["en", "he", "ru"]] = None
+    notify_leads: Optional[bool] = None
+    notify_bookings: Optional[bool] = None
+    notify_handoff: Optional[bool] = None
+
+    @field_validator("notify_email")
+    @classmethod
+    def valid_email(cls, value):
+        if value and not re.match(EMAIL_PATTERN, value.strip()):
+            raise ValueError("Enter a valid email, or leave it empty")
+        return value.strip().lower() if value else value
+
+    @field_validator("notify_whatsapp")
+    @classmethod
+    def international_phone(cls, value):
+        """'+972 52-123-4567' -> '972521234567' (the format WhatsApp needs). Empty = off."""
+        if not value or not value.strip():
+            return value
+        text = value.strip()
+        digits = re.sub(r"\D", "", text)
+        if text.startswith("00"):
+            digits = digits[2:]
+        elif not text.startswith("+"):
+            raise ValueError("Write the number with the country code, e.g. +972 52 123 4567")
+        if not 8 <= len(digits) <= 15:
+            raise ValueError("Write the number with the country code, e.g. +972 52 123 4567")
+        return digits
 
     @field_validator("timezone")
     @classmethod

@@ -6,6 +6,7 @@ from utils.text_tools import make_slug
 BUSINESS_FIELDS = (
     "id, slug, name, description, services, working_hours, tone, greeting, timezone, "
     "bot_name, brand_color, widget_language, avatar_version, (avatar IS NOT NULL) AS has_avatar, is_active, "
+    "notify_email, notify_whatsapp, notify_language, notify_leads, notify_bookings, notify_handoff, "
     "(SELECT o.is_admin FROM owners o WHERE o.id = businesses.owner_id) AS is_admin, created_at"
 )
 
@@ -38,8 +39,10 @@ class BusinessLogic:
         except IntegrityError:
             raise EmailTakenError()
         business_id = self.dal.execute(
-            "INSERT INTO businesses (owner_id, slug, name) VALUES (%s, %s, %s)",
-            (owner_id, self._free_slug(business_name), business_name),
+            # Notifications go to the login email until the owner changes it in Settings
+            "INSERT INTO businesses (owner_id, slug, name, notify_email, notify_language) "
+            "VALUES (%s, %s, %s, %s, 'he')",
+            (owner_id, self._free_slug(business_name), business_name, email.lower()),
         )
         return owner_id, self.get_business(business_id)
 

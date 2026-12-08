@@ -11,7 +11,7 @@
 }
 
 .Dashboard aside {
-  border-right: 1px solid var(--border);
+  border-inline-end: 1px solid var(--border);
   background: var(--surface);
   padding: 20px 12px;
   overflow-y: auto;
@@ -331,7 +331,7 @@
   }
 
   .Dashboard aside {
-    border-right: none;
+    border-inline-end: none;
     border-bottom: 1px solid var(--border);
     padding: 10px;
   }
@@ -361,6 +361,67 @@
     display: block;
     overflow-x: auto;
   }
+}
+
+/* Integrations */
+.Dashboard .integration {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.Dashboard .integration h2,
+.Dashboard .integration p {
+  margin: 0;
+}
+
+.Dashboard .integration-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.Dashboard .badge {
+  font-size: 0.8rem;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--border);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.Dashboard .badge.on {
+  background: #12b76a22;
+  color: #12b76a;
+}
+
+.Dashboard .integration .primary {
+  align-self: flex-start;
+}
+
+.Dashboard .integration .row input {
+  flex: 1;
+}
+
+.Dashboard .integration summary {
+  cursor: pointer;
+  color: var(--text-muted);
+}
+
+/* Notifications: one checkbox per event */
+.Dashboard .toggle {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  font-weight: 400;
+}
+
+.Dashboard .toggle input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--brand, #6d4aff);
 }
 
 /* Widget appearance */

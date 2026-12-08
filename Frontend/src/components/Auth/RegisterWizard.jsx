@@ -1,0 +1,272 @@
+import { useEffect, useState } from "react";
+import { Link, Navigate } from "react-router-dom";
+import { useAuth } from "../../context/AuthContext";
+import { usePreferences } from "../../context/PreferencesContext";
+import { getErrorMessage } from "../../services/api";
+import { businessService } from "../../services/businessService";
+import Logo from "../Logo/Logo";
+import "./Auth.css";
+import "./RegisterWizard.css";
+
+const STEPS = ["wiz.step.site", "wiz.step.account", "wiz.step.services", "wiz.step.done"];
+
+// Sign-up in 4 steps: the website address -> the account -> Nova learns the site and the owner checks
+// the services -> done. A new owner gets a working assistant without typing their whole business in.
+export default function RegisterWizard() {
+  const { business } = useAuth();
+  const { t } = usePreferences();
+  const [step, setStep] = useState(0);
+  const [site, setSite] = useState({ url: "", goal: "", none: false });
+
+  // Already logged in and just opened /register: nothing to sign up for
+  if (business && step === 0) return <Navigate to={business.is_admin ? "/admin" : "/dashboard"} replace />;
+
+  return (
+    <div className="Auth Wizard">
+      <div className="card wizard-card">
+        <ol className="wizard-steps">
+          {STEPS.map((key, i) => (
+            <li key={key} className={i === step ? "current" : i < step ? "done" : ""}>
+              <span className="num">{i < step ? "✓" : i + 1}</span>
+              {t(key)}
+            </li>
+          ))}
+        </ol>
+
+        {step === 0 && <SiteStep site={site} onNext={(s) => { setSite(s); setStep(1); }} />}
+        {step === 1 && <AccountStep onBack={() => setStep(0)} onDone={() => setStep(2)} />}
+        {step === 2 && <ServicesStep site={site} onDone={() => setStep(3)} />}
+        {step === 3 && <DoneStep />}
+      </div>
+    </div>
+  );
+}
+
+function SiteStep({ site, onNext }) {
+  const { t } = usePreferences();
+  const [form, setForm] = useState(site);
+
+  function submit(e) {
+    e.preventDefault();
+    onNext({ ...form, none: false });
+  }
+
+  return (
+    <form className="wizard-body" onSubmit={submit}>
+      <Logo size={44} className="logo" />
+      <h1>{t("wiz.site.title")}</h1>
+      <p className="lead">{t("wiz.site.lead")}</p>
+
+      <label>
+        {t("wiz.site.url")}
+        <input dir="ltr" value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} required
+               maxLength={500} placeholder="example.co.il" autoFocus inputMode="url" />
+        <small>{t("wiz.site.urlHint")}</small>
+      </label>
+
+      <label>
+        {t("wiz.site.goal")}
+        <textarea dir="auto" rows={3} maxLength={500} value={form.goal}
+                  onChange={(e) => setForm({ ...form, goal: e.target.value })} placeholder={t("wiz.site.goalPh")} />
+        <small className="counter">{form.goal.length}/500 · {t("wiz.site.goalHint")}</small>
+      </label>
+
+      <button className="primary">{t("wiz.next")}</button>
+      <button type="button" className="link" onClick={() => onNext({ url: "", goal: form.goal, none: true })}>
+        {t("wiz.site.noSite")}
+      </button>
+      <p className="switch">{t("auth.haveAccount")} <Link to="/login">{t("auth.toLogin")}</Link></p>
+    </form>
+  );
+}
+
+function AccountStep({ onBack, onDone }) {
+  const { login } = useAuth();
+  const { t } = usePreferences();
+  const [form, setForm] = useState({ businessName: "", email: "", password: "" });
+  const [error, setError] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+
+  function change(e) {
+    setForm({ ...form, [e.target.name]: e.target.value });
+  }
+
+  async function submit(e) {
+    e.preventDefault();
+    setError("");
+    setIsLoading(true);
+    try {
+      login(await businessService.register(form.email, form.password, form.businessName));
+      onDone();
+    } catch (err) {
+      setError(getErrorMessage(err));
+      setIsLoading(false);
+    }
+  }
+
+  return (
+    <form className="wizard-body" onSubmit={submit}>
+      <h1>{t("wiz.account.title")}</h1>
+      <p className="lead">{t("wiz.account.lead")}</p>
+      <label>
+        {t("auth.businessName")}
+        <input name="businessName" value={form.businessName} onChange={change} required minLength={2} maxLength={100}
+               placeholder={t("auth.businessPlaceholder")} autoFocus />
+      </label>
+      <label>
+        {t("auth.email")}
+        <input name="email" dir="ltr" type="email" value={form.email} onChange={change} required autoComplete="email" />
+      </label>
+      <label>
+        {t("auth.password")}
+        <input name="password" dir="ltr" type="password" value={form.password} onChange={change} required
+               minLength={8} maxLength={72} autoComplete="new-password" />
+        <small>{t("auth.passwordHint")}</small>
+      </label>
+      {error && <div className="error">{error}</div>}
+      <button className="primary" disabled={isLoading}>{isLoading ? t("auth.wait") : t("wiz.account.create")}</button>
+      <button type="button" className="link" onClick={onBack} disabled={isLoading}>{t("wiz.back")}</button>
+    </form>
+  );
+}
+
+// Nova reads the site (progress), then the owner checks what it found
+function ServicesStep({ site, onDone }) {
+  const { t } = usePreferences();
+  const [job, setJob] = useState(null);
+  const [startError, setStartError] = useState(site.none ? "" : null);
+
+  // Start once, right after the account was created
+  useEffect(() => {
+    if (site.none) return;
+    businessService.startSiteImport(site.url, site.goal).then(setJob)
+      .catch((err) => setStartError(getErrorMessage(err)));
+  }, [site]);
+
+  // Poll while Nova reads the site
+  useEffect(() => {
+    if (!job || job.status !== "running") return;
+    const id = setTimeout(() => {
+      businessService.getSiteImport().then(setJob).catch(() => {});
+    }, 1500);
+    return () => clearTimeout(id);
+  }, [job]);
+
+  const isRunning = startError === null && (!job || job.status === "running");
+  if (isRunning) return <ImportProgress job={job} />;
+
+  const failed = startError || job?.status === "failed";
+  return (
+    <ReviewForm
+      note={site.none ? t("wiz.review.noSite") : failed ? `${t("wiz.review.failed")} ${startError || job.error}` : t("wiz.review.found", job.result)}
+      isError={Boolean(failed && !site.none)}
+      onDone={onDone}
+    />
+  );
+}
+
+export function ImportProgress({ job }) {
+  const { t } = usePreferences();
+  const order = ["reading", "learning", "saving", "done"];
+  const at = order.indexOf(job?.step || "reading");
+  const items = [
+    { text: t("wiz.progress.reading", job?.pages || 0), done: at > 0 },
+    { text: t("wiz.progress.services"), done: at > 1 },
+    { text: t("wiz.progress.hours"), done: at > 1 },
+    { text: t("wiz.progress.faq"), done: at > 2 },
+  ];
+  return (
+    <div className="wizard-body">
+      <h1>{t("wiz.progress.title")}</h1>
+      <p className="lead">{t("wiz.progress.lead")}</p>
+      <div className="import-progress" role="status">
+        <div className="bar-head">
+          <span>{t("wiz.progress.learning")}</span>
+          <span dir="ltr">{job?.progress || 0}%</span>
+        </div>
+        <div className="bar"><div style={{ width: `${Math.max(job?.progress || 0, 4)}%` }} /></div>
+        <ul>
+          {items.map((item) => (
+            <li key={item.text} className={item.done ? "done" : ""}>
+              <span className="tick">{item.done ? "✓" : ""}</span>{item.text}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
+const REVIEW_FIELDS = [
+  { name: "services", label: "settings.services", placeholder: "settings.servicesPh", rows: 6, max: 5000 },
+  { name: "working_hours", label: "settings.hours", placeholder: "settings.hoursPh", max: 255 },
+  { name: "description", label: "settings.description", placeholder: "settings.descriptionPh", rows: 4, max: 5000 },
+];
+
+function ReviewForm({ note, isError, onDone }) {
+  const { business, setBusiness } = useAuth();
+  const { t } = usePreferences();
+  const [form, setForm] = useState(null);
+  const [error, setError] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
+
+  // The business as the import left it
+  useEffect(() => {
+    businessService.getBusiness().then((b) => {
+      setBusiness(b);
+      setForm(Object.fromEntries(REVIEW_FIELDS.map((f) => [f.name, b[f.name] || ""])));
+    }).catch((err) => setError(getErrorMessage(err)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function save(e) {
+    e.preventDefault();
+    setIsSaving(true);
+    try {
+      setBusiness(await businessService.updateBusiness(form));
+      onDone();
+    } catch (err) {
+      setError(getErrorMessage(err));
+      setIsSaving(false);
+    }
+  }
+
+  if (!form) return <div className="wizard-body"><p className="lead">{error || t("dash.loading")}</p></div>;
+
+  return (
+    <form className="wizard-body" onSubmit={save}>
+      <h1>{t("wiz.review.title")}</h1>
+      <div className={isError ? "error" : "note"}>{note}</div>
+      {REVIEW_FIELDS.map((f) => (
+        <label key={f.name}>
+          {t(f.label)}
+          {f.rows ? (
+            <textarea dir="auto" rows={f.rows} maxLength={f.max} value={form[f.name]}
+                      onChange={(e) => setForm({ ...form, [f.name]: e.target.value })} placeholder={t(f.placeholder)} />
+          ) : (
+            <input dir="auto" maxLength={f.max} value={form[f.name]}
+                   onChange={(e) => setForm({ ...form, [f.name]: e.target.value })} placeholder={t(f.placeholder)} />
+          )}
+        </label>
+      ))}
+      <small className="muted">{t("wiz.review.later", business?.name || "")}</small>
+      {error && <div className="error">{error}</div>}
+      <button className="primary" disabled={isSaving}>{isSaving ? t("dash.saving") : t("wiz.review.save")}</button>
+    </form>
+  );
+}
+
+function DoneStep() {
+  const { business } = useAuth();
+  const { t } = usePreferences();
+  return (
+    <div className="wizard-body done">
+      <div className="big-check">✓</div>
+      <h1>{t("wiz.done.title")}</h1>
+      <p className="lead">{t("wiz.done.lead")}</p>
+      <a className="primary button" href={`/chat/${business.slug}`} target="_blank" rel="noreferrer">{t("wiz.done.try")}</a>
+      <Link className="secondary button" to="/dashboard/widget">{t("wiz.done.addToSite")}</Link>
+      <Link className="link" to="/dashboard">{t("wiz.done.dashboard")}</Link>
+    </div>
+  );
+}

@@ -94,15 +94,13 @@
   --delta-down: var(--error);
 }
 
-@media (prefers-color-scheme: dark) {
-  .Dashboard.admin {
-    --viz-series: #338ced;
-    --viz-grid: #3d3d3d;
-    --viz-axis: #555555;
-    --viz-ink: #a0a0a0;
-    --viz-highlight: rgba(51, 140, 237, 0.12);
-    --delta-up: #53c556;
-  }
+:root[data-theme="dark"] .Dashboard.admin {
+  --viz-series: #338ced;
+  --viz-grid: #3d3d3d;
+  --viz-axis: #555555;
+  --viz-ink: #a0a0a0;
+  --viz-highlight: rgba(51, 140, 237, 0.12);
+  --delta-up: #53c556;
 }
 
 .Dashboard.admin .admin-title {
@@ -527,9 +525,7 @@
   to { opacity: 1; }
 }
 
-@media (prefers-color-scheme: dark) {
-  .Dashboard.admin .badge.active {
-    background: rgba(83, 197, 86, 0.16);
-    color: #53c556;
-  }
+:root[data-theme="dark"] .Dashboard.admin .badge.active {
+  background: rgba(83, 197, 86, 0.16);
+  color: #53c556;
 }

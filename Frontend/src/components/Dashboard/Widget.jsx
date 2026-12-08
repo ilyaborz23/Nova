@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { useAuth } from "../../context/AuthContext";
+import { usePreferences } from "../../context/PreferencesContext";
 import WidgetAppearance from "./WidgetAppearance";
 
 export default function Widget() {
   const { business } = useAuth();
+  const { t } = usePreferences();
   const [copied, setCopied] = useState("");
   const origin = window.location.origin;
   const chatUrl = `${origin}/chat/${business.slug}`;
@@ -17,33 +19,32 @@ export default function Widget() {
 
   return (
     <>
-      <h1>Add the assistant to your site</h1>
+      <h1>{t("widget.title")}</h1>
 
       <WidgetAppearance />
 
       <div className="card">
-        <h2>Chat button on your website</h2>
+        <h2>{t("widget.buttonTitle")}</h2>
         <p className="muted">
-          Paste this line before <code>&lt;/body&gt;</code> on every page of your site.
-          A round chat button appears in the bottom right corner; a click opens the chat above it.
+          {t("widget.buttonText1")} <code dir="ltr">&lt;/body&gt;</code> {t("widget.buttonText2")}
         </p>
-        <pre className="code">{snippet}</pre>
+        <pre className="code" dir="ltr">{snippet}</pre>
         <button className="secondary" onClick={() => copy(snippet, "snippet")}>
-          {copied === "snippet" ? "Copied ✓" : "Copy code"}
+          {copied === "snippet" ? t("dash.copied") : t("widget.copyCode")}
         </button>
       </div>
 
       <div className="card">
-        <h2>Direct link</h2>
-        <p className="muted">Share it in Instagram, WhatsApp, Google Maps or on a QR code.</p>
-        <pre className="code">{chatUrl}</pre>
+        <h2>{t("widget.linkTitle")}</h2>
+        <p className="muted">{t("widget.linkText")}</p>
+        <pre className="code" dir="ltr">{chatUrl}</pre>
         <div className="row">
           <button className="secondary" onClick={() => copy(chatUrl, "link")}>
-            {copied === "link" ? "Copied ✓" : "Copy link"}
+            {copied === "link" ? t("dash.copied") : t("widget.copyLink")}
           </button>
-          <a className="secondary" href={chatUrl} target="_blank" rel="noreferrer">Open the chat</a>
+          <a className="secondary" href={chatUrl} target="_blank" rel="noreferrer">{t("widget.open")}</a>
         </div>
-        <p className="muted small">You can change the address ({business.slug}) in Business settings.</p>
+        <p className="muted small">{t("widget.changeAddress", business.slug)}</p>
       </div>
     </>
   );
