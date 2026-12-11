@@ -133,6 +133,7 @@ python app.py                  # http://localhost:8000  (Swagger: /docs)
 | `MYSQL_DATABASE` | `NovaDB` |
 | `FRONTEND_URL` | React app address allowed by CORS (default `http://localhost:5173`); also the dashboard links in notifications |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | Email notifications to owners. Empty `SMTP_HOST` = no emails. Port 587 = STARTTLS, 465 = SSL |
+| `BREVO_API_KEY` | Sends those emails through Brevo's HTTPS API instead of SMTP, for hosts that block SMTP (Railway Hobby). `SMTP_FROM` must be a verified sender in Brevo |
 | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_API_VERSION` | WhatsApp notifications to owners through the Meta Cloud API: see [WHATSAPP.md](WHATSAPP.md). Empty = no WhatsApp |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | The Google OAuth client for the Google Calendar integration: see [GOOGLE_CALENDAR.md](GOOGLE_CALENDAR.md). Empty = the Connect button is off |
 | `BACKEND_URL` | This API's public address (default `http://localhost:8000`): Google's redirect goes to `BACKEND_URL/api/integrations/google/callback` |
@@ -166,7 +167,8 @@ Nova is three parts: a MySQL database, the FastAPI backend and the React fronten
 2. **Backend:** on the server, fill in `.env` as in the table above, with these changes:
    - `FRONTEND_URL` and `BACKEND_URL`: the real `https` addresses. CORS allows only `FRONTEND_URL`.
    - `JWT_SECRET` and `TOTP_ENCRYPTION_KEY`: keep the same values as before, or existing 2FA stops working.
-   - `SMTP_*`: needed for email notifications (Gmail: an app password).
+   - `SMTP_*`: needed for email notifications (Gmail: an app password). Railway's Hobby plan blocks SMTP:
+     there, set `BREVO_API_KEY` and `SMTP_FROM` (a verified Brevo sender) instead.
 
    Start it with one worker (the chat rate limit lives in memory):
    ```bash

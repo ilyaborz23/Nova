@@ -46,6 +46,9 @@ class AppConfig:
     smtp_user = os.getenv("SMTP_USER")
     smtp_password = os.getenv("SMTP_PASSWORD")
     smtp_from = os.getenv("SMTP_FROM") or os.getenv("SMTP_USER")
+    # Or Brevo's email API over HTTPS, for hosts that block SMTP (Railway Hobby). Used instead of SMTP when set;
+    # the sender is SMTP_FROM, which must be a verified sender in Brevo.
+    brevo_api_key = os.getenv("BREVO_API_KEY")
 
     # Owner notifications by WhatsApp (Meta WhatsApp Cloud API). Without both, no WhatsApp messages are sent.
     whatsapp_token = os.getenv("WHATSAPP_TOKEN")

@@ -75,7 +75,7 @@ TEXTS = {
 
 
 def email_configured():
-    return bool(AppConfig.smtp_host and AppConfig.smtp_from)
+    return bool((AppConfig.brevo_api_key or AppConfig.smtp_host) and AppConfig.smtp_from)
 
 
 def whatsapp_configured():
@@ -153,6 +153,9 @@ class NotificationService:
 
     @staticmethod
     def send_email(to, subject, body):
+        if AppConfig.brevo_api_key:
+            NotificationService._send_email_brevo(to, subject, body)
+            return
         message = EmailMessage()
         message["Subject"] = subject
         message["From"] = formataddr(("Nova", AppConfig.smtp_from))
@@ -169,6 +172,26 @@ class NotificationService:
             if AppConfig.smtp_user:
                 server.login(AppConfig.smtp_user, AppConfig.smtp_password or "")
             server.send_message(message)
+
+    @staticmethod
+    def _send_email_brevo(to, subject, body):
+        """The same email through Brevo's HTTPS API (https://developers.brevo.com/reference/sendtransacemail)."""
+        payload = {"sender": {"name": "Nova", "email": AppConfig.smtp_from}, "to": [{"email": to}],
+                   "subject": subject, "textContent": body}
+        request = urllib.request.Request(
+            "https://api.brevo.com/v3/smtp/email", data=json.dumps(payload).encode(), method="POST",
+            headers={"api-key": AppConfig.brevo_api_key, "Content-Type": "application/json", "Accept": "application/json"},
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=15) as response:
+                response.read()
+        except urllib.error.HTTPError as err:
+            # Brevo explains what is wrong (sender not verified, bad key, ...); never log the key
+            try:
+                detail = json.loads(err.read())["message"]
+            except Exception:
+                detail = f"HTTP {err.code}"
+            raise RuntimeError(f"Brevo: {detail}") from None
 
     @staticmethod
     def send_whatsapp(phone, template, language, params):
