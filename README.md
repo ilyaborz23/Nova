@@ -16,6 +16,9 @@ and books appointments. You set it up in a few minutes, without a programmer.
   repeats the details and books after the customer says "yes". Two customers cannot get the same time.
 - **Speaks the customer's language:** Hebrew, English, Russian and more.
 - **Stays on topic:** it only talks about your business.
+- **Hands over to a person:** when a customer asks for a human, you get notified and can reply
+  from your dashboard. Your replies appear live in the customer's chat, marked as your team.
+- **Knows your time:** it gives times in your business's time zone (Israel by default).
 
 ## Why it helps your business
 
@@ -24,13 +27,20 @@ and books appointments. You set it up in a few minutes, without a programmer.
 - **More bookings.** A customer can book in the chat at the moment they're ready to buy.
 - **Every lead is saved.** Names and phone numbers are waiting in your dashboard, not lost in messages.
 - **You see what customers ask.** You can read every conversation and learn what people want.
-- **It looks like your brand.** Your logo, your color, your assistant's name.
+- **It looks like your brand.** Your logo, colors, chat style, button side and your assistant's name.
+- **You hear about it right away.** New leads, bookings and customers asking for a person arrive by email
+  or WhatsApp, with a link to the conversation.
+- **It works with your tools.** Bookings go straight into your Google Calendar (only free times are offered),
+  and every lead can be sent to your CRM through a webhook, Make or Zapier.
 
 ## How it works
 
-1. **Sign up** and describe your business: services, prices, opening hours.
+1. **Sign up with your website address.** Nova reads your site and fills in your services, prices,
+   opening hours and a greeting for you. You only check them. No site? Fill in a short form instead.
 2. **Upload your documents:** a price list, FAQ or rules (PDF or text). The assistant learns from them.
-3. **Add the chat to your site** with one line of code, or share a direct chat link
+3. **Make it yours:** colors, logo, the greeting bubble next to the chat button and quick questions,
+   with a live preview.
+4. **Add the chat to your site** with one line of code, or share a direct chat link
    (for example on Instagram or WhatsApp).
 
 Then follow everything in your dashboard: new bookings to confirm, leads to call back, and all conversations.
@@ -58,9 +68,12 @@ Then follow everything in your dashboard: new bookings to confirm, leads to call
 Small businesses that talk to customers every day: beauty salons and barbers, clinics,
 private teachers, studios, repair services, shops and anyone who takes appointments.
 
+The site and the dashboard work in Hebrew (right to left) and English, in light and dark mode,
+and have an accessibility menu (text size, contrast, reading mode, highlighted links, no animations, focus outlines).
+
 ---
 
-**For developers:** how Nova is built, how to run it locally and the REST API are in
+**For developers:** how Nova is built, how to run it locally, how to deploy it and the REST API are in
 [docs/TECHNICAL.md](docs/TECHNICAL.md).
 
 Full Stack Web Developer final project (John Bryce) · Author: Ilya Borzyh · [GitHub](https://github.com/ilyaborz23/Nova)

@@ -157,6 +157,37 @@ Log out and in again: **Admin** appears in the top menu.
 Open http://localhost:5173, click **Get started**, fill in your business, upload a document and open the chat from
 **Add to your site**.
 
+## Deploying
+
+Nova is three parts: a MySQL database, the FastAPI backend and the React frontend (static files).
+
+1. **Database:** create a MySQL 8 database and import `Database/NovaDb.sql`
+   (an older copy: run the files in `Database/migrations/` in order).
+2. **Backend:** on the server, fill in `.env` as in the table above, with these changes:
+   - `FRONTEND_URL` and `BACKEND_URL`: the real `https` addresses. CORS allows only `FRONTEND_URL`.
+   - `JWT_SECRET` and `TOTP_ENCRYPTION_KEY`: keep the same values as before, or existing 2FA stops working.
+   - `SMTP_*`: needed for email notifications (Gmail: an app password).
+
+   Start it with one worker (the chat rate limit lives in memory):
+   ```bash
+   uvicorn app:app --host 0.0.0.0 --port 8000
+   ```
+   (`python app.py` is for development only: it listens on 127.0.0.1 with auto-reload.)
+3. **Frontend:** set `VITE_API_URL` (the backend address) and `VITE_NOVA_CHAT_SLUG` before building,
+   then serve `Frontend/dist/`:
+   ```bash
+   cd Frontend
+   npm install
+   npm run build
+   ```
+   The host must send every unknown path to `index.html` (single-page app), or links like `/dashboard`
+   give 404 on reload. On Netlify: a `_redirects` file with `/* /index.html 200`;
+   on Vercel: a rewrite of `/(.*)` to `/index.html`.
+4. **Google Calendar** (optional): add `https://<backend>/api/integrations/google/callback`
+   as a redirect URI of the OAuth client.
+5. **Nova's own chat on the home page:** run `python setup_nova_chat.py <owner email>` against the
+   production database, and put the printed address in `VITE_NOVA_CHAT_SLUG`.
+
 ## REST API
 **Auth**
 | Method | Route | Description |
