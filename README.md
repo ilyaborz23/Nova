@@ -1,5 +1,7 @@
 # Nova - an AI assistant for your business's website
 
+**Try it:** https://frontend-production-97d76b18.up.railway.app
+
 Nova puts a chat on your website that answers your customers for you, any time of day.
 It knows your services, prices and rules, collects the phone numbers of interested customers
 and books appointments. You set it up in a few minutes, without a programmer.
@@ -76,4 +78,4 @@ and have an accessibility menu (text size, contrast, reading mode, highlighted l
 **For developers:** how Nova is built, how to run it locally, how to deploy it and the REST API are in
 [docs/TECHNICAL.md](docs/TECHNICAL.md).
 
-Full Stack Web Developer final project (John Bryce) · Author: Ilya Borzyh · [GitHub](https://github.com/ilyaborz23/Nova)
+Full Stack Web Developer final project (John Bryce) · Author: Ilya Borzyh · [Live site](https://frontend-production-97d76b18.up.railway.app) · [GitHub](https://github.com/ilyaborz23/Nova)
