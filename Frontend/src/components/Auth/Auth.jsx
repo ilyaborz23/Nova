@@ -63,7 +63,7 @@ export default function Auth({ mode }) {
       const data = isRegister
         ? await businessService.register(form.email, form.password, form.businessName)
         : await businessService.login(form.email, form.password);
-      // An owner is logged in now; a Nova admin needs the second step (a code from the authenticator app)
+      // Every owner needs the second step: a code from the authenticator app
       if (data.token) finish(data);
       else setTwoFactor({ mfaToken: data.mfa_token, step: data.mfa });
     } catch (err) {

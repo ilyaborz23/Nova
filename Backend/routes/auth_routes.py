@@ -8,9 +8,9 @@ from utils.auth import create_mfa_token, create_token, get_mfa_owner
 from utils.dal import get_dal
 from utils.rate_limit import code_limiter, limit_login
 
-# Business owners log in with email + password -> { token, business }.
-# Nova admins need a second step, a code from an authenticator app (two-factor login):
-#   1. login with email + password  -> { mfa_token, mfa: "setup" | "verify" }
+# Every owner logs in in two steps: email + password, then a code from an authenticator app (two-factor login).
+# Right after sign-up the owner sets the app up, so no account works on a password alone:
+#   1. register / login with email + password  -> { mfa_token, mfa: "setup" | "verify" }
 #   2a. first time: /2fa/setup (QR code) -> /2fa/enable with a code from the app -> { token, business, recovery_codes }
 #   2b. later:      /2fa/verify with a code from the app (or a recovery code)   -> { token, business }
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -36,9 +36,7 @@ class VerifyModel(BaseModel):
 
 
 def after_password(owner_id, business, dal):
-    """An owner is logged in. An admin gets a short token for the 2FA step, and which 2FA step comes next."""
-    if not business["is_admin"]:
-        return {"token": create_token(owner_id, business["id"]), "business": business}
+    """The password is right. The owner gets a short token for the 2FA step, and which 2FA step comes next."""
     mfa = "verify" if TwoFactorLogic(dal).is_enabled(owner_id) else "setup"
     return {"mfa_token": create_mfa_token(owner_id, business["id"]), "mfa": mfa}
 
@@ -53,7 +51,7 @@ def register(body: RegisterModel, dal=Depends(get_dal)):
     return after_password(owner_id, business, dal)
 
 
-# POST /api/auth/login - email + password (admins: then the 2FA code)
+# POST /api/auth/login - email + password (then the 2FA code)
 @router.post("/login", dependencies=[Depends(limit_login)])
 def login(body: LoginModel, dal=Depends(get_dal)):
     try:

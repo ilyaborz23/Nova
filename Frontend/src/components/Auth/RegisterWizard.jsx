@@ -5,6 +5,7 @@ import { usePreferences } from "../../context/PreferencesContext";
 import { getErrorMessage } from "../../services/api";
 import { businessService } from "../../services/businessService";
 import Logo from "../Logo/Logo";
+import { RecoveryCodesStep, SetupStep } from "./TwoFactor";
 import "./Auth.css";
 import "./RegisterWizard.css";
 
@@ -88,6 +89,8 @@ function AccountStep({ onBack, onDone }) {
   const [form, setForm] = useState({ businessName: "", email: "", password: "" });
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  // After the account is created, two-factor login is set up before going on: { mfaToken } -> { session }
+  const [twoFactor, setTwoFactor] = useState(null);
 
   function change(e) {
     setForm({ ...form, [e.target.name]: e.target.value });
@@ -98,12 +101,25 @@ function AccountStep({ onBack, onDone }) {
     setError("");
     setIsLoading(true);
     try {
-      login(await businessService.register(form.email, form.password, form.businessName));
-      onDone();
+      const data = await businessService.register(form.email, form.password, form.businessName);
+      setTwoFactor({ mfaToken: data.mfa_token });
     } catch (err) {
       setError(getErrorMessage(err));
       setIsLoading(false);
     }
+  }
+
+  if (twoFactor?.session) {
+    return (
+      <RecoveryCodesStep className="wizard-body two-factor" codes={twoFactor.session.recovery_codes}
+                         onContinue={() => { login(twoFactor.session); onDone(); }} />
+    );
+  }
+  if (twoFactor) {
+    return (
+      <SetupStep className="wizard-body two-factor" mfaToken={twoFactor.mfaToken}
+                 onDone={(session) => setTwoFactor({ session })} />
+    );
   }
 
   return (

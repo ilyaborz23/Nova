@@ -32,10 +32,11 @@ collects leads and books appointments. Powered by Google Gemini.
 - Chat button and window look: assistant name, brand color, own icon/logo, chat language (English, Hebrew with RTL, Russian), with a live preview.
 - "Add to your site": a one-line `<script>` that adds the chat button to any website, and a direct chat link.
 
-**Two-factor login (required for Nova admins)**
-- Business owners log in with email and password. A Nova admin is also asked for a 6-digit code
-  from an authenticator app (Google / Microsoft Authenticator).
-- First login: scan a QR code, type the first code, save 10 one-time recovery codes (shown once).
+**Two-factor login (required for every account)**
+- Every owner logs in with email and password and then a 6-digit code from an authenticator app
+  (Google / Microsoft Authenticator). A password alone never opens an account.
+- Right after sign-up (and at the first login of an older account): scan a QR code, type the first code,
+  save 10 one-time recovery codes (shown once). Sessions of accounts without 2FA are refused.
 - A code works only once; 5 wrong codes lock the code step for 5 minutes; password tries are limited too.
 - Lost phone: log in with a recovery code. Lost both: `python reset_2fa.py <email>` in `Backend/`,
   then scan a new QR code at the next login.
@@ -194,9 +195,9 @@ Nova is three parts: a MySQL database, the FastAPI backend and the React fronten
 **Auth**
 | Method | Route | Description |
 |--------|-------|-------------|
-| POST | `/api/auth/register` | `{ email, password, business_name }` → `{ token, business }` |
-| POST | `/api/auth/login` | `{ email, password }` → `{ token, business }`; for an admin `{ mfa_token, mfa: "setup" \| "verify" }` |
-| POST | `/api/auth/2fa/setup` | Admins (header: the `mfa_token`) → `{ secret, otpauth_uri, qr_svg }` to scan |
+| POST | `/api/auth/register` | `{ email, password, business_name }` → `{ mfa_token, mfa: "setup" }` |
+| POST | `/api/auth/login` | `{ email, password }` → `{ mfa_token, mfa: "setup" \| "verify" }` |
+| POST | `/api/auth/2fa/setup` | Header: the `mfa_token` → `{ secret, otpauth_uri, qr_svg }` to scan |
 | POST | `/api/auth/2fa/enable` | `{ code }` → `{ token, business, recovery_codes }`: 2FA is on, logged in |
 | POST | `/api/auth/2fa/verify` | `{ code }` or `{ recovery_code }` → `{ token, business, recovery_codes_left }` |
 

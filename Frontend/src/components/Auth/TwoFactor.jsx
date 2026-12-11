@@ -1,18 +1,27 @@
 import { useEffect, useState } from "react";
+import { usePreferences } from "../../context/PreferencesContext";
 import { getErrorMessage } from "../../services/api";
 import { businessService } from "../../services/businessService";
 
+// The texts mark bold words with <b>...</b>: shown as <b> elements, never as HTML
+function Rich({ text }) {
+  return text.split(/(<b>.*?<\/b>)/).map((part, i) =>
+    part.startsWith("<b>") ? <b key={i}>{part.slice(3, -4)}</b> : part);
+}
+
 // 6 digits only; paste "123 456" works too
 function CodeInput({ value, onChange, autoFocus = true }) {
+  const { t } = usePreferences();
   return (
     <input
       className="code-input"
+      dir="ltr"
       value={value}
       onChange={(e) => onChange(e.target.value.replace(/\D/g, "").slice(0, 6))}
       inputMode="numeric"
       autoComplete="one-time-code"
       placeholder="123456"
-      aria-label="6-digit code"
+      aria-label={t("tfa.codeLabel")}
       autoFocus={autoFocus}
       required
       pattern="\d{6}"
@@ -20,8 +29,10 @@ function CodeInput({ value, onChange, autoFocus = true }) {
   );
 }
 
-// First login: scan the QR code, type the first code -> 2FA is on
-export function SetupStep({ mfaToken, onDone, onRestart }) {
+// First login (or right after sign-up): scan the QR code, type the first code -> 2FA is on.
+// `className`: a card of its own on the login page, or the body of a sign-up wizard step.
+export function SetupStep({ mfaToken, onDone, onRestart, className = "card two-factor" }) {
+  const { t } = usePreferences();
   const [info, setInfo] = useState(null);
   const [code, setCode] = useState("");
   const [showKey, setShowKey] = useState(false);
@@ -47,46 +58,45 @@ export function SetupStep({ mfaToken, onDone, onRestart }) {
   }
 
   return (
-    <form className="card two-factor" onSubmit={submit}>
-      <h1>Protect your account</h1>
-      <p className="lead">
-        Nova admins log in with a code from an authenticator app too, so a stolen password is not enough.
-      </p>
+    <form className={className} onSubmit={submit}>
+      <h1>{t("tfa.setup.title")}</h1>
+      <p className="lead">{t("tfa.setup.lead")}</p>
 
       <ol className="steps">
-        <li>Install <b>Google Authenticator</b> or <b>Microsoft Authenticator</b> on your phone.</li>
-        <li>In the app tap <b>+</b> and scan this QR code:</li>
+        <li><Rich text={t("tfa.setup.step1")} /></li>
+        <li><Rich text={t("tfa.setup.step2")} /></li>
       </ol>
 
       <div className="qr">
-        {info ? <img src={info.qr_svg} alt="QR code for the authenticator app" width={200} height={200} /> : <span>Loading…</span>}
+        {info ? <img src={info.qr_svg} alt={t("tfa.setup.qrAlt")} width={200} height={200} /> : <span>{t("tfa.setup.loading")}</span>}
       </div>
 
       {info && (
         <button type="button" className="link-button" onClick={() => setShowKey((s) => !s)}>
-          {showKey ? "Hide the key" : "Can't scan? Type a key instead"}
+          {showKey ? t("tfa.setup.hideKey") : t("tfa.setup.showKey")}
         </button>
       )}
       {info && showKey && (
-        <code className="secret" aria-label="Setup key">{info.secret.match(/.{1,4}/g).join(" ")}</code>
+        <code className="secret" dir="ltr" aria-label={t("tfa.setup.key")}>{info.secret.match(/.{1,4}/g).join(" ")}</code>
       )}
 
       <label>
-        3. Type the 6-digit code the app shows
+        {t("tfa.setup.step3")}
         <CodeInput value={code} onChange={setCode} autoFocus={false} />
       </label>
 
       {error && <div className="error">{error}</div>}
       <button className="primary" disabled={isLoading || !info || code.length !== 6}>
-        {isLoading ? "Checking…" : "Turn on and continue"}
+        {isLoading ? t("tfa.checking") : t("tfa.setup.submit")}
       </button>
-      <button type="button" className="link-button" onClick={onRestart}>Back to login</button>
+      {onRestart && <button type="button" className="link-button" onClick={onRestart}>{t("tfa.backToLogin")}</button>}
     </form>
   );
 }
 
 // Shown once, right after 2FA was turned on
-export function RecoveryCodesStep({ codes, onContinue }) {
+export function RecoveryCodesStep({ codes, onContinue, className = "card two-factor" }) {
+  const { t } = usePreferences();
   const [saved, setSaved] = useState(false);
   const [copied, setCopied] = useState(false);
   const text = codes.join("\n");
@@ -96,7 +106,7 @@ export function RecoveryCodesStep({ codes, onContinue }) {
   }
 
   function download() {
-    const blob = new Blob([`Nova recovery codes (each works once)\n\n${text}\n`], { type: "text/plain" });
+    const blob = new Blob([`${t("tfa.codes.fileTitle")}\n\n${text}\n`], { type: "text/plain" });
     const link = document.createElement("a");
     link.href = URL.createObjectURL(blob);
     link.download = "nova-recovery-codes.txt";
@@ -105,30 +115,28 @@ export function RecoveryCodesStep({ codes, onContinue }) {
   }
 
   return (
-    <div className="card two-factor">
-      <h1>Save your recovery codes</h1>
-      <p className="lead">
-        If you lose your phone, log in with one of these codes. Each code works once.
-        Keep them somewhere safe: <b>they are shown only now.</b>
-      </p>
-      <ul className="recovery-codes">
+    <div className={className}>
+      <h1>{t("tfa.codes.title")}</h1>
+      <p className="lead"><Rich text={t("tfa.codes.lead")} /></p>
+      <ul className="recovery-codes" dir="ltr">
         {codes.map((c) => <li key={c}><code>{c}</code></li>)}
       </ul>
       <div className="row">
-        <button type="button" className="secondary" onClick={copy}>{copied ? "Copied ✓" : "Copy"}</button>
-        <button type="button" className="secondary" onClick={download}>Download .txt</button>
+        <button type="button" className="secondary" onClick={copy}>{copied ? t("tfa.codes.copied") : t("tfa.codes.copy")}</button>
+        <button type="button" className="secondary" onClick={download}>{t("tfa.codes.download")}</button>
       </div>
       <label className="check">
         <input type="checkbox" checked={saved} onChange={(e) => setSaved(e.target.checked)} />
-        I saved my recovery codes
+        {t("tfa.codes.saved")}
       </label>
-      <button className="primary" disabled={!saved} onClick={onContinue}>Continue</button>
+      <button className="primary" disabled={!saved} onClick={onContinue}>{t("tfa.codes.continue")}</button>
     </div>
   );
 }
 
 // Every later login: the code from the app, or a recovery code
 export function VerifyStep({ mfaToken, onDone, onRestart }) {
+  const { t } = usePreferences();
   const [useRecovery, setUseRecovery] = useState(false);
   const [code, setCode] = useState("");
   const [recoveryCode, setRecoveryCode] = useState("");
@@ -151,28 +159,28 @@ export function VerifyStep({ mfaToken, onDone, onRestart }) {
 
   return (
     <form className="card two-factor" onSubmit={submit}>
-      <h1>Two-factor login</h1>
+      <h1>{t("tfa.verify.title")}</h1>
       {useRecovery ? (
         <label>
-          One of your recovery codes
-          <input value={recoveryCode} onChange={(e) => setRecoveryCode(e.target.value)} autoFocus required
+          {t("tfa.verify.recovery")}
+          <input dir="ltr" value={recoveryCode} onChange={(e) => setRecoveryCode(e.target.value)} autoFocus required
                  placeholder="xxxx-xxxx-xxxx" autoComplete="off" spellCheck={false} maxLength={20} />
         </label>
       ) : (
         <label>
-          The 6-digit code from your authenticator app
+          {t("tfa.verify.code")}
           <CodeInput value={code} onChange={setCode} />
         </label>
       )}
 
       {error && <div className="error">{error}</div>}
       <button className="primary" disabled={isLoading || (useRecovery ? !recoveryCode.trim() : code.length !== 6)}>
-        {isLoading ? "Checking…" : "Log in"}
+        {isLoading ? t("tfa.checking") : t("tfa.verify.submit")}
       </button>
       <button type="button" className="link-button" onClick={() => { setUseRecovery((r) => !r); setError(""); }}>
-        {useRecovery ? "Use the code from the app" : "Lost your phone? Use a recovery code"}
+        {useRecovery ? t("tfa.verify.useApp") : t("tfa.verify.useRecovery")}
       </button>
-      <button type="button" className="link-button" onClick={onRestart}>Back to login</button>
+      <button type="button" className="link-button" onClick={onRestart}>{t("tfa.backToLogin")}</button>
     </form>
   );
 }
