@@ -6,7 +6,12 @@ import { AuthProvider } from "./context/AuthContext";
 import { PreferencesProvider } from "./context/PreferencesContext";
 import "./index.css";
 
-createRoot(document.getElementById("root")).render(
+// Only the chat may be shown inside another site (the widget's iframe). Any other page in a frame
+// (e.g. the dashboard on a stranger's site, to trick the owner into clicking) is not shown.
+const framed = window.top !== window.self && !window.location.pathname.startsWith("/chat/");
+if (framed) {
+  document.body.textContent = "";
+} else createRoot(document.getElementById("root")).render(
   <StrictMode>
     <BrowserRouter>
       <PreferencesProvider>

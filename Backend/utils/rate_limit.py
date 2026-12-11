@@ -42,12 +42,20 @@ login_limiter = RateLimiter(10, window=60)
 code_limiter = RateLimiter(5, window=300)
 
 
+def client_ip(request: Request):
+    """The visitor's address. Behind a hosting proxy (Railway) every request comes from the proxy, so the
+    visitor is the last address in X-Forwarded-For: the one the proxy added. Earlier entries can be faked."""
+    forwarded = request.headers.get("x-forwarded-for", "")
+    if forwarded.strip():
+        return forwarded.split(",")[-1].strip()
+    return request.client.host if request.client else "unknown"
+
+
 def limit_chat(request: Request):
     """FastAPI dependency for the public chat endpoints."""
-    chat_limiter.check(request.client.host if request.client else "unknown")
+    chat_limiter.check(client_ip(request))
 
 
 def limit_login(request: Request):
     """FastAPI dependency for register and login: slows down password guessing."""
-    login_limiter.check(request.client.host if request.client else "unknown",
-                        "Too many attempts. Please wait a minute.")
+    login_limiter.check(client_ip(request), "Too many attempts. Please wait a minute.")

@@ -1,3 +1,4 @@
+import logging
 import uvicorn
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -32,7 +33,9 @@ app.include_router(admin_router)
 
 @app.exception_handler(MySQLError)
 def mysql_error_handler(request: Request, err: MySQLError):
-    return JSONResponse(status_code=500, content={"detail": f"Database error: {err.msg}"})
+    # The details (tables, columns) go to the server log only, never to the visitor
+    logging.getLogger("nova").error("Database error on %s: %s", request.url.path, err.msg)
+    return JSONResponse(status_code=500, content={"detail": "Something went wrong. Please try again."})
 
 
 @app.get("/")
