@@ -34,7 +34,7 @@ export default function Bookings() {
       ) : bookings.length === 0 ? (
         <div className="card empty">{t("bookings.empty")}</div>
       ) : (
-        <table>
+        <table className="cards">
           <thead>
             <tr>
               <th>{t("bookings.when")}</th><th>{t("bookings.service")}</th><th>{t("bookings.customer")}</th>
@@ -44,11 +44,11 @@ export default function Bookings() {
           <tbody>
             {bookings.map((b) => (
               <tr key={b.id} className={b.status}>
-                <td>{formatDate(b.starts_at)}</td>
-                <td>{b.service}</td>
-                <td>{b.name}<br /><a href={`tel:${b.phone}`} dir="ltr">{b.phone}</a></td>
-                <td>{b.note}</td>
-                <td>
+                <td className="title">{formatDate(b.starts_at)}</td>
+                <td data-label={t("bookings.service")}>{b.service}</td>
+                <td data-label={t("bookings.customer")}><span>{b.name}<br /><a href={`tel:${b.phone}`} dir="ltr">{b.phone}</a></span></td>
+                <td data-label={t("bookings.note")}>{b.note}</td>
+                <td data-label={t("bookings.status")}>
                   <select value={b.status} onChange={(e) => setStatus(b, e.target.value)}
                           className={`status ${b.status}`}>
                     <option value="new">{t("bookings.new")}</option>

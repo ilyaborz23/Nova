@@ -366,6 +366,75 @@
     display: block;
     overflow-x: auto;
   }
+
+  /* Leads, bookings and documents: one card per row, each cell with its column name */
+  .Dashboard table.cards {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    overflow: visible;
+    border: none;
+    background: none;
+  }
+
+  .Dashboard table.cards thead {
+    display: none;
+  }
+
+  .Dashboard table.cards tbody {
+    display: contents;
+  }
+
+  .Dashboard table.cards tr {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface);
+  }
+
+  .Dashboard table.cards td {
+    display: block;
+    padding: 0;
+    border: none;
+    overflow-wrap: anywhere;
+  }
+
+  /* the first cell (name, time or file) is the card's title */
+  .Dashboard table.cards td.title {
+    padding-bottom: 4px;
+    font-weight: 600;
+  }
+
+  /* the other cells: "column name   value" */
+  .Dashboard table.cards td[data-label] {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: 10px;
+    align-items: baseline;
+  }
+
+  .Dashboard table.cards td[data-label]::before {
+    content: attr(data-label);
+    color: var(--text-muted);
+    font-size: 0.8rem;
+  }
+
+  .Dashboard table.cards td:empty {
+    display: none;
+  }
+
+  .Dashboard table.cards td.actions {
+    padding-top: 6px;
+    text-align: start;
+  }
+
+  /* room under the last card for the accessibility button in the corner */
+  .Dashboard .content {
+    padding-bottom: 90px;
+  }
 }
 
 /* Integrations */

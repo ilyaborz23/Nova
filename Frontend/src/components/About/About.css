@@ -300,7 +300,7 @@
 /* The panel of platform tiles */
 .About .int-panel {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
   padding: 14px;
   border-radius: 28px;
@@ -715,16 +715,18 @@
 }
 
 @media (max-width: 900px) {
-  .About .integrations { grid-template-columns: 1fr; gap: 32px; }
+  .About .integrations { grid-template-columns: minmax(0, 1fr); gap: 32px; }
   .About .timeline { grid-template-columns: 1fr; gap: 34px; }
   .About .tl-line { display: none; }
   .About .start-bar { flex-direction: column; align-items: stretch; }
+  .About .start-bar { padding: 16px; }
+  .About .start-bar .to-dashboard { margin-inline-start: 0; text-align: center; }
 }
 
 @media (max-width: 520px) {
   .About .try { flex-direction: column; border-radius: 22px; }
   .About .try input { padding: 12px 14px; }
-  .About .int-panel { grid-template-columns: 1fr; }
+  .About .int-panel { grid-template-columns: minmax(0, 1fr); }
   .About .checks.inline { flex-direction: column; align-items: center; }
 }
 

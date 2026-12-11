@@ -59,16 +59,16 @@ export default function Knowledge() {
       ) : documents.length === 0 ? (
         <div className="card empty">{t("knowledge.empty")}</div>
       ) : (
-        <table>
+        <table className="cards">
           <thead>
             <tr><th>{t("knowledge.file")}</th><th>{t("knowledge.parts")}</th><th>{t("knowledge.uploaded")}</th><th /></tr>
           </thead>
           <tbody>
             {documents.map((d) => (
               <tr key={d.id}>
-                <td dir="auto">{d.filename}</td>
-                <td>{d.chunk_count}</td>
-                <td>{formatDate(d.created_at)}</td>
+                <td className="title" dir="auto">{d.filename}</td>
+                <td data-label={t("knowledge.parts")}>{d.chunk_count}</td>
+                <td data-label={t("knowledge.uploaded")}>{formatDate(d.created_at)}</td>
                 <td className="actions">
                   <button className="link danger" onClick={() => remove(d)}>{t("dash.delete")}</button>
                 </td>

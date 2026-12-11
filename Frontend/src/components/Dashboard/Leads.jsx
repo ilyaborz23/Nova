@@ -24,7 +24,7 @@ export default function Leads() {
       ) : leads.length === 0 ? (
         <div className="card empty">{t("leads.empty")}</div>
       ) : (
-        <table>
+        <table className="cards">
           <thead>
             <tr>
               <th>{t("leads.name")}</th><th>{t("leads.phone")}</th><th>{t("leads.request")}</th>
@@ -34,10 +34,10 @@ export default function Leads() {
           <tbody>
             {leads.map((l) => (
               <tr key={l.id}>
-                <td>{l.name}</td>
-                <td><a href={`tel:${l.phone}`} dir="ltr">{l.phone}</a></td>
-                <td>{l.note}</td>
-                <td>{formatDate(l.created_at)}</td>
+                <td className="title">{l.name}</td>
+                <td data-label={t("leads.phone")}><a href={`tel:${l.phone}`} dir="ltr">{l.phone}</a></td>
+                <td data-label={t("leads.request")}>{l.note}</td>
+                <td data-label={t("leads.date")}>{formatDate(l.created_at)}</td>
                 <td className="actions">
                   {l.conversation_id && <Link to={`/dashboard/conversations?open=${l.conversation_id}`}>{t("dash.chat")}</Link>}
                 </td>
