@@ -1391,8 +1391,8 @@
   font-size: 0.72rem;
   font-style: normal;
   font-weight: 600;
-  color: #b45309;
-  background: #fef3c7;
+  color: #9b72cb;
+  background: var(--accent-soft);
 }
 
 .About .plan > a {
