@@ -26,7 +26,7 @@ app = FastAPI(title="Nova for Business API", lifespan=lifespan)
 # The chat widget on customers' sites is an iframe of the React app, so this is the only origin.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[AppConfig.frontend_url],
+    allow_origins=AppConfig.cors_origins,
     allow_methods=["*"],
     allow_headers=["*"],
 )

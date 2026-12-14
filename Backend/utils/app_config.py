@@ -51,6 +51,9 @@ class AppConfig:
     chat_retention_days = int(os.getenv("CHAT_RETENTION_DAYS", "365"))
 
     frontend_url = os.getenv("FRONTEND_URL", "http://localhost:5173")
+    # Other addresses the site is also served from (e.g. the old Railway address that chats already
+    # embedded on customers' sites use), comma-separated: the API accepts requests from them too
+    cors_origins = [frontend_url.rstrip("/")] + [o.strip().rstrip("/") for o in os.getenv("EXTRA_ORIGINS", "").split(",") if o.strip()]
 
     # Owner notifications by email (any SMTP server). Without SMTP_HOST no emails are sent.
     smtp_host = os.getenv("SMTP_HOST")
