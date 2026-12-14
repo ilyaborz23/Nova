@@ -1,7 +1,7 @@
 .Dashboard {
   height: 100%;
   display: grid;
-  grid-template-columns: 220px minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
 }
 
 .Dashboard.loading {
@@ -10,33 +10,29 @@
   color: var(--text-muted);
 }
 
-.Dashboard aside {
-  border-inline-end: 1px solid var(--border);
+/* The sections: a strip right under the site's top bar, lined up with it */
+.Dashboard .sections {
+  border-bottom: 1px solid var(--border);
   background: var(--surface);
-  padding: 20px 12px;
-  overflow-y: auto;
-}
-
-.Dashboard .business-name {
-  font-weight: 700;
-  padding: 0 12px 14px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .Dashboard nav {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 8px;
   display: flex;
-  flex-direction: column;
   gap: 2px;
+  overflow-x: auto;
+  scrollbar-width: thin;
 }
 
 .Dashboard nav a {
-  padding: 8px 12px;
+  padding: 7px 12px;
   border-radius: 8px;
   color: var(--text-muted);
   text-decoration: none;
   font-weight: 500;
+  white-space: nowrap;
 }
 
 .Dashboard nav a:hover,
@@ -367,30 +363,6 @@
 }
 
 @media (max-width: 760px) {
-  .Dashboard {
-    grid-template-columns: 1fr;
-    grid-template-rows: auto 1fr;
-  }
-
-  .Dashboard aside {
-    border-inline-end: none;
-    border-bottom: 1px solid var(--border);
-    padding: 10px;
-  }
-
-  .Dashboard nav {
-    flex-direction: row;
-    overflow-x: auto;
-  }
-
-  .Dashboard nav a {
-    white-space: nowrap;
-  }
-
-  .Dashboard .business-name {
-    display: none;
-  }
-
   .Dashboard .content {
     padding: 20px 16px 40px;
   }

@@ -14,7 +14,7 @@ const sections = [
   { to: "/dashboard/widget", label: "dash.nav.widget" },
 ];
 
-// The owner's area: a side menu and the chosen section. Only for logged-in owners.
+// The owner's area: a strip of sections under the top bar, and the chosen section. Only for logged-in owners.
 export default function Dashboard() {
   const { business, isChecking } = useAuth();
   const { t } = usePreferences();
@@ -25,14 +25,13 @@ export default function Dashboard() {
 
   return (
     <div className="Dashboard">
-      <aside>
-        <div className="business-name">{business.name}</div>
-        <nav>
+      <div className="sections">
+        <nav aria-label={business.name}>
           {sections.map((s) => (
             <NavLink key={s.to} to={s.to} end={s.end}>{t(s.label)}</NavLink>
           ))}
         </nav>
-      </aside>
+      </div>
       <section className="content">
         <Outlet />
       </section>
