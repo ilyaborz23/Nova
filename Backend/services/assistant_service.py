@@ -241,8 +241,12 @@ class AssistantService:
         prompt = self.build_prompt(business, chunks, now, note, visitor_timezone, catalog)
         cards = []  # what the tools showed: product cards, answer buttons
         tools = self._tools(business, conversation_id, now, cards, has_products=bool(catalog["count"]))
-        reply = self.llm.get_reply(history, prompt, tools)
-        return reply.strip(), cards
+        reply = self.llm.get_reply(history, prompt, tools).strip()
+        # The buttons already show their question: the model sometimes repeats it as text
+        choices = next((c for c in cards if c["type"] == "choices"), None)
+        if choices and re.sub(r"\W+", "", reply) == re.sub(r"\W+", "", choices["question"]):
+            reply = ""
+        return reply, cards
 
     @staticmethod
     def _intro(business):

@@ -108,3 +108,17 @@ def test_public_card_and_similar(dal, business):
     assert card["shop"] == {"platform": "woocommerce", "url": "https://s.example"}
     similar = public_routes.similar_products(business["slug"], products["Down jacket"]["id"], dal)
     assert similar["items"][0]["title"] == "Rain jacket"           # same category, in stock
+
+
+def test_question_repeated_as_text_is_dropped(dal, business, chat, notifier, monkeypatch):
+    load(dal, business)
+
+    class RepeatingLLM:
+        def get_reply(self, history, prompt, tools):
+            tools["offer_choices"][1](question="For whom?", options=["Men", "Women"])
+            return "For whom? "
+    monkeypatch.setattr("logic.knowledge_logic.KnowledgeLogic.search", lambda *a, **k: [])
+    business = BusinessLogic(dal).get_business(business["id"])
+    reply, cards = AssistantService(dal, llm=RepeatingLLM(), notifier=notifier).answer(
+        business, chat, [{"role": "user", "content": "I need a jacket"}])
+    assert reply == "" and cards[0]["type"] == "choices"
