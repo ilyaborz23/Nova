@@ -4,7 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from logic.business_logic import BusinessLogic
 from logic.knowledge_logic import KnowledgeLogic
 from services.llm_service import LLMService
-from services.site_reader import SiteReadError, normalize_url, read_site
+from services.site_reader import SiteReadError, normalize_url, read_site_or_ask_gemini
 from utils.dal import DAL
 
 logger = logging.getLogger("nova.site_import")
@@ -97,12 +97,15 @@ class SiteImportLogic:
         )
 
     def run(self, job_id, business_id, url, llm=None):
-        site = read_site(url, on_progress=lambda n: self._progress(job_id, "reading", min(5 + n * 3, 45), n))
+        llm = llm or LLMService()
+        # A site that turns our server away (e.g. open only to visitors from Israel) is read by Gemini
+        site = read_site_or_ask_gemini(
+            url, llm, on_progress=lambda n: self._progress(job_id, "reading", min(5 + n * 3, 45), n))
         pages = site["pages"]
         self._progress(job_id, "learning", 50, len(pages))
 
         text = "\n\n".join(f"### {p['title'] or p['url']}\n{p['text']}" for p in pages)
-        found = (llm or LLMService()).extract_json(INSTRUCTIONS, text[:MAX_TEXT_FOR_MODEL])
+        found = llm.extract_json(INSTRUCTIONS, text[:MAX_TEXT_FOR_MODEL])
         self._progress(job_id, "saving", 80)
 
         filled = self._fill_settings(business_id, found)

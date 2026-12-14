@@ -17,7 +17,7 @@ class FakeLLM:
 @pytest.fixture
 def site(monkeypatch):
     monkeypatch.setattr(sp, "_cache", {})
-    monkeypatch.setattr(sp, "read_site", lambda url, **kw: {
+    monkeypatch.setattr(sp, "read_site_or_ask_gemini", lambda url, llm, **kw: {
         "host": "bella.co.il", "pages": [{"url": url, "title": "Bella", "text": "Haircut 90 NIS"}]})
 
 

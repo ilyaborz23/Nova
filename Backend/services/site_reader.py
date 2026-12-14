@@ -1,3 +1,4 @@
+import logging
 import re
 import time
 import urllib.parse
@@ -6,6 +7,8 @@ from collections import Counter
 from html.parser import HTMLParser
 from utils.net_safety import USER_AGENT, UnsafeAddressError, fetch
 from utils.text_tools import extract_text
+
+logger = logging.getLogger("nova.site_reader")
 
 MAX_PAGES = 15
 MAX_PDFS = 3
@@ -28,6 +31,10 @@ SKIP_WORDS = ("cart", "checkout", "login", "signin", "account", "wp-admin", "fee
 
 class SiteReadError(Exception):
     pass
+
+
+class SiteBlockedError(SiteReadError):
+    """The site turned our server away or showed it almost no text: worth a second try through Gemini."""
 
 
 class _PageParser(HTMLParser):
@@ -107,7 +114,7 @@ def read_site(url, on_progress=None, max_pages=MAX_PAGES, time_budget=TIME_BUDGE
     except UnsafeAddressError as err:
         raise SiteReadError(str(err))
     except Exception as err:
-        raise SiteReadError(f"Could not open {url}: {getattr(err, 'reason', None) or getattr(err, 'code', None) or err}")
+        raise SiteBlockedError(f"Could not open {url}: {getattr(err, 'reason', None) or getattr(err, 'code', None) or err}")
     if content_type != "text/html":
         raise SiteReadError("This address is not a web page")
 
@@ -170,7 +177,7 @@ def read_site(url, on_progress=None, max_pages=MAX_PAGES, time_budget=TIME_BUDGE
 
     _remove_repeated_lines(pages)
     if sum(len(p["text"]) for p in pages) < 200:
-        raise SiteReadError("Almost no text was found on the site (it may be built only with scripts or images). "
+        raise SiteBlockedError("Almost no text was found on the site (it may be built only with scripts or images). "
                             "Fill in the details by hand or upload your price list.")
     return {"url": final_url, "host": site, "pages": pages}
 
@@ -203,3 +210,43 @@ def _robots(site_url):
     parser = urllib.robotparser.RobotFileParser()
     parser.parse(body.decode(charset or "utf-8", errors="replace").splitlines())
     return parser
+
+
+# Said after the wizard's own "go on and fill in the details": only the reason, and what else helps
+BLOCKED_MESSAGE = ("The site does not let outside services read it (some sites are open only to visitors from Israel). "
+                   "You can also upload your price list as a PDF in the Knowledge base.")
+
+
+def read_site_or_ask_gemini(url, llm, on_progress=None, max_pages=MAX_PAGES, **options):
+    """read_site, and when the site turns our server away (or shows it no text), Gemini reads it from Google's
+    servers: the home page, then up to `max_pages - 1` of its links. The same result as read_site."""
+    try:
+        return read_site(url, on_progress=on_progress, max_pages=max_pages, **options)
+    except SiteBlockedError as err:
+        logger.info("Reading %s through Gemini: %s", url, err)
+    url = normalize_url(url)
+    try:
+        first = llm.read_pages([url], find_links=max_pages > 1)
+        pages = first["pages"]
+        if on_progress:
+            on_progress(len(pages))
+        host = _site(urllib.parse.urlsplit(url).hostname)
+        links = []
+        for u in first["links"]:
+            u = u.split("#")[0]
+            if (_site(urllib.parse.urlsplit(u).hostname) == host and u.rstrip("/") != url.rstrip("/")
+                    and u not in links):
+                links.append(u)
+        links = links[:max(0, min(max_pages - 1, 10))]
+        if pages and links:
+            pages += llm.read_pages(links)["pages"]
+            if on_progress:
+                on_progress(len(pages))
+    except Exception:
+        logger.warning("Gemini could not read %s either", url, exc_info=True)
+        pages = []
+    pages = [{"url": str(p.get("url") or url), "title": str(p.get("title") or "")[:200], "text": str(p["text"])}
+             for p in pages]
+    if sum(len(p["text"]) for p in pages) < 200:
+        raise SiteReadError(BLOCKED_MESSAGE)
+    return {"url": url, "host": _site(urllib.parse.urlsplit(url).hostname), "pages": pages}

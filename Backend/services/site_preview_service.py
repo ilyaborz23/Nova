@@ -2,7 +2,7 @@ import re
 import threading
 import time
 from services.llm_service import LLMService
-from services.site_reader import normalize_url, read_site
+from services.site_reader import normalize_url, read_site_or_ask_gemini
 
 # Sign-up, step 1: a quick look at the site (a few pages) and what Nova understood, before the account exists.
 # The full reading (settings + knowledge base) still runs after sign-up.
@@ -74,9 +74,11 @@ def preview(url, language="en", llm=None):
     hit = cached(url, language)
     if hit:
         return hit
-    site = read_site(url, max_pages=PREVIEW_PAGES, time_budget=PREVIEW_SECONDS, max_pdfs=0)
+    llm = llm or LLMService()
+    # A site that turns our server away is read by Gemini, the home page only (quick)
+    site = read_site_or_ask_gemini(url, llm, max_pages=PREVIEW_PAGES, time_budget=PREVIEW_SECONDS, max_pdfs=0)
     text = "\n\n".join(f"### {p['title'] or p['url']}\n{p['text']}" for p in site["pages"])
-    found = (llm or LLMService()).extract_json(INSTRUCTIONS.format(language=LANGUAGES[language]), text[:MAX_TEXT])
+    found = llm.extract_json(INSTRUCTIONS.format(language=LANGUAGES[language]), text[:MAX_TEXT])
     result = {"host": site["host"], **_clean(found)}
     with _lock:
         now = time.time()
