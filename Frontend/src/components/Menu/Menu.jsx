@@ -1,4 +1,4 @@
-import { Link, NavLink, useNavigate } from "react-router-dom";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { usePreferences } from "../../context/PreferencesContext";
 import Logo from "../Logo/Logo";
@@ -13,6 +13,8 @@ export default function Menu() {
   const { business, logout } = useAuth();
   const { t, theme, toggleTheme, lang, setLang } = usePreferences();
   const navigate = useNavigate();
+  // Inside the dashboard or the admin panel the site's pages only get in the way (the logo still leads home)
+  const inside = /^\/(dashboard|admin)(\/|$)/.test(useLocation().pathname);
 
   function logoutAndLeave() {
     logout();
@@ -28,7 +30,7 @@ export default function Menu() {
         <span className="name">Nova</span>
       </NavLink>
 
-      <div className="links">
+      <div className="links" hidden={inside}>
         <NavLink to="/" end className="page">{t("menu.home")}</NavLink>
         <Link to="/#pricing" className="page">{t("menu.pricing")}</Link>
         {business && (

@@ -58,6 +58,12 @@
   gap: 4px;
 }
 
+/* Inside the dashboard: the pages are not shown, but keep their place (the account stays at the end) */
+.Menu .links[hidden] {
+  display: flex;
+  visibility: hidden;
+}
+
 .Menu .links a {
   border-radius: 999px;
   padding: 7px 14px;
