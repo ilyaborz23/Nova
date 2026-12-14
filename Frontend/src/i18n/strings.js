@@ -62,6 +62,8 @@ const en = {
   "a11y.statement": "accessibility statement",
   // Menu
   "menu.home": "Home",
+  "menu.how": "How it works",
+  "menu.integrations": "Integrations",
   "menu.dashboard": "Dashboard",
   "menu.admin": "Admin",
   "menu.login": "Log in",
@@ -619,6 +621,8 @@ const he = {
   "a11y.trouble": "נתקלתם בקושי בשימוש באתר? אפשר לפנות אלינו דרך",
   "a11y.statement": "הצהרת הנגישות",
   "menu.home": "דף הבית",
+  "menu.how": "איך זה עובד",
+  "menu.integrations": "אינטגרציות",
   "menu.dashboard": "לוח בקרה",
   "menu.admin": "ניהול",
   "menu.login": "כניסה",

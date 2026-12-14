@@ -30,15 +30,11 @@ export default function Menu() {
         <span className="name">Nova</span>
       </NavLink>
 
-      <div className="links" hidden={inside}>
-        <NavLink to="/" end className="page">{t("menu.home")}</NavLink>
+      {/* The home page's sections (the logo leads home), read in the page's direction */}
+      <div className="links" hidden={inside} dir={lang === "he" ? "rtl" : "ltr"}>
+        <Link to="/#how" className="page">{t("menu.how")}</Link>
+        <Link to="/#integrations" className="page">{t("menu.integrations")}</Link>
         <Link to="/#pricing" className="page">{t("menu.pricing")}</Link>
-        {business && (
-          // A Nova admin has only the admin panel, not a business dashboard
-          business.is_admin
-            ? <NavLink to="/admin">{t("menu.admin")}</NavLink>
-            : <NavLink to="/dashboard">{t("menu.dashboard")}</NavLink>
-        )}
       </div>
 
       <div className="end">
@@ -71,7 +67,13 @@ export default function Menu() {
         </div>
 
         {business ? (
-          <button className="logout" onClick={logoutAndLeave}>{t("menu.logout")}</button>
+          <>
+            <button className="logout" onClick={logoutAndLeave}>{t("menu.logout")}</button>
+            {/* Outside it, the way back to one's own area (a Nova admin has only the admin panel) */}
+            {!inside && (business.is_admin
+              ? <NavLink to="/admin" className="cta">{t("menu.admin")}</NavLink>
+              : <NavLink to="/dashboard" className="cta">{t("menu.dashboard")}</NavLink>)}
+          </>
         ) : (
           <>
             <NavLink to="/login" className="login">
