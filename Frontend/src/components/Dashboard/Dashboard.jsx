@@ -26,7 +26,8 @@ export default function Dashboard() {
   return (
     <div className="Dashboard">
       <div className="sections">
-        <nav aria-label={business.name}>
+        {/* Like the top bar: the same order and side in every language (only the texts change) */}
+        <nav aria-label={business.name} dir="ltr">
           {sections.map((s) => (
             <NavLink key={s.to} to={s.to} end={s.end}>{t(s.label)}</NavLink>
           ))}
