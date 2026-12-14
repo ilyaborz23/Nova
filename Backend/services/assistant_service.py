@@ -258,6 +258,34 @@ def clean_text(text):
     return "".join(kept)
 
 
+LANGUAGE_SCRIPTS = {"he": "HEBREW", "ru": "CYRILLIC", "en": "LATIN"}
+
+
+def _script(ch):
+    """The alphabet of a letter (HEBREW, LATIN, THAI...), or None for digits, signs and accent marks."""
+    if not unicodedata.category(ch).startswith(("L", "M")):
+        return None
+    word = unicodedata.name(ch, "").split(" ")[0]
+    return None if word in ("", "COMBINING") else word
+
+
+def allowed_scripts(language, history):
+    """Latin, the chat's language, and every alphabet the customer wrote in."""
+    scripts = {"LATIN", LANGUAGE_SCRIPTS.get(language, "LATIN")}
+    for m in history:
+        if m["role"] == "user":
+            scripts.update(filter(None, map(_script, m["content"])))
+    return scripts
+
+
+def foreign_letters(text, scripts):
+    return any(_script(ch) not in (None, *scripts) for ch in text or "")
+
+
+def drop_foreign_letters(text, scripts):
+    return "".join(ch for ch in text or "" if _script(ch) in (None, *scripts))
+
+
 class AssistantService:
     """Answers a customer of one business: business info + RAG knowledge + tools."""
 
@@ -287,7 +315,13 @@ class AssistantService:
         prompt = self.build_prompt(business, chunks, now, note, visitor_timezone, catalog)
         cards = []  # what the tools showed: product cards, answer buttons
         tools = self._tools(business, conversation_id, now, cards, has_products=bool(catalog["count"]))
-        reply, buttons = split_buttons(clean_text(self.llm.get_reply(history, prompt, tools)))
+        raw = clean_text(self.llm.get_reply(history, prompt, tools))
+        # The model now and then slips into another alphabet mid-word (Thai inside Hebrew):
+        # it rewrites the text once (no tools, so nothing is saved twice), and leftovers are cut
+        scripts = allowed_scripts(business.get("widget_language"), history)
+        if foreign_letters(raw, scripts):
+            raw = self._fix_alphabet(raw, scripts)
+        reply, buttons = split_buttons(drop_foreign_letters(raw, scripts))
         if buttons and not any(c["type"] == "choices" for c in cards):
             # The question stays in the text; the buttons go under it
             cards.append({"type": "choices", "question": "", "options": [{"label": b, "image": None} for b in buttons]})
@@ -296,6 +330,18 @@ class AssistantService:
         if choices and re.sub(r"\W+", "", reply) == re.sub(r"\W+", "", choices["question"]):
             reply = ""
         return reply, cards
+
+    def _fix_alphabet(self, text, scripts):
+        names = ", ".join(sorted(x.title() for x in scripts))
+        try:
+            fixed = self.llm.get_reply(
+                [{"role": "user", "content": text}],
+                "The text below has words or parts of words in the wrong alphabet. Rewrite it so every word "
+                f"uses only these alphabets: {names}. Keep the meaning, the language, the formatting, the links "
+                "and any [[buttons: ...]] line exactly. Return only the text.")
+            return clean_text(fixed) or text
+        except Exception:
+            return text
 
     @staticmethod
     def _prices_rule(business):
