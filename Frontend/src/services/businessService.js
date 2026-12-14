@@ -2,6 +2,11 @@ import { api } from "./api";
 
 // The owner's dashboard (needs login)
 class BusinessService {
+  // Sign-up step 1: what Nova understood from the site (no account needed)
+  async sitePreview(url, language) {
+    return (await api.post("/auth/site-preview", { url, language })).data;
+  }
+
   // Email + password -> { token, business } for an owner,
   // or { mfa_token, mfa: "setup" | "verify" } for a Nova admin (two-factor login comes next)
   async register(email, password, businessName) {

@@ -1,12 +1,15 @@
 from typing import Optional
-from fastapi import APIRouter, Depends, HTTPException
+import logging
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from logic.business_logic import BlockedError, BusinessLogic, EmailTakenError
 from logic.two_factor_logic import TwoFactorLogic
 from models.business_models import LoginModel, RegisterModel
 from utils.auth import create_mfa_token, create_token, get_mfa_owner
 from utils.dal import get_dal
-from utils.rate_limit import code_limiter, limit_login
+from services.site_preview_service import cached, preview
+from services.site_reader import SiteReadError
+from utils.rate_limit import RateLimiter, client_ip, code_limiter, limit_login
 
 # Every owner logs in in two steps: email + password, then a code from an authenticator app (two-factor login).
 # Right after sign-up the owner sets the app up, so no account works on a password alone:
@@ -14,6 +17,7 @@ from utils.rate_limit import code_limiter, limit_login
 #   2a. first time: /2fa/setup (QR code) -> /2fa/enable with a code from the app -> { token, business, recovery_codes }
 #   2b. later:      /2fa/verify with a code from the app (or a recovery code)   -> { token, business }
 router = APIRouter(prefix="/api/auth", tags=["auth"])
+logger = logging.getLogger("nova.auth")
 
 BLOCKED_MESSAGE = "This account is blocked. Contact Nova support."
 TOO_MANY_CODES = "Too many wrong codes. Please wait 5 minutes."
@@ -39,6 +43,33 @@ def after_password(owner_id, business, dal):
     """The password is right. The owner gets a short token for the 2FA step, and which 2FA step comes next."""
     mfa = "verify" if TwoFactorLogic(dal).is_enabled(owner_id) else "setup"
     return {"mfa_token": create_mfa_token(owner_id, business["id"]), "mfa": mfa}
+
+
+class SitePreviewModel(BaseModel):
+    """Body of POST /api/auth/site-preview"""
+    url: str = Field(max_length=500)
+    language: str = Field(default="en", max_length=5)
+
+
+# Open to anyone and every look costs a Gemini call: 5 new sites an hour per visitor (a repeat is free)
+preview_limiter = RateLimiter(5, window=3600)
+
+
+# POST /api/auth/site-preview - sign-up step 1: Nova looks at the site and says what it understood.
+# { host, name, summary, offers, offers_total, kind, bookings, sells_online }
+@router.post("/site-preview")
+def site_preview(body: SitePreviewModel, request: Request):
+    try:
+        if not cached(body.url, body.language):
+            preview_limiter.check(client_ip(request), "Too many sites checked. Please try again in an hour.")
+        return preview(body.url, body.language)
+    except SiteReadError as err:
+        raise HTTPException(status_code=400, detail=str(err))
+    except HTTPException:
+        raise
+    except Exception:
+        logger.exception("Site preview failed for %s", body.url)
+        raise HTTPException(status_code=502, detail="Nova could not look at the site right now. You can go on without it.")
 
 
 # POST /api/auth/register - a new owner and their business

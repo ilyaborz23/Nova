@@ -96,9 +96,10 @@ def _score(url):
     return sum(word in path for word in USEFUL_WORDS) * 10 - path.count("/")
 
 
-def read_site(url, on_progress=None):
+def read_site(url, on_progress=None, max_pages=MAX_PAGES, time_budget=TIME_BUDGET_SECONDS, max_pdfs=MAX_PDFS):
     """Reads the business's site. Returns {"url", "host", "pages": [{"url", "title", "text"}]}.
-    `on_progress(pages_read)` is called after every page. Raises SiteReadError with a message for the owner."""
+    `on_progress(pages_read)` is called after every page. Raises SiteReadError with a message for the owner.
+    A quick look (the sign-up preview) reads fewer pages in less time and no PDFs."""
     url = normalize_url(url)
     started = time.monotonic()
     try:
@@ -144,7 +145,7 @@ def read_site(url, on_progress=None):
             on_progress(len(pages))
 
     add_page(final_url, body, charset)
-    while queue and len(pages) < MAX_PAGES and time.monotonic() - started < TIME_BUDGET_SECONDS:
+    while queue and len(pages) < max_pages and time.monotonic() - started < time_budget:
         queue.sort(key=_score, reverse=True)
         link = queue.pop(0)
         if robots and not robots.can_fetch(USER_AGENT, link):
@@ -156,8 +157,8 @@ def read_site(url, on_progress=None):
         if content_type == "text/html" and _site(urllib.parse.urlsplit(page_url).hostname) == site:
             add_page(page_url, body, charset)
 
-    for link in sorted(pdfs, key=_score, reverse=True)[:MAX_PDFS]:
-        if time.monotonic() - started > TIME_BUDGET_SECONDS or (robots and not robots.can_fetch(USER_AGENT, link)):
+    for link in sorted(pdfs, key=_score, reverse=True)[:max_pdfs]:
+        if time.monotonic() - started > time_budget or (robots and not robots.can_fetch(USER_AGENT, link)):
             break
         try:
             _, _, _, body = fetch(link, MAX_PDF_BYTES)

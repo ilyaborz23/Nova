@@ -195,3 +195,52 @@
   font-size: 0.82rem;
   line-height: 1.5;
 }
+
+/* Step 1: what Nova understood from the site */
+.Wizard .site-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+
+.Wizard .site-preview p {
+  margin: 0;
+}
+
+.Wizard .site-preview .preview-title {
+  color: #22c55e;
+}
+
+.Wizard .site-preview ul {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.Wizard .site-preview .offers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.Wizard .site-preview .offers li {
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  font-size: 0.85rem;
+}
+
+.Wizard .site-preview .offers li.more {
+  border-style: dashed;
+  color: var(--text-muted);
+}
+
+.Wizard .site-preview .jobs li::before {
+  content: "• ";
+}

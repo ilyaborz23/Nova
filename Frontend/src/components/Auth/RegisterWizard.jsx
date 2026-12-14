@@ -37,7 +37,7 @@ export default function RegisterWizard() {
         </ol>
 
         {step === 0 && <SiteStep site={site} onNext={(s) => { setSite(s); setStep(1); }} />}
-        {step === 1 && <AccountStep onBack={() => setStep(0)} onDone={() => setStep(2)} />}
+        {step === 1 && <AccountStep site={site} onBack={() => setStep(0)} onDone={() => setStep(2)} />}
         {step === 2 && <ServicesStep site={site} onDone={() => setStep(3)} />}
         {step === 3 && <DoneStep />}
       </div>
@@ -46,13 +46,26 @@ export default function RegisterWizard() {
 }
 
 function SiteStep({ site, onNext }) {
-  const { t } = usePreferences();
+  const { t, lang } = usePreferences();
   const [form, setForm] = useState(site);
+  // Nova's quick look at the site: { status: idle | loading | done | error, data, error }
+  const [look, setLook] = useState(site.preview ? { status: "done", data: site.preview } : { status: "idle" });
 
-  function submit(e) {
+  async function submit(e) {
     e.preventDefault();
-    onNext({ ...form, none: false });
+    if (look.status === "done" || look.status === "error") {
+      onNext({ ...form, none: false, preview: look.data || null });
+      return;
+    }
+    setLook({ status: "loading" });
+    try {
+      setLook({ status: "done", data: await businessService.sitePreview(form.url, lang) });
+    } catch (err) {
+      setLook({ status: "error", error: getErrorMessage(err) });
+    }
   }
+
+  const button = { idle: t("wiz.site.check"), loading: t("wiz.site.checking"), done: t("wiz.next"), error: t("wiz.next") };
 
   return (
     <form className="wizard-body" onSubmit={submit}>
@@ -62,7 +75,8 @@ function SiteStep({ site, onNext }) {
 
       <label>
         {t("wiz.site.url")}
-        <input dir="ltr" value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} required
+        <input dir="ltr" value={form.url} required
+               onChange={(e) => { setForm({ ...form, url: e.target.value }); setLook({ status: "idle" }); }}
                maxLength={500} placeholder="example.co.il" autoFocus inputMode="url" />
         <small>{t("wiz.site.urlHint")}</small>
       </label>
@@ -74,7 +88,10 @@ function SiteStep({ site, onNext }) {
         <small className="counter">{form.goal.length}/500 · {t("wiz.site.goalHint")}</small>
       </label>
 
-      <button className="primary">{t("wiz.next")}</button>
+      {look.status === "done" && <SitePreview data={look.data} />}
+      {look.status === "error" && <div className="note">{t("wiz.preview.failed")} {look.error}</div>}
+
+      <button className="primary" disabled={look.status === "loading"}>{button[look.status]}</button>
       <button type="button" className="link" onClick={() => onNext({ url: "", goal: form.goal, none: true })}>
         {t("wiz.site.noSite")}
       </button>
@@ -83,10 +100,39 @@ function SiteStep({ site, onNext }) {
   );
 }
 
-function AccountStep({ onBack, onDone }) {
+// What Nova understood from the site, and what the assistant will do there
+function SitePreview({ data }) {
+  const { t } = usePreferences();
+  const more = data.offers_total - data.offers.length;
+  const sells = data.sells_online || data.kind === "products";
+  const asks = data.kind === "products" ? "wiz.preview.askProducts" : data.kind === "both" ? "wiz.preview.askBoth" : "wiz.preview.askServices";
+  const jobs = [asks, data.bookings && "wiz.preview.book", sells && "wiz.preview.cart", "wiz.preview.leads"].filter(Boolean);
+  return (
+    <div className="site-preview" aria-live="polite">
+      <strong className="preview-title">✓ {t("wiz.preview.title")}</strong>
+      <p dir="auto">{data.name && <b>{data.name}</b>}{data.name && data.summary && " · "}{data.summary}</p>
+      {data.offers.length > 0 && (
+        <div>
+          <small>{t("wiz.preview.offers")}</small>
+          <ul className="offers">
+            {data.offers.map((o) => <li key={o} dir="auto">{o}</li>)}
+            {more > 0 && <li className="more">{t("wiz.preview.more", more)}</li>}
+          </ul>
+        </div>
+      )}
+      <div>
+        <small>{t("wiz.preview.will")}</small>
+        <ul className="jobs">{jobs.map((key) => <li key={key}>{t(key)}</li>)}</ul>
+      </div>
+      <small className="muted">{t("wiz.preview.notRight")}</small>
+    </div>
+  );
+}
+
+function AccountStep({ site, onBack, onDone }) {
   const { login } = useAuth();
   const { t } = usePreferences();
-  const [form, setForm] = useState({ businessName: "", email: "", password: "" });
+  const [form, setForm] = useState({ businessName: site.preview?.name || "", email: "", password: "" });
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   // After the account is created, two-factor login is set up before going on: { mfaToken } -> { session }
