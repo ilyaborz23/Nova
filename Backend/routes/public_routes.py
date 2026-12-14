@@ -1,3 +1,4 @@
+import logging
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from logic.business_logic import BusinessLogic
 from logic.chat_logic import ChatLogic
@@ -10,6 +11,8 @@ from services.rates_service import price_display
 from utils.app_config import AppConfig
 from utils.dal import get_dal
 from utils.rate_limit import limit_chat
+
+logger = logging.getLogger("nova.chat")
 
 # The customers' chat: no login. A business is found by its public slug,
 # a conversation by its UUID, which only the customer's browser knows.
@@ -181,8 +184,10 @@ def send_message(slug: str, conversation_id: str, message: NewMessageModel, dal=
 
     try:
         reply, cards = AssistantService(dal).answer(business, conversation_id, history, note, message.timezone)
-    except Exception as err:
-        raise HTTPException(status_code=502, detail=f"The assistant is unavailable: {err}")
+    except Exception:
+        # The details go to the server log only: the customer sees a short "try again in a minute"
+        logger.exception("The assistant could not answer (business %s)", business["id"])
+        raise HTTPException(status_code=502, detail="The assistant is busy right now. Please try again in a minute.")
 
     # Both messages are saved only after the bot answered,
     # so a failed call leaves no unanswered message in the database.

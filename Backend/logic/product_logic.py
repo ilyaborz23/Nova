@@ -2,6 +2,7 @@ import csv
 import io
 import json
 import logging
+import time
 import re
 import threading
 from decimal import Decimal, InvalidOperation
@@ -10,6 +11,10 @@ from services.llm_service import LLMService
 from utils.dal import DAL
 
 logger = logging.getLogger("nova.products")
+
+# Gemini's free tier embeds 100 texts a minute: an imported catalog takes half, the chats keep the rest
+EMBED_BATCH = 50
+EMBED_PAUSE = 60
 
 MAX_PRODUCTS = 5000
 MAX_IMAGES = 8
@@ -221,19 +226,24 @@ class ProductLogic:
             return self.dal.execute("DELETE FROM products WHERE business_id = %s", (business_id,))
         return self.dal.execute("DELETE FROM products WHERE id = %s AND business_id = %s", (product_id, business_id))
 
-    def embed_missing(self, business_id):
-        """Makes the embeddings the catalog lacks (after an import). Products are found by words until then."""
+    def embed_missing(self, business_id, batch=EMBED_BATCH, pause=EMBED_PAUSE):
+        """Makes the embeddings the catalog lacks (after an import). Products are found by words until then.
+        Slowly: `batch` products a minute, so the chats keep part of Gemini's per-minute limit."""
+        first = True
         while True:
             rows = self.dal.get_table(
                 "SELECT id, title, description, category, variants FROM products "
-                "WHERE business_id = %s AND embedding IS NULL LIMIT 100",
-                (business_id,),
+                "WHERE business_id = %s AND embedding IS NULL LIMIT %s",
+                (business_id, batch),
             )
             if not rows:
                 return
+            if not first:
+                time.sleep(pause)
+            first = False
             for r in rows:
                 r["variants"] = json.loads(r["variants"] or "[]")
-            vectors = self.llm.embed([_product_text(r) for r in rows], "RETRIEVAL_DOCUMENT")
+            vectors = self.llm.embed([_product_text(r) for r in rows], "RETRIEVAL_DOCUMENT", retry_wait=20)
             self.dal.execute_many(
                 "UPDATE products SET embedding = %s WHERE id = %s",
                 [(vectors[i].tobytes(), r["id"]) for i, r in enumerate(rows)],
@@ -259,7 +269,14 @@ class ProductLogic:
         with_vectors = [r for r in rows if r["embedding"]]
         if query and with_vectors:
             matrix = np.vstack([np.frombuffer(r["embedding"], dtype=np.float32) for r in with_vectors])
-            scores = matrix @ self.llm.embed([query], "RETRIEVAL_QUERY")[0]
+            try:
+                scores = matrix @ self.llm.embed([query], "RETRIEVAL_QUERY")[0]
+            except Exception:
+                logger.warning("Product search by words: the embedding call failed", exc_info=True)
+                scores = None
+        else:
+            scores = None
+        if scores is not None:
             ranked = [with_vectors[i] for i in np.argsort(scores)[::-1]]
             ranked += [r for r in rows if not r["embedding"]]
         else:

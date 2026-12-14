@@ -200,7 +200,7 @@ export default function ChatArea() {
       setMessages((prev) => prev.filter((m) => m.id !== tempId));
       setText(content);
       // 403: the business used up this month's chats
-      setError(err.response?.status === 403 ? t.chatLimit : getErrorMessage(err));
+      setError(err.response?.status === 403 ? t.chatLimit : err.response?.status === 502 ? t.botBusy : getErrorMessage(err));
     } finally {
       setIsLoading(false);
       inputRef.current?.focus();

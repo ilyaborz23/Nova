@@ -1,6 +1,8 @@
 import json
+import time
 import numpy as np
 from google import genai
+from google.genai import errors
 from google.genai import types
 from utils.app_config import AppConfig
 
@@ -76,20 +78,31 @@ class LLMService:
             raise ValueError("The model did not answer with a JSON object")
         return result
 
-    def embed(self, texts, task_type):
+    def embed(self, texts, task_type, batch=100, pause=0, retry_wait=1.5):
         """Embeddings of `texts` as a float32 matrix (one row per text, rows normalized).
 
         task_type: RETRIEVAL_DOCUMENT for knowledge base chunks, RETRIEVAL_QUERY for a question.
+        Gemini's free tier counts every text against a per-minute limit: `batch` texts per call (100 at most)
+        with `pause` seconds between calls; over the limit, a call is retried after `retry_wait`, 2x, 4x seconds.
         """
         rows = []
-        for start in range(0, len(texts), 100):  # the API takes up to 100 texts per call
-            response = self.client.models.embed_content(
-                model=AppConfig.embedding_model,
-                contents=texts[start:start + 100],
-                config=types.EmbedContentConfig(
-                    task_type=task_type, output_dimensionality=AppConfig.embedding_size
-                ),
-            )
+        for start in range(0, len(texts), batch):
+            if start and pause:
+                time.sleep(pause)
+            for attempt in range(4):
+                try:
+                    response = self.client.models.embed_content(
+                        model=AppConfig.embedding_model,
+                        contents=texts[start:start + batch],
+                        config=types.EmbedContentConfig(
+                            task_type=task_type, output_dimensionality=AppConfig.embedding_size
+                        ),
+                    )
+                    break
+                except errors.APIError as err:
+                    if err.code != 429 or attempt == 3:
+                        raise
+                    time.sleep(retry_wait * 2 ** attempt)
             rows.extend(e.values for e in response.embeddings)
         matrix = np.array(rows, dtype=np.float32)
         # Normalized vectors: cosine similarity is then just a dot product

@@ -1,7 +1,10 @@
+import logging
 import numpy as np
 from services.llm_service import LLMService
 from utils.app_config import AppConfig
 from utils.text_tools import extract_text, split_into_chunks
+
+logger = logging.getLogger("nova.knowledge")
 
 MAX_CHUNKS_PER_DOCUMENT = 500
 
@@ -63,7 +66,12 @@ class KnowledgeLogic:
             return []  # no knowledge base: skip the embedding call
 
         matrix = np.vstack([np.frombuffer(r["embedding"], dtype=np.float32) for r in rows])
-        query_vector = self.llm.embed([query], "RETRIEVAL_QUERY")[0]
+        try:
+            query_vector = self.llm.embed([query], "RETRIEVAL_QUERY")[0]
+        except Exception:
+            # Gemini busy (e.g. over the per-minute limit): the bot answers without the knowledge base
+            logger.warning("Knowledge search skipped: the embedding call failed", exc_info=True)
+            return []
         scores = matrix @ query_vector  # cosine similarity (all vectors are normalized)
 
         best = [i for i in np.argsort(scores)[::-1][:top_k] if scores[i] >= min_score]
