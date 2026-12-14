@@ -46,6 +46,8 @@ def get_business_card(slug: str, dal=Depends(get_dal)):
         # The business's online store: the chat's product cards add to its cart (when the chat runs on its site)
         "shop": {"platform": b["shop_platform"], "url": b["shop_url"]} if b["shop_url"] else None,
         "currency": b["currency"],
+        # False on the social plan (WhatsApp / Instagram / Messenger only): widget.js shows no chat button
+        "site_chat": b["features"]["site_chat"],
         # The version in the URL changes with every new icon, so browsers may cache it for long
         "avatar_url": f"/api/public/{b['slug']}/avatar?v={b['avatar_version']}" if b["has_avatar"] else None,
     }

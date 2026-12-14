@@ -72,7 +72,11 @@ CREATE TABLE `businesses` (
   `avatar_version` int NOT NULL DEFAULT 0,
   -- 0 = blocked by a Nova admin: the chat is off and the owner cannot log in
   `is_active` tinyint(1) NOT NULL DEFAULT 1,
-  -- New customer chats allowed per calendar month (NULL = the server's MONTHLY_CHAT_LIMIT, 300 by default),
+  -- The plan (Backend/utils/plans.py): social 199 ₪ (no chat on a website), start 249, business 449 (1000 chats),
+  -- shop 749 (products). `trial_ends_at` (UTC): until then a new business tries everything.
+  `plan` enum('social','start','business','shop') NOT NULL DEFAULT 'start',
+  `trial_ends_at` datetime DEFAULT NULL,
+  -- The admin's own limit of new customer chats per calendar month (NULL = the plan's),
   -- the month ('2026-12') the owner was last emailed that the limit was reached, and that 80% was used
   `monthly_chat_limit` int DEFAULT NULL,
   `limit_notified_month` char(7) DEFAULT NULL,

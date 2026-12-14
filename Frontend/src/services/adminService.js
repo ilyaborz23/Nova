@@ -35,6 +35,11 @@ class AdminService {
     return (await api.put(`/admin/businesses/${id}/chat-limit`, { monthly_chat_limit: limit })).data;
   }
 
+  // trialDays: undefined = keep the trial, 0 = end it, N = N days from now
+  async setPlan(id, plan, trialDays) {
+    return (await api.put(`/admin/businesses/${id}/plan`, { plan, trial_days: trialDays })).data;
+  }
+
   async deleteBusiness(id) {
     await api.delete(`/admin/businesses/${id}`);
   }

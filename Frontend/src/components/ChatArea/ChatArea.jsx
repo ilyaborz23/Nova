@@ -84,6 +84,8 @@ export default function ChatArea() {
         // The widget's chat button takes the business's color and icon from here
         const strings = widgetStrings[b.language] || widgetStrings.en;
         postToSite({
+          // false on the social plan: the site gets no chat button
+          siteChat: b.site_chat !== false,
           type: "config", color: b.brand_color, avatarUrl: avatarSrc(b.avatar_url), name: b.bot_name || b.name,
           position: b.theme?.position, chatBg: b.theme?.chat_bg, bubble: b.theme?.bubble,
           // The greeting bubble next to the closed button, and up to two of the quick-reply buttons under it

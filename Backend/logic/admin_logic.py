@@ -1,5 +1,6 @@
 from datetime import timedelta
 from logic.usage_logic import UsageLogic
+from utils.plans import PLANS, plan_of
 from utils.app_config import AppConfig
 
 # Admins also own a business row (registration makes one), but they are not customers of Nova:
@@ -110,7 +111,7 @@ class AdminLogic:
     def get_business_details(self, business_id):
         business = self.dal.get_scalar(
             "SELECT b.id, b.name, b.slug, b.description, b.services, b.working_hours, b.tone, b.greeting, "
-            "b.timezone, b.bot_name, b.brand_color, b.widget_language, b.is_active, b.monthly_chat_limit, b.created_at, "
+            "b.timezone, b.bot_name, b.brand_color, b.widget_language, b.is_active, b.monthly_chat_limit, b.plan, b.trial_ends_at, b.created_at, "
             "o.email AS owner_email, o.is_admin "
             "FROM businesses b JOIN owners o ON o.id = b.owner_id WHERE b.id = %s",
             (business_id,),
@@ -118,7 +119,8 @@ class AdminLogic:
         if not business:
             return None
         business["usage"] = UsageLogic(self.dal).usage(business)
-        business["default_chat_limit"] = AppConfig.monthly_chat_limit
+        business["features"] = plan_of(business)
+        business["default_chat_limit"] = PLANS[business["features"]["plan"]]["chats"]  # what "no own limit" means
         business["documents"] = self.dal.get_table(
             "SELECT id, filename, chunk_count, created_at FROM documents WHERE business_id = %s ORDER BY created_at DESC",
             (business_id,),
@@ -149,6 +151,19 @@ class AdminLogic:
             "WHERE id = %s",
             (limit, business_id),
         )
+
+    def set_plan(self, business_id, plan, trial_days=None):
+        """Changes the business's plan. trial_days: None = leave the trial as it is, 0 = end it now,
+        N = a free trial of N days from now. The warnings about the limit may come again this month."""
+        if trial_days is None:
+            self.dal.execute(
+                "UPDATE businesses SET plan = %s, limit_notified_month = NULL, limit_warned_month = NULL WHERE id = %s",
+                (plan, business_id))
+        else:
+            self.dal.execute(
+                "UPDATE businesses SET plan = %s, limit_notified_month = NULL, limit_warned_month = NULL, "
+                "trial_ends_at = IF(%s = 0, NULL, UTC_TIMESTAMP() + INTERVAL %s DAY) WHERE id = %s",
+                (plan, trial_days, trial_days, business_id))
 
     def get_conversation_messages(self, business_id, conversation_id):
         """Messages of one conversation, or None if it is not this business's."""

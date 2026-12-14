@@ -45,6 +45,16 @@ export default function BusinessDrawer({ businessId, onClose, onToggleActive, on
     }
   }
 
+  // trialDays: undefined = keep the trial, 0 = end it, 14 = a new 14-day trial
+  function savePlan(plan, trialDays) {
+    setSavingLimit(true);
+    adminService
+      .setPlan(businessId, plan, trialDays)
+      .then(setBusiness)
+      .catch((err) => setError(getErrorMessage(err)))
+      .finally(() => setSavingLimit(false));
+  }
+
   function saveLimit(e) {
     e.preventDefault();
     setSavingLimit(true);
@@ -108,17 +118,41 @@ export default function BusinessDrawer({ businessId, onClose, onToggleActive, on
             )}
 
             <section>
+              <h3>Plan</h3>
+              <div className="limit-form">
+                <select value={business.features.plan} disabled={savingLimit} aria-label="Plan"
+                        onChange={(e) => savePlan(e.target.value)}>
+                  <option value="social">Social · 199 ₪ · no site chat</option>
+                  <option value="start">Start · 249 ₪ · 300 chats</option>
+                  <option value="business">Business · 449 ₪ · 1000 chats</option>
+                  <option value="shop">Shop · 749 ₪ · 3000 chats + products</option>
+                </select>
+              </div>
+              <p className="muted">
+                {business.features.trial
+                  ? <>Free trial (everything open) until <b>{new Date(business.trial_ends_at + "Z").toLocaleDateString("en-GB")}</b>. </>
+                  : "No free trial now. "}
+                <button type="button" className="link" disabled={savingLimit}
+                        onClick={() => savePlan(business.features.plan, 14)}>Give 14 days of trial</button>
+                {business.features.trial && (
+                  <> · <button type="button" className="link danger" disabled={savingLimit}
+                               onClick={() => savePlan(business.features.plan, 0)}>End trial</button></>
+                )}
+              </p>
+            </section>
+
+            <section>
               <h3>Monthly chat limit</h3>
               <p className="muted">
                 This month: <b>{business.usage.conversations}</b> of {business.usage.limit} new customer chats.
               </p>
               <form className="limit-form" onSubmit={saveLimit}>
                 <input type="number" min="0" max="1000000" value={limitInput}
-                       placeholder={`default (${business.default_chat_limit})`}
+                       placeholder={`plan's (${business.default_chat_limit})`}
                        onChange={(e) => setLimitInput(e.target.value)} aria-label="Monthly chat limit" />
                 <button className="secondary" disabled={savingLimit}>{savingLimit ? "Saving…" : "Save"}</button>
               </form>
-              <small className="muted">Empty = the default. Saving also lets the owner be emailed again this month.</small>
+              <small className="muted">Empty = the plan's limit. Saving also lets the owner be emailed again this month.</small>
             </section>
 
             <section>

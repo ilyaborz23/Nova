@@ -1,7 +1,7 @@
 import math
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
-from utils.app_config import AppConfig
+from utils.plans import plan_of
 
 
 class ChatLimitError(Exception):
@@ -32,7 +32,8 @@ class UsageLogic:
 
     @staticmethod
     def limit(business):
-        return business.get("monthly_chat_limit") or AppConfig.monthly_chat_limit
+        """The admin's own limit for this business, else its plan's (300 / 1000 / 3000)."""
+        return plan_of(business)["chats"]
 
     def usage(self, business):
         """{"month": "2026-12", "conversations": 37, "limit": 300}"""

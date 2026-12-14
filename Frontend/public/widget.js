@@ -331,6 +331,12 @@
     var data = e.data || {};
     if (data.source !== "nova-chat") return;
     if (data.type === "config") {
+      // The business's plan has no chat on a website (WhatsApp / Instagram / Messenger only): no button
+      if (data.siteChat === false) {
+        launcher.remove();
+        frame.remove();
+        return;
+      }
       config = data;
       launcher.style.display = "grid"; // show the button only once we know the business exists
       render();

@@ -1,4 +1,4 @@
-from typing import Optional
+from typing import Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from logic.admin_logic import AdminLogic
@@ -15,8 +15,14 @@ class BusinessActiveModel(BaseModel):
 
 
 class ChatLimitModel(BaseModel):
-    """Body of PUT /api/admin/businesses/{id}/chat-limit. null = the server's default (MONTHLY_CHAT_LIMIT)."""
+    """Body of PUT /api/admin/businesses/{id}/chat-limit. null = the plan's limit."""
     monthly_chat_limit: Optional[int] = Field(default=None, ge=0, le=1_000_000)
+
+
+class PlanModel(BaseModel):
+    """Body of PUT /api/admin/businesses/{id}/plan. trial_days: omit = keep the trial, 0 = end it, N = N days."""
+    plan: Literal["social", "start", "business", "shop"]
+    trial_days: Optional[int] = Field(default=None, ge=0, le=365)
 
 
 def get_other_business(business_id, logic):
@@ -92,6 +98,17 @@ def set_chat_limit(business_id: int, body: ChatLimitModel, admin_id=Depends(get_
     if not logic.get_business(business_id):
         raise HTTPException(status_code=404, detail="Business not found")
     logic.set_chat_limit(business_id, body.monthly_chat_limit)
+    return logic.get_business_details(business_id)
+
+
+# PUT /api/admin/businesses/{id}/plan - { plan: "business", trial_days?: 14 } (until payments are built,
+# the admin moves businesses between plans by hand)
+@router.put("/businesses/{business_id}/plan")
+def set_plan(business_id: int, body: PlanModel, admin_id=Depends(get_admin_id), dal=Depends(get_dal)):
+    logic = AdminLogic(dal)
+    if not logic.get_business(business_id):
+        raise HTTPException(status_code=404, detail="Business not found")
+    logic.set_plan(business_id, body.plan, body.trial_days)
     return logic.get_business_details(business_id)
 
 

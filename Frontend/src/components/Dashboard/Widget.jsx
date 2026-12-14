@@ -20,6 +20,8 @@ export default function Widget() {
   return (
     <>
       <h1>{t("widget.title")}</h1>
+      {/* The social plan answers in WhatsApp / Instagram / Messenger only: the button does not show on a site */}
+      {business.features?.site_chat === false && <div className="card plan-note">{t("plan.siteChatOnly")}</div>}
 
       <WidgetAppearance />
 

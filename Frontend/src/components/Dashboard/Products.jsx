@@ -122,7 +122,10 @@ export default function Products() {
       <h1>{t("products.title")}</h1>
       <p className="muted">{t("products.intro")}</p>
 
-      <div className="product-sources">
+      {/* Products in the chat come with the Shop plan (and the free trial) */}
+      {business.features?.products === false && <div className="card plan-note">{t("plan.productsOnly")}</div>}
+
+      {business.features?.products !== false && <div className="product-sources">
         <form className="card form" onSubmit={importStore}>
           <h2>{t("products.store")}</h2>
           <p className="muted">{t("products.storeHint")}</p>
@@ -154,7 +157,7 @@ export default function Products() {
             <button type="button" className="link" onClick={downloadTemplate}>{t("products.template")}</button>
           </div>
         </div>
-      </div>
+      </div>}
 
       {message && <div className={message.ok ? "success" : "error"}>{message.text}</div>}
 

@@ -238,7 +238,9 @@ class AssistantService:
         user_messages = [m["content"] for m in history if m["role"] == "user"]
         chunks = self.knowledge.search(business["id"], "\n".join(user_messages[-2:]))
 
-        catalog = self.products.summary(business["id"])
+        # Products in the chat come with the shop plan (and the free trial)
+        allowed = (business.get("features") or {}).get("products", True)
+        catalog = self.products.summary(business["id"]) if allowed else {"count": 0, "categories": []}
         prompt = self.build_prompt(business, chunks, now, note, visitor_timezone, catalog)
         cards = []  # what the tools showed: product cards, answer buttons
         tools = self._tools(business, conversation_id, now, cards, has_products=bool(catalog["count"]))

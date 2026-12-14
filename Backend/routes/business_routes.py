@@ -172,9 +172,19 @@ def get_products(offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=2
     return ProductLogic(dal).list(business_id, offset, limit)
 
 
+def require_products(business_id, dal):
+    """403 unless the business's plan (or free trial) has products in the chat."""
+    if not BusinessLogic(dal).get_business(business_id)["features"]["products"]:
+        raise HTTPException(status_code=403, detail=PRODUCTS_PLAN_ONLY)
+
+
+PRODUCTS_PLAN_ONLY = "Products in the chat come with the Shop plan."
+
+
 # POST /api/business/products/csv - the catalog from a CSV file (multipart, field "file"): { imported }
 @router.post("/products/csv")
 def upload_products(file: UploadFile, business_id=Depends(get_business_id), dal=Depends(get_dal)):
+    require_products(business_id, dal)
     max_bytes = AppConfig.max_upload_mb * 1024 * 1024
     data = file.file.read(max_bytes + 1)
     if len(data) > max_bytes:
@@ -192,6 +202,7 @@ def upload_products(file: UploadFile, business_id=Depends(get_business_id), dal=
 # { imported, shop_url, platform, currency }
 @router.post("/products/store")
 def import_store(body: StoreImportModel, business_id=Depends(get_business_id), dal=Depends(get_dal)):
+    require_products(business_id, dal)
     try:
         store, platform, products, currency = fetch_catalog(body.shop_url)
         products = [p for p in map(clean_product, products) if p]

@@ -7,7 +7,7 @@ import { businessService } from "../../services/businessService";
 
 export default function Overview() {
   const { business } = useAuth();
-  const { t } = usePreferences();
+  const { t, lang } = usePreferences();
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
 
@@ -59,6 +59,12 @@ export default function Overview() {
           <strong dir="ltr">{usage.conversations} / {usage.limit}</strong>
         </div>
         <div className="meter"><span style={{ width: `${usedPercent}%` }} /></div>
+        {business.features && (
+          <p className="plan-line">
+            {t("plan.current", t(`plan.${business.features.plan}`), business.features.price)}
+            {business.features.trial && <> · {t("plan.trial", new Date(business.features.trial_ends_at + "Z").toLocaleDateString(lang === "he" ? "he-IL" : "en-GB"))}</>}
+          </p>
+        )}
         {usedPercent >= 100 && <p className="usage-note">{t("overview.usageFull")}</p>}
       </div>
 

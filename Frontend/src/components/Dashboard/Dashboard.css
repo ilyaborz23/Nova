@@ -1085,3 +1085,16 @@
   font-size: 0.85rem;
   color: var(--text-muted);
 }
+
+/* The plan: under the usage meter, and a note where a feature needs another plan */
+.Dashboard .plan-line {
+  margin: 10px 0 0;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.Dashboard .plan-note {
+  border-color: color-mix(in srgb, #6d4aff, transparent 55%);
+  background: color-mix(in srgb, #6d4aff, transparent 92%);
+  line-height: 1.5;
+}
