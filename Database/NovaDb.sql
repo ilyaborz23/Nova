@@ -76,6 +76,8 @@ CREATE TABLE `businesses` (
   -- shop 749 (products). `trial_ends_at` (UTC): until then a new business tries everything.
   `plan` enum('social','start','business','shop') NOT NULL DEFAULT 'start',
   `trial_ends_at` datetime DEFAULT NULL,
+  -- Does not pay (Nova's own chat, a friend): keeps its plan, left out of the admin panel's money a month
+  `is_free` tinyint(1) NOT NULL DEFAULT 0,
   -- The admin's own limit of new customer chats per calendar month (NULL = the plan's),
   -- the month ('2026-12') the owner was last emailed that the limit was reached, and that 80% was used
   `monthly_chat_limit` int DEFAULT NULL,

@@ -53,7 +53,8 @@ class AdminLogic:
     def get_businesses(self):
         """Every customer business (not the admins') with its owner, its plan and how much it uses the bot."""
         rows = self.dal.get_table(
-            "SELECT b.id, b.name, b.slug, b.is_active, b.created_at, b.plan, b.trial_ends_at, b.monthly_chat_limit, "
+            "SELECT b.id, b.name, b.slug, b.is_active, b.is_free, b.created_at, b.plan, b.trial_ends_at, "
+            "b.monthly_chat_limit, "
             "o.email AS owner_email, o.is_admin, "
             "(SELECT COUNT(*) FROM conversations c WHERE c.business_id = b.id) AS conversations, "
             "(SELECT COUNT(*) FROM messages m JOIN conversations c ON c.id = m.conversation_id "
@@ -79,10 +80,11 @@ class AdminLogic:
         Also the trials that end within TRIAL_WARNING_DAYS days (soonest first): time to call about paying."""
         now = now or datetime.now(timezone.utc).replace(tzinfo=None)
         businesses = self.get_businesses()
-        paying = [b for b in businesses if b["is_active"] and not b["trial"]]
+        paying = [b for b in businesses if b["is_active"] and not b["trial"] and not b["is_free"]]
         ending = sorted(
             (b for b in businesses
-             if b["is_active"] and b["trial"] and b["trial_ends_at"] <= now + timedelta(days=TRIAL_WARNING_DAYS)),
+             if b["is_active"] and b["trial"] and not b["is_free"]
+             and b["trial_ends_at"] <= now + timedelta(days=TRIAL_WARNING_DAYS)),
             key=lambda b: b["trial_ends_at"],
         )
         return {
@@ -90,6 +92,7 @@ class AdminLogic:
             "paying": len(paying),
             "by_plan": {name: sum(1 for b in paying if b["plan"] == name) for name in PLANS},
             "trials": sum(1 for b in businesses if b["is_active"] and b["trial"]),
+            "free": sum(1 for b in businesses if b["is_active"] and b["is_free"]),
             "trials_ending": [{k: b[k] for k in ("id", "name", "owner_email", "plan", "price", "trial_ends_at")}
                               for b in ending],
         }
@@ -141,7 +144,7 @@ class AdminLogic:
     def get_business_details(self, business_id):
         business = self.dal.get_scalar(
             "SELECT b.id, b.name, b.slug, b.description, b.services, b.working_hours, b.tone, b.greeting, "
-            "b.timezone, b.bot_name, b.brand_color, b.widget_language, b.is_active, b.monthly_chat_limit, b.plan, b.trial_ends_at, b.created_at, "
+            "b.timezone, b.bot_name, b.brand_color, b.widget_language, b.is_active, b.monthly_chat_limit, b.plan, b.trial_ends_at, b.is_free, b.created_at, "
             "o.email AS owner_email, o.is_admin "
             "FROM businesses b JOIN owners o ON o.id = b.owner_id WHERE b.id = %s",
             (business_id,),
@@ -197,6 +200,10 @@ class AdminLogic:
                 "UPDATE businesses SET plan = %s, limit_notified_month = NULL, limit_warned_month = NULL, "
                 "trial_ends_at = IF(%s = 0, NULL, UTC_TIMESTAMP() + INTERVAL %s DAY) WHERE id = %s",
                 (plan, trial_days, trial_days, business_id))
+
+    def set_free(self, business_id, is_free):
+        """A business that does not pay keeps its plan; it is only left out of the money a month."""
+        self.dal.execute("UPDATE businesses SET is_free = %s WHERE id = %s", (bool(is_free), business_id))
 
     def get_conversation_messages(self, business_id, conversation_id):
         """Messages of one conversation, or None if it is not this business's."""

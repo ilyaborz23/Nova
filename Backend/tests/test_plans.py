@@ -96,5 +96,11 @@ def test_billing_counts_plans_past_the_trial_and_lists_trials_that_end_soon(dal,
     assert after["by_plan"]["business"] == before["by_plan"]["business"] + 1
     assert after["trials"] == before["trials"] - 1
 
+    admin.set_free(business["id"], True)  # Nova's own chat, a friend: keeps the plan, pays nothing
+    free = admin.get_billing()
+    assert free["monthly"] == before["monthly"] and free["free"] == before["free"] + 1
+    assert next(b for b in admin.get_businesses() if b["id"] == business["id"])["plan"] == "business"
+    admin.set_free(business["id"], False)
+
     admin.set_active(business["id"], False)  # a blocked business pays nothing
     assert admin.get_billing()["monthly"] == before["monthly"]

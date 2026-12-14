@@ -26,7 +26,8 @@ function Billing({ billing, onOpen }) {
         <small className="muted">
           {billing.paying} past the free trial
           {plans.length > 0 && <> · {plans.map(([p, n]) => `${PLAN_NAMES[p]} ${n}`).join(" · ")}</>}
-          {" · "}{billing.trials} in a free trial. Without VAT; what the plans cost, not what was paid.
+          {" · "}{billing.trials} in a free trial
+          {billing.free > 0 && <> · {billing.free} free</>}. Without VAT; what the plans cost, not what was paid.
         </small>
       </div>
       <div className="card billing-trials">
@@ -225,7 +226,7 @@ export default function Admin() {
                         </td>
                         <td>{b.owner_email}{b.is_admin ? <span className="badge admin-badge">admin</span> : null}</td>
                         <td>
-                          <span className="plan-cell">{PLAN_NAMES[b.plan]} · {b.price} ₪</span>
+                          <span className="plan-cell">{PLAN_NAMES[b.plan]} · {b.is_free ? "free" : `${b.price} ₪`}</span>
                           {b.trial && <small className="trial-badge">trial until {day(b.trial_ends_at)}</small>}
                         </td>
                         <td>{formatTime(b.created_at, ADMIN_LOCALE)}</td>

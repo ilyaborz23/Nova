@@ -19,6 +19,11 @@ class ChatLimitModel(BaseModel):
     monthly_chat_limit: Optional[int] = Field(default=None, ge=0, le=1_000_000)
 
 
+class FreeModel(BaseModel):
+    """Body of PUT /api/admin/businesses/{id}/free"""
+    is_free: bool
+
+
 class PlanModel(BaseModel):
     """Body of PUT /api/admin/businesses/{id}/plan. trial_days: omit = keep the trial, 0 = end it, N = N days."""
     plan: Literal["social", "start", "business", "shop"]
@@ -115,6 +120,16 @@ def set_plan(business_id: int, body: PlanModel, admin_id=Depends(get_admin_id), 
     if not logic.get_business(business_id):
         raise HTTPException(status_code=404, detail="Business not found")
     logic.set_plan(business_id, body.plan, body.trial_days)
+    return logic.get_business_details(business_id)
+
+
+# PUT /api/admin/businesses/{id}/free - { is_free: true }: does not pay (Nova's own chat, a friend)
+@router.put("/businesses/{business_id}/free")
+def set_free(business_id: int, body: FreeModel, admin_id=Depends(get_admin_id), dal=Depends(get_dal)):
+    logic = AdminLogic(dal)
+    if not logic.get_business(business_id):
+        raise HTTPException(status_code=404, detail="Business not found")
+    logic.set_free(business_id, body.is_free)
     return logic.get_business_details(business_id)
 
 

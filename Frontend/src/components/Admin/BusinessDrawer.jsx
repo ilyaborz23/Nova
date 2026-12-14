@@ -60,6 +60,18 @@ export default function BusinessDrawer({ businessId, onClose, onToggleActive, on
       .finally(() => setSavingLimit(false));
   }
 
+  function saveFree(isFree) {
+    setSavingLimit(true);
+    adminService
+      .setFree(businessId, isFree)
+      .then((b) => {
+        setBusiness(b);
+        onChanged?.();
+      })
+      .catch((err) => setError(getErrorMessage(err)))
+      .finally(() => setSavingLimit(false));
+  }
+
   function saveLimit(e) {
     e.preventDefault();
     setSavingLimit(true);
@@ -146,6 +158,11 @@ export default function BusinessDrawer({ businessId, onClose, onToggleActive, on
                                onClick={() => savePlan(business.features.plan, 0)}>End trial</button></>
                 )}
               </p>
+              <label className="free-toggle">
+                <input type="checkbox" checked={Boolean(business.is_free)} disabled={savingLimit}
+                       onChange={(e) => saveFree(e.target.checked)} />
+                <span>Free: does not pay (your own chat, a friend). Keeps the plan, left out of "Plans a month".</span>
+              </label>
             </section>
 
             <section>

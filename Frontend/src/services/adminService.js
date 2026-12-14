@@ -41,6 +41,11 @@ class AdminService {
   }
 
   // trialDays: undefined = keep the trial, 0 = end it, N = N days from now
+  // Does not pay (Nova's own chat, a friend): keeps its plan, left out of the money a month
+  async setFree(id, isFree) {
+    return (await api.put(`/admin/businesses/${id}/free`, { is_free: isFree })).data;
+  }
+
   async setPlan(id, plan, trialDays) {
     return (await api.put(`/admin/businesses/${id}/plan`, { plan, trial_days: trialDays })).data;
   }
