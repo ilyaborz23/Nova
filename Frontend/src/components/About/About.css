@@ -1324,18 +1324,6 @@
   box-shadow: 0 18px 40px rgba(109, 74, 255, 0.16);
 }
 
-.About .plan-badge {
-  position: absolute;
-  top: -12px;
-  inset-inline-start: 20px;
-  padding: 3px 12px;
-  border-radius: 999px;
-  color: #fff;
-  font-size: 0.78rem;
-  font-weight: 700;
-  background: var(--gemini-gradient);
-}
-
 .About .plan h3 {
   margin: 0;
   font-size: 1.2rem;

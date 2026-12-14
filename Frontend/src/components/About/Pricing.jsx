@@ -35,7 +35,6 @@ export default function Pricing() {
       <div className="plans">
         {PLANS.map((p) => (
           <article key={p.key} className={`plan ${p.popular ? "popular" : ""}`}>
-            {p.popular && <span className="plan-badge">{t("price.popular")}</span>}
             <h3>{t(`plan.${p.key}`)}</h3>
             <p className="plan-for">{t(`price.for.${p.key}`)}</p>
             <div className="plan-price">
