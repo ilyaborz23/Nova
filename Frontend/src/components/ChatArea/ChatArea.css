@@ -571,8 +571,7 @@
   width: 18px;
 }
 
-/* Arrows: round white buttons over the picture / at the row's sides */
-.ChatArea .photo-arrow,
+/* Arrows: round white buttons at the row's sides, level with the pictures */
 .ChatArea .row-arrow {
   position: absolute;
   display: grid;
@@ -586,39 +585,12 @@
   padding: 0;
 }
 
-.ChatArea .photo-arrow {
-  top: 50%;
-  width: 28px;
-  height: 28px;
-  margin-top: -14px;
-  opacity: 0;
-  transition: opacity 0.15s;
-}
-
-/* Shown on hover with a mouse; always on touch screens (they also swipe) */
-.ChatArea .gallery:hover .photo-arrow,
-.ChatArea .photo-arrow:focus-visible {
-  opacity: 1;
-}
-
-@media (hover: none) {
-  .ChatArea .photo-arrow {
-    display: none;
-  }
-}
-
-.ChatArea .photo-arrow.prev,
 .ChatArea .row-arrow.back {
   left: 6px;
 }
 
-.ChatArea .photo-arrow.next,
 .ChatArea .row-arrow.forward {
   right: 6px;
-}
-
-.ChatArea .photo-arrow.prev svg {
-  transform: scaleX(-1);
 }
 
 .ChatArea .product-carousel {
@@ -627,7 +599,7 @@
 }
 
 .ChatArea .row-arrow {
-  top: 210px;
+  top: 72px;
   width: 36px;
   height: 36px;
   z-index: 1;

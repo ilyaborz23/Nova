@@ -58,8 +58,10 @@ export default function Products() {
     e.preventDefault();
     run("store", () => businessService.importStore(shopUrl), (r) => {
       setShopUrl(r.shop_url);
-      setBusiness({ ...business, shop_url: r.shop_url, shop_platform: r.platform });
-      return t("products.imported", r.imported);
+      const currency = r.currency || business.currency;
+      setBusiness({ ...business, shop_url: r.shop_url, shop_platform: r.platform, currency });
+      const text = t("products.imported", r.imported);
+      return r.currency && r.currency !== business.currency ? `${text} ${t("products.currencySet", r.currency)}` : text;
     });
   }
 

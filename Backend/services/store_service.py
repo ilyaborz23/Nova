@@ -7,6 +7,7 @@ from utils.net_safety import UnsafeAddressError, fetch
 
 MAX_PAGES = 20          # 250 products a page: up to 5000
 MAX_PAGE_BYTES = 20 * 1024 * 1024
+CURRENCIES = {"ILS", "USD", "EUR", "GBP"}  # the ones a business can choose in Settings
 
 
 class StoreError(Exception):
@@ -131,15 +132,37 @@ def _woocommerce(store):
     return products
 
 
+def _shopify_currency(store):
+    data = _get_json(f"{store}/meta.json")
+    return data.get("currency") if isinstance(data, dict) else None
+
+
+def _woocommerce_currency(store):
+    data = _get_json(f"{store}/wp-json/wc/store/v1/products?per_page=1")
+    if isinstance(data, list) and data and isinstance(data[0], dict):
+        return (data[0].get("prices") or {}).get("currency_code")
+    return None
+
+
+def store_currency(store, platform):
+    """The store's currency ("USD"), or None when unknown or not one Nova shows."""
+    try:
+        code = (_shopify_currency if platform == "shopify" else _woocommerce_currency)(store)
+    except StoreError:
+        return None
+    code = str(code or "").upper()
+    return code if code in CURRENCIES else None
+
+
 def fetch_catalog(url):
-    """(store address, platform, products) from the store's public catalog: Shopify or WooCommerce.
-    Raises StoreError."""
+    """(store address, platform, products, currency or None) from the store's public catalog:
+    Shopify or WooCommerce. Raises StoreError."""
     store = store_address(url)
     for platform, read in (("shopify", _shopify), ("woocommerce", _woocommerce)):
         products = read(store)
         if products is not None:
             if not products:
                 raise StoreError("The store has no products")
-            return store, platform, products
+            return store, platform, products, store_currency(store, platform)
     raise StoreError("Nova could not read this store's catalog automatically (it works with Shopify and "
                      "WooCommerce stores that share it). Upload a CSV file instead.")

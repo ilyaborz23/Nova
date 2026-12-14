@@ -188,11 +188,12 @@ def upload_products(file: UploadFile, business_id=Depends(get_business_id), dal=
 
 
 # POST /api/business/products/store - { shop_url }: the catalog of the business's Shopify or WooCommerce store;
-# the chat can then add products to that store's cart. { imported, shop_url, platform }
+# the chat can then add products to that store's cart. Prices are shown in the store's own currency.
+# { imported, shop_url, platform, currency }
 @router.post("/products/store")
 def import_store(body: StoreImportModel, business_id=Depends(get_business_id), dal=Depends(get_dal)):
     try:
-        store, platform, products = fetch_catalog(body.shop_url)
+        store, platform, products, currency = fetch_catalog(body.shop_url)
         products = [p for p in map(clean_product, products) if p]
         # A store moved to another platform: its old products go
         dal.execute("DELETE FROM products WHERE business_id = %s AND source IN ('shopify', 'woocommerce') "
@@ -200,9 +201,10 @@ def import_store(body: StoreImportModel, business_id=Depends(get_business_id), d
         imported = ProductLogic(dal).replace(business_id, products, platform)
     except (StoreError, ProductImportError) as err:
         raise HTTPException(status_code=400, detail=str(err))
-    dal.execute("UPDATE businesses SET shop_url = %s, shop_platform = %s WHERE id = %s", (store, platform, business_id))
+    dal.execute("UPDATE businesses SET shop_url = %s, shop_platform = %s, currency = COALESCE(%s, currency) "
+                "WHERE id = %s", (store, platform, currency, business_id))
     embed_in_background(business_id)
-    return {"imported": imported, "shop_url": store, "platform": platform}
+    return {"imported": imported, "shop_url": store, "platform": platform, "currency": currency}
 
 
 # DELETE /api/business/products/store - forget the store (its products and the cart button)

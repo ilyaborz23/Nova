@@ -19,8 +19,8 @@ const safeImage = (src) => (/^https:\/\//i.test(src || "") ? src : null);
 const ARROW = <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6"
                    strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>;
 
-// The product's pictures: swipe, the arrows or the dots
-function Gallery({ images, title, t }) {
+// The product's pictures: swipe or the dots
+function Gallery({ images, title }) {
   const pictures = (images || []).map(safeImage).filter(Boolean);
   const [index, setIndex] = useState(0);
   const slidesRef = useRef(null);
@@ -28,8 +28,7 @@ function Gallery({ images, title, t }) {
 
   function go(i) {
     const slides = slidesRef.current;
-    const target = (i + pictures.length) % pictures.length;
-    slides.scrollTo({ left: target * slides.clientWidth, behavior: "smooth" });
+    slides.scrollTo({ left: i * slides.clientWidth, behavior: "smooth" });
   }
 
   return (
@@ -42,8 +41,6 @@ function Gallery({ images, title, t }) {
       </div>
       {pictures.length > 1 && (
         <>
-          <button type="button" className="photo-arrow prev" onClick={() => go(index - 1)} aria-label={t.previous}>{ARROW}</button>
-          <button type="button" className="photo-arrow next" onClick={() => go(index + 1)} aria-label={t.next}>{ARROW}</button>
           <div className="dots" dir="ltr">
             {pictures.map((src, i) => (
               <button key={src} type="button" className={i === index ? "on" : ""} onClick={() => go(i)}
@@ -79,7 +76,7 @@ function ProductCard({ product, isPick, reason, currency, t, lang, cart, onSimil
 
   return (
     <article className={`product-card ${isPick ? "pick" : ""}`}>
-      <Gallery images={product.images} title={product.title} t={t} />
+      <Gallery images={product.images} title={product.title} />
       <div className="product-body" dir="auto">
         {isPick && <span className="pick-badge">{t.ourPick}</span>}
         <h3>{product.title}</h3>
