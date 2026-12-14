@@ -26,7 +26,8 @@ SETTINGS = {
     "tagline": "פשוט. חכם. זמין 24/7.",
     "greeting": "שלום! אני Nova 👋 אני עוזר AI שעונה ללקוחות של העסק שלכם באתר, קובע תורים ואוסף לידים. איך אפשר לעזור?",
     "widget_language": "he",
-    "tone": "Friendly, short and clear. Answer in the visitor's language. Invite them to try it at /register.",
+    "tone": "Friendly, short, in the visitor's language. Prices: 2-3 lines, Hebrew plan names, end with "
+            "'המחירים לפני מע״מ.' and buttons to pick a plan. Sign-up link: [נסו עכשיו](/register).",
     "description": "Nova is an AI assistant for small businesses' websites: it answers customers, books "
                    "appointments and collects leads. Sign-up and building an assistant from the business's "
                    "website takes about a minute at /register.",

@@ -82,7 +82,7 @@
     "#nova-launcher.nova-right,#nova-frame.nova-right{right:20px}" +
     "#nova-launcher.nova-left,#nova-frame.nova-left{left:20px}" +
     "#nova-frame.nova-right{transform-origin:bottom right}#nova-frame.nova-left{transform-origin:bottom left}" +
-    "#nova-frame{position:fixed;bottom:96px;z-index:2147483647;width:390px;height:620px;" +
+    "#nova-frame{position:fixed;bottom:96px;z-index:2147483647;width:440px;height:720px;" +
     "max-width:calc(100vw - 40px);max-height:calc(100vh - 120px);border:none;border-radius:20px;background:#f6f6fb;" +
     "box-shadow:0 18px 50px rgba(30,20,80,.28);opacity:0;visibility:hidden;pointer-events:none;" +
     "transform:translateY(16px) scale(.97);" +

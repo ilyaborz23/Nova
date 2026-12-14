@@ -807,12 +807,15 @@
   gap: 8px;
 }
 
+/* Answer chips: quiet and readable in any theme, the brand color on hover */
 .ChatArea .choices .options button {
   padding: 8px 14px;
   border-radius: var(--radius-pill);
-  border: 1px solid var(--brand);
+  border: 1px solid color-mix(in srgb, var(--bubble-text), transparent 82%);
   background: var(--bubble);
-  color: var(--brand);
+  color: var(--bubble-text);
+  box-shadow: 0 1px 3px rgba(20, 20, 50, 0.08);
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
   font: inherit;
   font-size: 0.9rem;
   font-weight: 600;
@@ -822,10 +825,11 @@
 .ChatArea .choices .options button:hover:not(:disabled) {
   background: var(--brand);
   color: var(--on-brand);
+  border-color: var(--brand);
 }
 
 .ChatArea .choices .options button:disabled {
-  opacity: 0.5;
+  opacity: 0.45;
   cursor: default;
 }
 

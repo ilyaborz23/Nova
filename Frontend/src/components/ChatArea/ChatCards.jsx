@@ -202,14 +202,15 @@ export function Choices({ card, answer, active, onChoose }) {
     return (
       <div className="choice-answered" dir="auto">
         <span className="check" aria-hidden="true">✓</span>
-        <span><small>{card.question}</small><b>{answer}</b></span>
+        <span>{card.question && <small>{card.question}</small>}<b>{answer}</b></span>
       </div>
     );
   }
   const withImages = card.options.some((o) => safeImage(o.image));
   return (
     <div className="choices" dir="auto">
-      <p>{card.question}</p>
+      {/* buttons written by the bot under its own question have no question of their own */}
+      {card.question && <p>{card.question}</p>}
       <div className={withImages ? "options with-images" : "options"}>
         {card.options.map((o) => (
           <button key={o.label} type="button" disabled={!active} onClick={() => onChoose(o.label)}>

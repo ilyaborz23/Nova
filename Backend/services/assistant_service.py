@@ -63,6 +63,15 @@ When the customer wants a call back, wants an offer, or has a question you canno
 ask for their name and phone number. As soon as you have both, call save_lead once, with a short
 note of what they need. Then tell them the team will contact them.
 
+## Answer buttons
+Customers prefer to tap rather than type. Whenever your answer ends with a question that has 2-4 likely short
+answers (which service, which day, which plan, yes or no to a next step like "want to try it?"), add those
+answers as the very last line of your message, exactly in this form:
+[[buttons: first answer | second answer | third answer]]
+Each answer 1-3 words, in the customer's language. Keep the question itself in your text, above that line.
+The line is turned into buttons, the customer never sees it as text. Not for open questions such as the name,
+the phone or a free description.
+
 {booking}{products}## Passing the chat to a person (request_human)
 Call request_human once when the customer asks to talk to a person, a manager or the team,
 or is upset and you cannot solve it. Then tell them a team member will join this chat soon,
@@ -215,6 +224,21 @@ def describe_hours(days):
     )
 
 
+BUTTONS_LINE = re.compile(r"\[\[\s*buttons?\s*:([^\]]*)\]\]", re.IGNORECASE)
+
+
+def split_buttons(reply):
+    """The answer without its "[[buttons: a | b]]" line, and those 2-4 answers (else [])."""
+    found = BUTTONS_LINE.findall(reply or "")
+    text = BUTTONS_LINE.sub("", reply or "").strip()
+    buttons = []
+    for label in (found[-1].split("|") if found else []):
+        label = re.sub(r"\s+", " ", label).strip()[:60]
+        if label and label not in buttons:
+            buttons.append(label)
+    return text, buttons[:4] if len(buttons) >= 2 else []
+
+
 class AssistantService:
     """Answers a customer of one business: business info + RAG knowledge + tools."""
 
@@ -244,7 +268,10 @@ class AssistantService:
         prompt = self.build_prompt(business, chunks, now, note, visitor_timezone, catalog)
         cards = []  # what the tools showed: product cards, answer buttons
         tools = self._tools(business, conversation_id, now, cards, has_products=bool(catalog["count"]))
-        reply = self.llm.get_reply(history, prompt, tools).strip()
+        reply, buttons = split_buttons(self.llm.get_reply(history, prompt, tools))
+        if buttons and not any(c["type"] == "choices" for c in cards):
+            # The question stays in the text; the buttons go under it
+            cards.append({"type": "choices", "question": "", "options": [{"label": b, "image": None} for b in buttons]})
         # The buttons already show their question: the model sometimes repeats it as text
         choices = next((c for c in cards if c["type"] == "choices"), None)
         if choices and re.sub(r"\W+", "", reply) == re.sub(r"\W+", "", choices["question"]):
