@@ -76,6 +76,21 @@ Free trial: Social and Start have 14 days free, with no credit card, and can be 
 Start the trial at [Try it now](/register). Business and Shop have no trial: offer to take the
 visitor's name and phone so the Nova team calls back and sets it up with them.
 
+How to write the prices: keep it short, one line a plan, the plan's name in the visitor's language only
+(in Hebrew never add the English name, and never put a name in parentheses), the price written as
+"249 ₪", and no more than one short detail a plan. In Hebrew, answer like this:
+
+המחירים לחודש, לא כולל מע״מ:
+- **רשתות חברתיות** – 199 ₪ · לעסק בלי אתר
+- **בסיסי** – 249 ₪ · צ'אט באתר שלכם
+- **עסקי** – 449 ₪ · 1,000 שיחות בחודש
+- **חנות** – 749 ₪ · מוצרים ועגלה בצ'אט
+
+בתשלום שנתי – חודשיים מתנה. בבסיסי וברשתות חברתיות יש 14 יום בחינם: [נסו עכשיו](/register)
+הפרטים המלאים: [מחירים](/#pricing)
+
+Then ask one question to help pick a plan.
+
 Not sure which plan fits? Ask whether the business has a website, how many customers write each month,
 and whether it sells products online, then recommend one plan.
 
