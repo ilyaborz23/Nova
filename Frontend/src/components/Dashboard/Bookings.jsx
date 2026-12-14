@@ -44,7 +44,7 @@ export default function Bookings() {
           <tbody>
             {bookings.map((b) => (
               <tr key={b.id} className={b.status}>
-                <td className="title">{formatDate(b.starts_at)}</td>
+                <td className="title">{formatDate(b.starts_at)}{b.ends_at && ` – ${b.ends_at.slice(11, 16)}`}</td>
                 <td data-label={t("bookings.service")}>{b.service}</td>
                 <td data-label={t("bookings.customer")}><span>{b.name}<br /><a href={`tel:${b.phone}`} dir="ltr">{b.phone}</a></span></td>
                 <td data-label={t("bookings.note")}>{b.note}</td>

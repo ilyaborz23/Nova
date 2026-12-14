@@ -61,6 +61,10 @@ CREATE TABLE `businesses` (
   `avatar_version` int NOT NULL DEFAULT 0,
   -- 0 = blocked by a Nova admin: the chat is off and the owner cannot log in
   `is_active` tinyint(1) NOT NULL DEFAULT 1,
+  -- New customer chats allowed per calendar month (NULL = the server's MONTHLY_CHAT_LIMIT, 300 by default),
+  -- and the month ('2026-12') the owner was last emailed that the limit was reached
+  `monthly_chat_limit` int DEFAULT NULL,
+  `limit_notified_month` char(7) DEFAULT NULL,
   -- Notifications to the owner about new leads, bookings and customers asking for a person.
   -- Empty email / WhatsApp number = that channel is off. WhatsApp: international digits, e.g. 972521234567
   `notify_email` varchar(255) DEFAULT NULL,
@@ -156,6 +160,8 @@ CREATE TABLE `bookings` (
   `phone` varchar(40) NOT NULL,
   `service` varchar(150) NOT NULL,
   `starts_at` datetime NOT NULL,
+  -- When the service ends: no two bookings that are not cancelled may overlap
+  `ends_at` datetime NOT NULL,
   `note` varchar(500) DEFAULT NULL,
   `status` enum('new','confirmed','cancelled') NOT NULL DEFAULT 'new',
   -- The event in the owner's Google Calendar (deleted from there when the booking is cancelled)

@@ -1,8 +1,10 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from logic.business_logic import BusinessLogic
 from logic.chat_logic import ChatLogic
+from logic.usage_logic import ChatLimitError, UsageLogic
 from models.message_model import NewMessageModel
 from services.assistant_service import AssistantService
+from services.notification_service import NotificationService
 from utils.app_config import AppConfig
 from utils.dal import get_dal
 from utils.rate_limit import limit_chat
@@ -55,9 +57,16 @@ def get_avatar(slug: str, dal=Depends(get_dal)):
 
 
 # POST /api/public/{slug}/conversations - a customer starts a chat
+# 403 when the business used up this month's chats (the widget shows its own text for it).
 @router.post("/{slug}/conversations", status_code=201, dependencies=[Depends(limit_chat)])
 def create_conversation(slug: str, dal=Depends(get_dal)):
     business = get_existing_business(slug, dal)
+    try:
+        UsageLogic(dal).check_new_chat(business)
+    except ChatLimitError as err:
+        if err.first_time:
+            NotificationService().notify(business, "limit", None, limit=UsageLogic.limit(business))
+        raise HTTPException(status_code=403, detail="This chat has reached its limit for this month.")
     return ChatLogic(dal).create_conversation(business["id"])
 
 
@@ -110,6 +119,17 @@ NOBODY_ANSWERED = (
 )
 
 
+# The bot's answer once a chat reached CHAT_MESSAGE_LIMIT customer messages, in the widget's language
+LONG_CHAT_REPLY = {
+    "en": "This chat has become very long. Please tap “New chat” at the top to continue, "
+          "or leave your request with the team directly.",
+    "he": "השיחה הזו התארכה מאוד. כדי להמשיך, לחצו על “שיחה חדשה” למעלה, "
+          "או פנו ישירות לצוות.",
+    "ru": "Этот чат стал слишком длинным. Чтобы продолжить, нажмите «Новый чат» вверху "
+          "или свяжитесь с командой напрямую.",
+}
+
+
 # POST /api/public/{slug}/conversations/{id}/messages - send a message, get the bot's reply.
 # While a person from the business handles the chat, the bot is silent: assistant_message is null.
 @router.post("/{slug}/conversations/{conversation_id}/messages", status_code=201,
@@ -131,6 +151,13 @@ def send_message(slug: str, conversation_id: str, message: NewMessageModel, dal=
         # The customer waited too long: the bot answers again
         logic.resume_bot_after_timeout(conversation_id)
         note = NOBODY_ANSWERED
+
+    # A very long chat: the bot stops answering (every answer resends the history to Gemini)
+    if logic.count_customer_messages(conversation_id) >= AppConfig.chat_message_limit:
+        user_message = logic.add_message(conversation_id, "user", message.content)
+        reply = LONG_CHAT_REPLY.get(business["widget_language"], LONG_CHAT_REPLY["en"])
+        assistant_message = logic.add_message(conversation_id, "assistant", reply)
+        return {"user_message": user_message, "assistant_message": assistant_message, "mode": "bot"}
 
     history = logic.get_history(conversation_id)
     history.append({"role": "user", "content": message.content})

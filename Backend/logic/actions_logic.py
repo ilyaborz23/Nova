@@ -31,30 +31,42 @@ class ActionsLogic:
 
     # ---------- bookings ----------
 
-    def book(self, business_id, conversation_id, name, phone, service, starts_at, note=None):
+    def book(self, business_id, conversation_id, name, phone, service, starts_at, ends_at, note=None,
+             busy_elsewhere=None):
         """Saves a booking request: (booking id, True if it is new).
-        Raises SlotTakenError if that time is already booked."""
-        taken = self.dal.get_scalar(
-            "SELECT id, conversation_id FROM bookings "
-            "WHERE business_id = %s AND starts_at = %s AND status != 'cancelled'",
-            (business_id, starts_at),
-        )
-        if taken:
-            # The model sometimes repeats the same call: this chat already holds the slot
-            if taken["conversation_id"] == conversation_id:
-                return taken["id"], False
-            raise SlotTakenError()
-        return self.dal.execute(
-            "INSERT INTO bookings (business_id, conversation_id, name, phone, service, starts_at, note) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s)",
-            (business_id, conversation_id, name, phone, service, starts_at, note),
-        ), True
+        Raises SlotTakenError if the time overlaps a booking that is not cancelled, or if
+        `busy_elsewhere()` (the owner's calendar) says it is busy.
+
+        Bookings of one business are made one at a time: the business row is locked until the
+        booking is saved, so two chats asking for the same time at the same moment cannot both
+        see it free. Other businesses do not wait."""
+        with self.dal.transaction():
+            self.dal.get_scalar("SELECT id FROM businesses WHERE id = %s FOR UPDATE", (business_id,))
+            taken = self.dal.get_scalar(
+                "SELECT id, conversation_id, starts_at FROM bookings "
+                "WHERE business_id = %s AND status != 'cancelled' AND starts_at < %s AND ends_at > %s "
+                "ORDER BY starts_at LIMIT 1",
+                (business_id, ends_at, starts_at),
+            )
+            if taken:
+                # The model sometimes repeats the same call: this chat already holds this exact time
+                if taken["conversation_id"] == conversation_id and taken["starts_at"] == starts_at:
+                    return taken["id"], False
+                raise SlotTakenError()
+            # Asked inside the lock: a booking another chat is saving right now cannot slip in between
+            if busy_elsewhere and busy_elsewhere():
+                raise SlotTakenError()
+            return self.dal.execute(
+                "INSERT INTO bookings (business_id, conversation_id, name, phone, service, starts_at, ends_at, note) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
+                (business_id, conversation_id, name, phone, service, starts_at, ends_at, note),
+            ), True
 
     def bookings_on(self, business_id, day):
-        """Start times of the day's bookings that are not cancelled (when no calendar is connected)."""
-        return [r["starts_at"] for r in self.dal.get_table(
-            "SELECT starts_at FROM bookings WHERE business_id = %s AND status != 'cancelled' "
-            "AND starts_at >= %s AND starts_at < %s + INTERVAL 1 DAY ORDER BY starts_at",
+        """(start, end) of the day's bookings that are not cancelled."""
+        return [(r["starts_at"], r["ends_at"]) for r in self.dal.get_table(
+            "SELECT starts_at, ends_at FROM bookings WHERE business_id = %s AND status != 'cancelled' "
+            "AND starts_at < %s + INTERVAL 1 DAY AND ends_at > %s ORDER BY starts_at",
             (business_id, day, day),
         )]
 
@@ -63,7 +75,7 @@ class ActionsLogic:
 
     def get_bookings(self, business_id):
         return self.dal.get_table(
-            "SELECT id, conversation_id, name, phone, service, starts_at, note, status, created_at, "
+            "SELECT id, conversation_id, name, phone, service, starts_at, ends_at, note, status, created_at, "
             "(calendar_event_id IS NOT NULL) AS in_calendar FROM bookings WHERE business_id = %s ORDER BY starts_at DESC",
             (business_id,),
         )

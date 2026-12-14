@@ -109,6 +109,43 @@
   color: var(--text-muted);
 }
 
+.Dashboard .usage {
+  margin-top: 12px;
+}
+
+.Dashboard .usage-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.Dashboard .usage .meter {
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--hover);
+  overflow: hidden;
+}
+
+.Dashboard .usage .meter span {
+  display: block;
+  height: 100%;
+  background: var(--brand);
+}
+
+.Dashboard .usage.high .meter span {
+  background: #e8a317;
+}
+
+.Dashboard .usage.full .meter span {
+  background: var(--error);
+}
+
+.Dashboard .usage-note {
+  margin: 8px 0 0;
+  color: var(--text-muted);
+}
+
 .Dashboard .steps {
   list-style: none;
   margin: 0;

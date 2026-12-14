@@ -17,8 +17,10 @@ export default function Overview() {
       businessService.getLeads(),
       businessService.getConversations(),
       businessService.getDocuments(),
+      businessService.getUsage(),
     ])
-      .then(([bookings, leads, conversations, documents]) => setData({ bookings, leads, conversations, documents }))
+      .then(([bookings, leads, conversations, documents, usage]) =>
+        setData({ bookings, leads, conversations, documents, usage }))
       .catch((err) => setError(getErrorMessage(err)));
   }, []);
 
@@ -31,6 +33,9 @@ export default function Overview() {
     { label: t("overview.conversations"), value: data.conversations.length, to: "conversations" },
     { label: t("overview.documents"), value: data.documents.length, to: "knowledge" },
   ];
+
+  const { usage } = data;
+  const usedPercent = Math.min(100, Math.round((usage.conversations / Math.max(usage.limit, 1)) * 100));
 
   const steps = [
     { done: Boolean(business.description || business.services), text: t("overview.step1"), to: "settings" },
@@ -48,6 +53,15 @@ export default function Overview() {
             <span className="label">{s.label}</span>
           </Link>
         ))}
+      </div>
+
+      <div className={`card usage ${usedPercent >= 100 ? "full" : usedPercent >= 80 ? "high" : ""}`}>
+        <div className="usage-row">
+          <span>{t("overview.usage")}</span>
+          <strong dir="ltr">{usage.conversations} / {usage.limit}</strong>
+        </div>
+        <div className="meter"><span style={{ width: `${usedPercent}%` }} /></div>
+        {usedPercent >= 100 && <p className="usage-note">{t("overview.usageFull")}</p>}
       </div>
 
       {steps.some((s) => !s.done) && (

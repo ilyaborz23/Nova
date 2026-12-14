@@ -113,6 +113,11 @@ class ChatLogic:
             history.pop(0)
         return history
 
+    def count_customer_messages(self, conversation_id):
+        return self.dal.get_scalar(
+            "SELECT COUNT(*) AS n FROM messages WHERE conversation_id = %s AND role = 'user'", (conversation_id,)
+        )["n"]
+
     def add_message(self, conversation_id, role, content):
         message_id = self.dal.execute(
             "INSERT INTO messages (conversation_id, role, content) VALUES (%s, %s, %s)",

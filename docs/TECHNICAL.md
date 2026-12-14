@@ -83,7 +83,7 @@ so one business never sees another's data.
 | `conversations` | A customer's chat with a business. `id` is a UUID only the customer's browser knows |
 | `messages` | One row per message; `role` is `user` (customer) or `assistant` |
 | `leads` | Name, phone and request the bot collected |
-| `bookings` | Booking requests: service, `starts_at` (business local time), status |
+| `bookings` | Booking requests: service, `starts_at` / `ends_at` (business local time), status |
 
 ## How the assistant answers
 For each customer message the server:
@@ -98,7 +98,22 @@ For each customer message the server:
    so the model cannot write into another business;
 5. saves the customer's message and the answer.
 
-Two customers cannot book the same time: the second one hears that the slot is taken.
+Two customers cannot book the same time, and bookings cannot overlap: each booking keeps its end
+(`duration_minutes` from the bot, 60 by default). Bookings of one business are made one at a time:
+`ActionsLogic.book` locks the business row (`SELECT ... FOR UPDATE`) and, inside that lock, checks that no
+booking that is not cancelled overlaps the new one and that the owner's Google Calendar (if connected) is free,
+then saves it. A second chat asking for the same time at the same moment waits for the lock, sees the first
+booking and hears that the slot is taken. If Google does not answer, the booking is still taken (checked against
+Nova's own bookings only) and the owner confirms it.
+
+### Limits
+- **New customer chats per business per calendar month** (in the business's time zone): `MONTHLY_CHAT_LIMIT`
+  (300), or the business's own `businesses.monthly_chat_limit`. Over the limit, starting a chat answers 403
+  and the widget says the chat is not available; chats already started continue. The owner is emailed once a month
+  when it happens, and sees "Customer chats this month: 37 / 300" in the dashboard (`GET /api/business/usage`).
+  To change one business's limit: `UPDATE businesses SET monthly_chat_limit = 1000 WHERE slug = '...'`.
+- **Customer messages per chat:** after `CHAT_MESSAGE_LIMIT` (50) the bot no longer calls Gemini and answers
+  with a fixed text asking the customer to start a new chat. The owner can still reply by hand.
 
 ## Running locally
 
@@ -127,11 +142,14 @@ python app.py                  # http://localhost:8000  (Swagger: /docs)
 | `RAG_TOP_K`, `RAG_MIN_SCORE` | How many document chunks go into the prompt (4) and how similar they must be (0.55) |
 | `MAX_UPLOAD_MB` | Largest document upload (5) |
 | `CHAT_RATE_LIMIT` | Messages per minute one visitor (IP) may send to the public chat (20) |
+| `MONTHLY_CHAT_LIMIT` | New customer chats per business per calendar month (300), unless the business has its own |
+| `CHAT_MESSAGE_LIMIT` | Customer messages in one chat that the bot answers (50) |
 | `JWT_SECRET` | Random secret, 32+ characters, signs the owners' login tokens: `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
 | `JWT_DAYS` | How long a login lasts (7 days) |
 | `TOTP_ENCRYPTION_KEY` | Encrypts the two-factor secrets in the DB. Generate once: `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`. Changing it breaks everyone's 2FA (reset them) |
 | `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`, `MYSQL_PASSWORD` | MySQL connection |
 | `MYSQL_DATABASE` | `NovaDB` |
+| `MYSQL_POOL_SIZE`, `MYSQL_POOL_WAIT` | Connections kept open and shared by the requests (10, at most 32), and seconds a request waits for a free one before answering 503 (10) |
 | `FRONTEND_URL` | React app address allowed by CORS (default `http://localhost:5173`); also the dashboard links in notifications |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | Email notifications to owners. Empty `SMTP_HOST` = no emails. Port 587 = STARTTLS, 465 = SSL |
 | `BREVO_API_KEY` | Sends those emails through Brevo's HTTPS API instead of SMTP, for hosts that block SMTP (Railway Hobby). `SMTP_FROM` must be a verified sender in Brevo |

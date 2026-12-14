@@ -1,0 +1,58 @@
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
+from utils.app_config import AppConfig
+
+
+class ChatLimitError(Exception):
+    def __init__(self, first_time):
+        super().__init__("monthly chat limit reached")
+        self.first_time = first_time  # the first refusal this month: email the owner
+
+
+class UsageLogic:
+    """How many customer chats a business started this calendar month, and its limit.
+
+    The month is the business's own (its time zone), so a chat at 01:00 on the 1st in Israel
+    already counts toward the new month."""
+
+    def __init__(self, dal):
+        self.dal = dal
+
+    @staticmethod
+    def _month(business):
+        """(the month's first moment in UTC, without a time zone; the month as '2026-12')"""
+        try:
+            zone = ZoneInfo(business.get("timezone") or "Asia/Jerusalem")
+        except Exception:
+            zone = ZoneInfo("Asia/Jerusalem")
+        local = datetime.now(zone)
+        start = local.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        return start.astimezone(timezone.utc).replace(tzinfo=None), local.strftime("%Y-%m")
+
+    @staticmethod
+    def limit(business):
+        return business.get("monthly_chat_limit") or AppConfig.monthly_chat_limit
+
+    def usage(self, business):
+        """{"month": "2026-12", "conversations": 37, "limit": 300}"""
+        start_utc, month = self._month(business)
+        # created_at is in the DB server's clock: shift the UTC start by the server's offset from UTC
+        row = self.dal.get_scalar(
+            "SELECT COUNT(*) AS n FROM conversations WHERE business_id = %s "
+            "AND created_at >= %s + INTERVAL TIMESTAMPDIFF(MINUTE, UTC_TIMESTAMP(), NOW()) MINUTE",
+            (business["id"], start_utc),
+        )
+        return {"month": month, "conversations": row["n"], "limit": self.limit(business)}
+
+    def check_new_chat(self, business):
+        """Raises ChatLimitError if the business used up this month's chats.
+        Its `first_time` is True only once a month, so the owner is emailed once."""
+        usage = self.usage(business)
+        if usage["conversations"] < usage["limit"]:
+            return False
+        first_time = self.dal.execute(
+            "UPDATE businesses SET limit_notified_month = %s "
+            "WHERE id = %s AND (limit_notified_month IS NULL OR limit_notified_month != %s)",
+            (usage["month"], business["id"], usage["month"]),
+        )
+        raise ChatLimitError(bool(first_time))

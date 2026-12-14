@@ -236,15 +236,16 @@ class AssistantService:
             if day < now.date():
                 return {"ok": False, "error": "That day has already passed."}
             start = datetime.combine(day, datetime.min.time())
-            busy = None
+            # Nova's own bookings, plus the owner's calendar when it is connected. Both count:
+            # a booking whose calendar event could not be created is still taken.
+            periods = set(self.actions.bookings_on(business_id, day))
             cal = calendar()
             if cal:
                 try:
-                    busy = [f"{s:%H:%M}-{e:%H:%M}" for s, e in cal.busy(start, start + timedelta(days=1))]
+                    periods.update(cal.busy(start, start + timedelta(days=1)))
                 except CalendarError as err:
                     self.integrations.calendar_failed(business_id, err)
-            if busy is None:
-                busy = [f"{t:%H:%M} (booked)" for t in self.actions.bookings_on(business_id, day)]
+            busy = [f"{s:%H:%M}-{e:%H:%M}" for s, e in sorted(periods)]
             return {
                 "ok": True,
                 "date": day.isoformat(),
@@ -282,22 +283,29 @@ class AssistantService:
                 duration = 60
             ends_at = starts_at + timedelta(minutes=duration)
 
-            # The owner's calendar decides whether the time is free. If Google does not answer,
+            # Free means: no Nova booking overlaps it, and the owner's calendar (if connected) is free.
+            # The calendar is asked inside ActionsLogic.book's lock. If Google does not answer,
             # Nova still takes the booking (the owner is emailed and confirms it anyway).
             cal = calendar()
-            if cal:
+            calendar_down = []
+
+            def busy_in_calendar():
                 try:
-                    if any(s < ends_at and e > starts_at for s, e in cal.busy(starts_at, ends_at)):
-                        return {"ok": False, "error": "That time is busy in the business's calendar. "
-                                                      "Call check_availability and offer a free time."}
+                    return any(s < ends_at and e > starts_at for s, e in cal.busy(starts_at, ends_at))
                 except CalendarError as err:
-                    self.integrations.calendar_failed(business_id, err)
-                    cal = None
+                    calendar_down.append(err)
+                    return False
+
             try:
                 booking_id, is_new = self.actions.book(business_id, conversation_id, name, phone, service,
-                                                       starts_at, note)
+                                                       starts_at, ends_at, note,
+                                                       busy_elsewhere=busy_in_calendar if cal else None)
             except SlotTakenError:
-                return {"ok": False, "error": "This time is already booked. Offer the customer another time."}
+                return {"ok": False, "error": "This time is already booked. "
+                                              "Call check_availability and offer the customer a free time."}
+            if calendar_down:
+                self.integrations.calendar_failed(business_id, calendar_down[0])
+                cal = None
             if is_new and cal:
                 try:
                     event_id = cal.create_event(

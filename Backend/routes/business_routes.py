@@ -6,6 +6,7 @@ from logic.business_logic import BusinessLogic, SlugTakenError
 from logic.chat_logic import ChatLogic
 from logic.integrations_logic import IntegrationsLogic
 from logic.knowledge_logic import KnowledgeLogic
+from logic.usage_logic import UsageLogic
 from logic.site_import_logic import ImportBusyError, SiteImportLogic
 from models.business_models import BookingStatusModel, BusinessUpdateModel
 from models.message_model import NewMessageModel
@@ -25,6 +26,12 @@ router = APIRouter(prefix="/api/business", tags=["business (owner)"])
 @router.get("")
 def get_business(business_id=Depends(get_business_id), dal=Depends(get_dal)):
     return BusinessLogic(dal).get_business(business_id)
+
+
+# GET /api/business/usage - customer chats started this month, and the monthly limit
+@router.get("/usage")
+def get_usage(business_id=Depends(get_business_id), dal=Depends(get_dal)):
+    return UsageLogic(dal).usage(BusinessLogic(dal).get_business(business_id))
 
 
 # PUT /api/business - change settings (only the fields sent)

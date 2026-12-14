@@ -151,7 +151,7 @@ class SiteImportLogic:
 
 
 def _run(job_id, business_id, url):
-    dal = DAL()
+    dal = DAL(pooled=False)  # reading a site takes minutes: do not hold a pooled connection
     logic = SiteImportLogic(dal)
     try:
         result = logic.run(job_id, business_id, url)

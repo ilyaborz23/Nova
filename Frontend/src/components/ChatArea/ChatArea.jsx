@@ -187,7 +187,8 @@ export default function ChatArea() {
     } catch (err) {
       setMessages((prev) => prev.filter((m) => m.id !== tempId));
       setText(content);
-      setError(getErrorMessage(err));
+      // 403: the business used up this month's chats
+      setError(err.response?.status === 403 ? t.chatLimit : getErrorMessage(err));
     } finally {
       setIsLoading(false);
       inputRef.current?.focus();

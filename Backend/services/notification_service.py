@@ -22,6 +22,8 @@ EVENTS = {
     "lead": {"setting": "notify_leads", "template": "nova_new_lead"},
     "booking": {"setting": "notify_bookings", "template": "nova_new_booking"},
     "handoff": {"setting": "notify_handoff", "template": "nova_human_needed"},
+    # The monthly chat limit was reached: always on, email only (there is no WhatsApp template for it)
+    "limit": {"setting": None, "template": None},
 }
 
 # Email texts. {link} opens the conversation in the dashboard.
@@ -37,6 +39,10 @@ TEXTS = {
         "handoff_subject": "A customer is waiting for you in the chat",
         "handoff_body": "A customer in the {business} chat asked to talk to a person.\nReason: {reason}\n\n"
                         "Reply within {minutes} minutes, or the bot answers them again: {link}",
+        "limit_subject": "Your chat reached its {limit} conversations for this month",
+        "limit_body": "The {business} chat reached its limit of {limit} new conversations this month.\n\n"
+                      "New customers cannot start a chat until the 1st of next month; chats already started "
+                      "continue. To raise the limit, contact Nova.\n\nYour conversations: {dashboard}",
         "test_subject": "Nova: test notification",
         "test_body": "It works! Notifications from the {business} chat will arrive here.",
         "none": "-",
@@ -52,6 +58,10 @@ TEXTS = {
         "handoff_subject": "לקוח מחכה לכם בצ'אט",
         "handoff_body": "לקוח בצ'אט של {business} ביקש לדבר עם נציג.\nסיבה: {reason}\n\n"
                         "ענו תוך {minutes} דקות, אחרת הבוט יחזור לענות לו: {link}",
+        "limit_subject": "הצ'אט שלכם הגיע ל-{limit} שיחות החודש",
+        "limit_body": "הצ'אט של {business} הגיע למגבלה של {limit} שיחות חדשות החודש.\n\n"
+                      "לקוחות חדשים לא יוכלו לפתוח שיחה עד ה-1 בחודש הבא; שיחות שכבר התחילו ממשיכות. "
+                      "כדי להגדיל את המגבלה, פנו ל-Nova.\n\nהשיחות שלכם: {dashboard}",
         "test_subject": "Nova: הודעת בדיקה",
         "test_body": "זה עובד! ההתראות מהצ'אט של {business} יגיעו לכאן.",
         "none": "-",
@@ -67,6 +77,10 @@ TEXTS = {
         "handoff_subject": "Клиент ждёт вас в чате",
         "handoff_body": "Клиент в чате {business} просит живого человека.\nПричина: {reason}\n\n"
                         "Ответьте в течение {minutes} мин., иначе бот снова начнёт отвечать сам: {link}",
+        "limit_subject": "Чат исчерпал {limit} разговоров в этом месяце",
+        "limit_body": "Чат {business} достиг лимита: {limit} новых разговоров в этом месяце.\n\n"
+                      "Новые клиенты не смогут начать чат до 1-го числа следующего месяца; начатые разговоры "
+                      "продолжаются. Чтобы поднять лимит, свяжитесь с Nova.\n\nВаши разговоры: {dashboard}",
         "test_subject": "Nova: тестовое уведомление",
         "test_body": "Работает! Уведомления из чата {business} будут приходить сюда.",
         "none": "-",
@@ -98,10 +112,11 @@ class NotificationService:
     def notify(self, business, event, conversation_id, **data):
         """Queues the notification and returns at once. Never raises: a failed email must not break the chat."""
         try:
-            if not business.get(EVENTS[event]["setting"]):
+            setting, template = EVENTS[event]["setting"], EVENTS[event]["template"]
+            if setting and not business.get(setting):
                 return
             email = (business.get("notify_email") or "").strip() if email_configured() else ""
-            phone = (business.get("notify_whatsapp") or "").strip() if whatsapp_configured() else ""
+            phone = (business.get("notify_whatsapp") or "").strip() if whatsapp_configured() and template else ""
             if not email and not phone:
                 return
             try:
@@ -122,7 +137,7 @@ class NotificationService:
                 _executor.submit(self._safe, self.send_email, email, subject, body)
             if phone:
                 params = self._template_params(event, values)
-                _executor.submit(self._safe, self.send_whatsapp, phone, EVENTS[event]["template"], language, params)
+                _executor.submit(self._safe, self.send_whatsapp, phone, template, language, params)
         except Exception:
             logger.exception("Could not queue a %s notification", event)
 
@@ -231,6 +246,7 @@ class NotificationService:
         values["business"] = _one_line(business["name"], 100)
         values["minutes"] = AppConfig.handoff_timeout_minutes
         values["link"] = f"{AppConfig.frontend_url}/dashboard/conversations?open={conversation_id}"
+        values["dashboard"] = f"{AppConfig.frontend_url}/dashboard/conversations"
         return values
 
     @staticmethod

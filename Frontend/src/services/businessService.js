@@ -118,6 +118,11 @@ class BusinessService {
     return (await api.patch(`/business/bookings/${id}`, { status })).data;
   }
 
+  // Customer chats started this month and the monthly limit: { month, conversations, limit }
+  async getUsage() {
+    return (await api.get("/business/usage")).data;
+  }
+
   async getConversations() {
     return (await api.get("/business/conversations")).data;
   }

@@ -7,6 +7,7 @@ from utils.text_tools import make_slug
 BUSINESS_FIELDS = (
     "id, slug, name, description, services, working_hours, tone, greeting, timezone, "
     "bot_name, tagline, quick_replies, cta_label, cta_url, brand_color, widget_theme, widget_language, avatar_version, (avatar IS NOT NULL) AS has_avatar, is_active, "
+    "monthly_chat_limit, limit_notified_month, "
     "notify_email, notify_whatsapp, notify_language, notify_leads, notify_bookings, notify_handoff, "
     "(SELECT o.is_admin FROM owners o WHERE o.id = businesses.owner_id) AS is_admin, created_at"
 )

@@ -13,6 +13,7 @@ export const widgetStrings = {
     notFoundText: "Check the link and try again.",
     team: (name) => (name ? `${name} team` : "Team"),
     humanMode: "A person from the team is answering you here",
+    chatLimit: "The chat is not available right now. Please contact the business directly.",
   },
   he: {
     dir: "rtl",
@@ -27,6 +28,7 @@ export const widgetStrings = {
     notFoundText: "בדקו את הקישור ונסו שוב.",
     team: (name) => (name ? `הצוות של ${name}` : "הצוות"),
     humanMode: "נציג מהצוות עונה לכם כאן",
+    chatLimit: "הצ'אט לא זמין כרגע. אפשר לפנות לעסק ישירות.",
   },
   ru: {
     dir: "ltr",
@@ -41,6 +43,7 @@ export const widgetStrings = {
     notFoundText: "Проверьте ссылку и попробуйте снова.",
     team: (name) => (name ? `Команда ${name}` : "Команда"),
     humanMode: "Вам отвечает сотрудник",
+    chatLimit: "Чат сейчас недоступен. Пожалуйста, свяжитесь с компанией напрямую.",
   },
 };
 

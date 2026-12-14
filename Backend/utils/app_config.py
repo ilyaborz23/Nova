@@ -37,6 +37,16 @@ class AppConfig:
     mysql_user = os.getenv("MYSQL_USER", "root")
     mysql_password = os.getenv("MYSQL_PASSWORD", "")
     mysql_database = os.getenv("MYSQL_DATABASE", "NovaDB")
+    # Connections kept open and shared by the requests (at most 32), and how long a request
+    # waits for a free one when all are busy, in seconds
+    mysql_pool_size = min(max(int(os.getenv("MYSQL_POOL_SIZE", "10")), 1), 32)
+    mysql_pool_wait = float(os.getenv("MYSQL_POOL_WAIT", "10"))
+
+    # Limits that keep the Gemini bill predictable: new customer chats per business per calendar
+    # month (the default for new businesses; each business has its own in the DB),
+    # and customer messages the bot answers in one chat
+    monthly_chat_limit = int(os.getenv("MONTHLY_CHAT_LIMIT", "300"))
+    chat_message_limit = int(os.getenv("CHAT_MESSAGE_LIMIT", "50"))
 
     frontend_url = os.getenv("FRONTEND_URL", "http://localhost:5173")
 
