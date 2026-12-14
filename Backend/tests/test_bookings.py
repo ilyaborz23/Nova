@@ -122,3 +122,35 @@ def test_booking_hours_are_enforced(dal, business, chat, notifier, monkeypatch):
     assert try_book(friday, minutes=60)["ok"] is True            # 12:00-13:00 fits
     assert t["check_availability"](date=saturday.date().isoformat())["open"] is False
     assert t["check_availability"](date=friday.date().isoformat())["booking_hours"] == "09:00-13:00"
+
+
+def test_a_second_yes_does_not_book_again(dal, business, chat, notifier, monkeypatch, start):
+    """A customer who is booked says "yes, book it" again: the model must not take a second time."""
+    book_it = tools(dal, business, chat, notifier, monkeypatch)["book_appointment"]
+    first = book_it(name="Dana", phone="0501234567", service="Haircut", date_time=start.isoformat(timespec="minutes"))
+    assert first["ok"]
+    later = (start + H / 2).isoformat(timespec="minutes")
+    again = book_it(name="Dana", phone="0501234567", service="Haircut", date_time=later)
+    assert again["ok"] is False and again["already_booked"]
+    rows = dal.get_table("SELECT status FROM bookings WHERE conversation_id = %s", (chat,))
+    assert [r["status"] for r in rows] == ["new"]
+
+
+def test_moving_a_booking_cancels_the_old_one(dal, business, chat, notifier, monkeypatch, start):
+    book_it = tools(dal, business, chat, notifier, monkeypatch)["book_appointment"]
+    old = book_it(name="Dana", phone="0501234567", service="Haircut", date_time=start.isoformat(timespec="minutes"))
+    # 30 minutes later overlaps the old booking: it is the customer's own, so the move is allowed
+    moved = book_it(name="Dana", phone="0501234567", service="Haircut",
+                    date_time=(start + H / 2).isoformat(timespec="minutes"), change_existing=True)
+    assert moved["ok"] and moved["booking_id"] != old["booking_id"]
+    status = {r["id"]: r["status"] for r in dal.get_table("SELECT id, status FROM bookings WHERE conversation_id = %s", (chat,))}
+    assert status == {old["booking_id"]: "cancelled", moved["booking_id"]: "new"}
+
+
+def test_another_appointment_is_a_second_booking(dal, business, chat, notifier, monkeypatch, start):
+    book_it = tools(dal, business, chat, notifier, monkeypatch)["book_appointment"]
+    book_it(name="Dana", phone="0501234567", service="Haircut", date_time=start.isoformat(timespec="minutes"))
+    second = book_it(name="Dana", phone="0501234567", service="Coloring",
+                     date_time=(start + 2 * H).isoformat(timespec="minutes"), another_appointment=True)
+    assert second["ok"]
+    assert len(dal.get_table("SELECT id FROM bookings WHERE conversation_id = %s AND status != 'cancelled'", (chat,))) == 2

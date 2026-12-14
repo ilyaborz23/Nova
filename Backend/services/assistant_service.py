@@ -23,6 +23,10 @@ Pass duration_minutes: the length of the service from "About the business", or 6
 Before calling book_appointment, repeat the details and get the customer's "yes".
 After the call, tell the customer the result. A booking is a request: the team confirms it.
 If the time is taken, offer to choose another time.
+Book once: after a booking is made, a customer's "yes" or "thanks" is not a new booking.
+If book_appointment says the customer already has a booking, tell them it is already booked. Pass
+change_existing=true only if the customer asked to move it to another time (the old one is cancelled), or
+another_appointment=true only if they asked for one more, separate appointment.
 No need to also call save_lead after a booking.
 
 """
@@ -140,6 +144,10 @@ BOOK_APPOINTMENT = types.FunctionDeclaration(
             },
             "duration_minutes": {"type": "integer", "description": "How long the service takes, in minutes"},
             "note": {"type": "string", "description": "Anything else the customer asked for"},
+            "change_existing": {"type": "boolean",
+                                "description": "True only if the customer asked to move their booking in this chat to this new time"},
+            "another_appointment": {"type": "boolean",
+                                    "description": "True only if the customer asked for one more, separate appointment"},
         },
         "required": ["name", "phone", "service", "date_time"],
     },
@@ -497,7 +505,8 @@ class AssistantService:
                 emit("lead", name=name, phone=phone, note=note)
             return {"ok": True}
 
-        def book_appointment(name="", phone="", service="", date_time="", note=None, duration_minutes=60):
+        def book_appointment(name="", phone="", service="", date_time="", note=None, duration_minutes=60,
+                             change_existing=False, another_appointment=False):
             if not name.strip() or not _valid_phone(phone) or not service.strip():
                 return {"ok": False, "error": "Name, a valid phone number and the service are required."}
             try:
@@ -525,18 +534,35 @@ class AssistantService:
                     return {"ok": False, "error": f"Bookings that day are only between {hours[0]} and {hours[1]} "
                                                   f"(the service must also end by {hours[1]}). Offer a time inside them."}
 
+            # One booking per chat unless the customer asked to move it or for another one: the model
+            # sometimes books again when the customer just says "yes" after the booking was made
+            existing = self.actions.upcoming_booking(business_id, conversation_id, now)
+            moving = None
+            if existing and existing["starts_at"] != starts_at:
+                if change_existing:
+                    moving = existing
+                elif not another_appointment:
+                    return {"ok": False, "already_booked": True, "error":
+                            f"This customer already has a booking in this chat: {existing['service']} on "
+                            f"{existing['starts_at']:%Y-%m-%d %H:%M}. Do not book again. Tell them they are booked. "
+                            "Only if they asked to move it, call again with change_existing=true; only if they asked "
+                            "for one more appointment, call again with another_appointment=true."}
+
             # Free means: no Nova booking overlaps it, and the owner's calendar (if connected) is free.
             # The calendar is asked inside ActionsLogic.book's lock. If Google does not answer, Nova does not
             # book blind (the time may be taken there): the customer becomes a lead and the team calls back.
             cal = calendar()
 
             def busy_in_calendar():
-                return any(s < ends_at and e > starts_at for s, e in cal.busy(starts_at, ends_at))
+                # The event of the booking being moved is the customer's own: it does not make the time busy
+                own = (moving["starts_at"], moving["ends_at"]) if moving else None
+                return any(s < ends_at and e > starts_at and (s, e) != own for s, e in cal.busy(starts_at, ends_at))
 
             try:
                 booking_id, is_new = self.actions.book(business_id, conversation_id, name, phone, service,
                                                        starts_at, ends_at, note,
-                                                       busy_elsewhere=busy_in_calendar if cal else None)
+                                                       busy_elsewhere=busy_in_calendar if cal else None,
+                                                       moving_booking_id=moving["id"] if moving else None)
             except SlotTakenError:
                 return {"ok": False, "error": "This time is already booked. "
                                               "Call check_availability and offer the customer a free time."}
@@ -561,6 +587,9 @@ class AssistantService:
                     self.integrations.record_result(business_id, "google_calendar")
                 except CalendarError as err:
                     self.integrations.calendar_failed(business_id, err)
+            if is_new and moving:  # moved: the old time is free again, in Nova and in the calendar
+                self.actions.set_booking_status(business_id, moving["id"], "cancelled")
+                self.integrations.cancel_calendar_event(business, moving["id"])
             if is_new:
                 emit("booking", booking_id=booking_id, name=name, phone=phone, service=service,
                      starts_at=starts_at, duration_minutes=duration, note=note)

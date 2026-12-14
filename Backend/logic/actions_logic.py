@@ -40,11 +40,21 @@ class ActionsLogic:
 
     # ---------- bookings ----------
 
+    def upcoming_booking(self, business_id, conversation_id, now):
+        """This chat's next booking that is not cancelled and has not started yet, or None."""
+        return self.dal.get_scalar(
+            "SELECT id, service, starts_at, ends_at FROM bookings WHERE business_id = %s AND conversation_id = %s "
+            "AND status != 'cancelled' AND starts_at > %s ORDER BY starts_at LIMIT 1",
+            (business_id, conversation_id, now),
+        )
+
     def book(self, business_id, conversation_id, name, phone, service, starts_at, ends_at, note=None,
-             busy_elsewhere=None):
+             busy_elsewhere=None, moving_booking_id=None):
         """Saves a booking request: (booking id, True if it is new).
         Raises SlotTakenError if the time overlaps a booking that is not cancelled, or if
         `busy_elsewhere()` (the owner's calendar) says it is busy.
+
+        `moving_booking_id`: the customer's booking that this one replaces (a new time): it does not count as taken.
 
         Bookings of one business are made one at a time: the business row is locked until the
         booking is saved, so two chats asking for the same time at the same moment cannot both
@@ -53,9 +63,9 @@ class ActionsLogic:
             self.dal.get_scalar("SELECT id FROM businesses WHERE id = %s FOR UPDATE", (business_id,))
             taken = self.dal.get_scalar(
                 "SELECT id, conversation_id, starts_at FROM bookings "
-                "WHERE business_id = %s AND status != 'cancelled' AND starts_at < %s AND ends_at > %s "
+                "WHERE business_id = %s AND status != 'cancelled' AND starts_at < %s AND ends_at > %s AND id != %s "
                 "ORDER BY starts_at LIMIT 1",
-                (business_id, ends_at, starts_at),
+                (business_id, ends_at, starts_at, moving_booking_id or 0),
             )
             if taken:
                 # The model sometimes repeats the same call: this chat already holds this exact time
