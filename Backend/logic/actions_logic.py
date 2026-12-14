@@ -8,6 +8,13 @@ class ActionsLogic:
     def __init__(self, dal):
         self.dal = dal
 
+    def _mark_interested(self, conversation_id):
+        """A lead or a booking: a new chat becomes "interested" in the inbox (the owner's own status stays)."""
+        if conversation_id:
+            self.dal.execute(
+                "UPDATE conversations SET status = 'interested' WHERE id = %s AND status = 'new'", (conversation_id,)
+            )
+
     # ---------- leads ----------
 
     def save_lead(self, business_id, conversation_id, name, phone, note=None):
@@ -17,10 +24,12 @@ class ActionsLogic:
         )
         if existing:
             return existing["id"], False  # the bot asked twice: keep one lead
-        return self.dal.execute(
+        lead_id = self.dal.execute(
             "INSERT INTO leads (business_id, conversation_id, name, phone, note) VALUES (%s, %s, %s, %s, %s)",
             (business_id, conversation_id, name, phone, note),
-        ), True
+        )
+        self._mark_interested(conversation_id)
+        return lead_id, True
 
     def get_leads(self, business_id):
         return self.dal.get_table(
@@ -56,11 +65,13 @@ class ActionsLogic:
             # Asked inside the lock: a booking another chat is saving right now cannot slip in between
             if busy_elsewhere and busy_elsewhere():
                 raise SlotTakenError()
-            return self.dal.execute(
+            booking_id = self.dal.execute(
                 "INSERT INTO bookings (business_id, conversation_id, name, phone, service, starts_at, ends_at, note) "
                 "VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
                 (business_id, conversation_id, name, phone, service, starts_at, ends_at, note),
-            ), True
+            )
+            self._mark_interested(conversation_id)
+            return booking_id, True
 
     def bookings_on(self, business_id, day):
         """(start, end) of the day's bookings that are not cancelled."""

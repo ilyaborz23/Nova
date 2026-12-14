@@ -133,6 +133,10 @@ CREATE TABLE `conversations` (
   `mode` enum('bot','human') NOT NULL DEFAULT 'bot',
   `needs_human` tinyint(1) NOT NULL DEFAULT 0,
   `human_since` datetime DEFAULT NULL,
+  -- The owner's view of the customer: a lead or a booking from the bot moves a new chat to 'interested'
+  `status` enum('new','interested','customer','irrelevant') NOT NULL DEFAULT 'new',
+  -- The team's own notes about the customer (never shown to the customer or the bot)
+  `notes` text DEFAULT NULL,
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   KEY `idx_conversations_business` (`business_id`, `created_at`),

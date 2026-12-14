@@ -1,0 +1,530 @@
+/* The inbox: chats | the open chat | the customer. It fills the dashboard's area; each column scrolls by itself. */
+.Dashboard .content.inbox-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  padding: 12px;
+  overflow: hidden;
+}
+
+.inbox {
+  height: 100%;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr) 290px;
+  gap: 12px;
+}
+
+.inbox > * {
+  min-height: 0;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.inbox h1 {
+  font-size: 1.3rem;
+}
+
+.inbox .muted.pad,
+.inbox .pad {
+  padding: 16px;
+  list-style: none;
+}
+
+/* ---------- the round picture: the first letter, colored by status ---------- */
+.inbox .avatar {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  color: #fff;
+  background: #8b93a7;
+}
+
+.inbox .avatar.big {
+  width: 56px;
+  height: 56px;
+  font-size: 1.3rem;
+}
+
+.inbox .s-new { --status: #4285f4; }
+.inbox .s-interested { --status: #e0a100; }
+.inbox .s-customer { --status: #22a55b; }
+.inbox .s-irrelevant { --status: #8b93a7; }
+
+.inbox .avatar[class*="s-"] {
+  background: var(--status, #8b93a7);
+}
+
+/* ---------- the list ---------- */
+.inbox-list {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.inbox-head {
+  padding: 14px 14px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.inbox-head input {
+  width: 100%;
+  padding: 9px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+
+.inbox-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.inbox-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.inbox-tabs button b {
+  font-size: 0.75rem;
+  opacity: 0.8;
+}
+
+.inbox-tabs button:hover {
+  color: var(--text);
+}
+
+.inbox-tabs button.on {
+  color: var(--text);
+  border-color: transparent;
+  background: var(--hover);
+}
+
+.inbox-tabs button.tab-waiting b {
+  color: #d96570;
+  opacity: 1;
+}
+
+.inbox-rows {
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+  overflow-y: auto;
+  flex: 1;
+  scrollbar-width: thin;
+}
+
+.inbox-rows > li > button:not(.load-more) {
+  width: 100%;
+  display: flex;
+  gap: 10px;
+  padding: 10px;
+  border: none;
+  border-radius: 12px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.inbox-rows > li > button:hover {
+  background: var(--hover);
+}
+
+.inbox-rows > li > button.active {
+  background: color-mix(in srgb, #9b72cb, transparent 82%);
+}
+
+.inbox .row-main {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.inbox .row-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.inbox .row-top b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inbox .row-top small {
+  flex: none;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.inbox .row-last {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inbox .row-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.inbox .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: var(--hover);
+}
+
+.inbox .chip[class*="s-"]::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--status);
+}
+
+.inbox .chip.waiting {
+  color: #fff;
+  background: #d96570;
+}
+
+.inbox .load-more {
+  width: 100%;
+}
+
+/* ---------- the open chat ---------- */
+.inbox-empty {
+  display: grid;
+  place-items: center;
+  grid-column: span 2;
+  padding: 24px;
+  text-align: center;
+}
+
+.inbox-chat {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.inbox-chat header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.inbox-chat .who {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.inbox-chat .who small,
+.inbox-side .side-who small {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.inbox-chat .back {
+  display: none;
+  border: none;
+  background: none;
+  color: var(--text);
+  font-size: 1.2rem;
+  cursor: pointer;
+}
+
+.inbox .small {
+  padding: 6px 12px;
+  font-size: 0.85rem;
+}
+
+.inbox-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: var(--bg);
+  scrollbar-width: thin;
+}
+
+/* The customer at the start of the line, the bot and the team at the end (as in a messenger: your side) */
+.inbox .bubble-row {
+  display: flex;
+}
+
+.inbox .bubble-row.assistant,
+.inbox .bubble-row.owner {
+  justify-content: flex-end;
+}
+
+.inbox .bubble {
+  max-width: 75%;
+  padding: 8px 12px 6px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.inbox .bubble-row.assistant .bubble {
+  background: color-mix(in srgb, #9b72cb, var(--surface) 88%);
+}
+
+.inbox .bubble-row.owner .bubble {
+  background: color-mix(in srgb, #22a55b, var(--surface) 84%);
+}
+
+.inbox .bubble > small {
+  display: block;
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.inbox .bubble p {
+  margin: 4px 0;
+}
+
+.inbox .bubble time {
+  display: block;
+  color: var(--text-muted);
+  font-size: 0.7rem;
+  text-align: end;
+}
+
+.inbox .shown-cards {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.inbox-banner {
+  margin: 0;
+  padding: 8px 14px;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  border-top: 1px solid var(--border);
+}
+
+.inbox-banner.waiting {
+  color: #fff;
+  background: #d96570;
+}
+
+.inbox-reply {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.inbox-reply textarea {
+  flex: 1;
+  resize: none;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+
+/* ---------- the customer ---------- */
+.inbox-side {
+  overflow-y: auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  scrollbar-width: thin;
+}
+
+.inbox-side .side-who {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+}
+
+.inbox-side .side-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.inbox-side .side-block > span {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.inbox-side select,
+.inbox-side textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+
+.inbox-side textarea {
+  resize: vertical;
+}
+
+.inbox-side p {
+  margin: 0;
+}
+
+.inbox-side .phone {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.inbox-side .phone a {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.inbox-side .phone a.wa {
+  padding: 3px 10px;
+  border-radius: 999px;
+  color: #fff;
+  background: #25d366;
+  font-size: 0.8rem;
+  text-decoration: none;
+}
+
+.inbox-side .side-item {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--bg);
+  font-size: 0.88rem;
+}
+
+.inbox-side .side-item small {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.inbox-side .booking-cancelled {
+  opacity: 0.6;
+  text-decoration: line-through;
+}
+
+.inbox-side .saved {
+  color: #22a55b;
+  font-style: normal;
+  font-weight: 600;
+}
+
+/* ---------- narrower screens ---------- */
+/* No room for three columns: the customer's panel goes under the chat's column */
+@media (max-width: 1180px) {
+  .inbox {
+    grid-template-columns: 300px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  .inbox-side {
+    grid-column: 2;
+    max-height: 240px;
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .inbox-side > * {
+    flex: 1 1 200px;
+  }
+
+  .inbox-empty {
+    grid-column: 2;
+    grid-row: span 2;
+  }
+
+  .inbox-list {
+    grid-row: span 2;
+  }
+}
+
+/* A phone: the list, or the open chat (with a back arrow) and its customer under it */
+@media (max-width: 760px) {
+  .Dashboard .content.inbox-page {
+    padding: 6px;
+  }
+
+  .inbox {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .inbox.has-open .inbox-list,
+  .inbox:not(.has-open) .inbox-empty {
+    display: none;
+  }
+
+  .inbox.has-open {
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  .inbox-side,
+  .inbox-list {
+    grid-column: 1;
+  }
+
+  .inbox-side {
+    max-height: 30vh;
+  }
+
+  .inbox-chat .back {
+    display: block;
+  }
+}

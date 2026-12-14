@@ -1,4 +1,4 @@
-from typing import Optional
+from typing import Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile
 from pydantic import BaseModel, Field
 from logic.actions_logic import ActionsLogic
@@ -268,11 +268,25 @@ def set_booking_status(booking_id: int, body: BookingStatusModel,
 
 # ---------- customers' conversations ----------
 
+class ConversationUpdateModel(BaseModel):
+    """The inbox's side panel: the customer's status and the team's notes (leave one out to keep it)."""
+    status: Optional[Literal["new", "interested", "customer", "irrelevant"]] = None
+    notes: Optional[str] = Field(default=None, max_length=5000)
+
+
 # GET /api/business/conversations?offset=0&limit=50 - one page; the dashboard asks for more with offset
+# &view=all|waiting|new|interested|customer|irrelevant (the inbox's tabs) &q=a name, a phone or a title
 @router.get("/conversations")
 def get_conversations(offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=200),
+                      view: Literal["all", "waiting", "new", "interested", "customer", "irrelevant"] = "all", q: str = Query("", max_length=100),
                       business_id=Depends(get_business_id), dal=Depends(get_dal)):
-    return ChatLogic(dal).get_conversations(business_id, offset, limit)
+    return ChatLogic(dal).get_conversations(business_id, offset, limit, view, q)
+
+
+# GET /api/business/conversations/counts - how many chats each inbox tab has
+@router.get("/conversations/counts")
+def get_conversation_counts(business_id=Depends(get_business_id), dal=Depends(get_dal)):
+    return ChatLogic(dal).count_views(business_id)
 
 
 def get_own_conversation(business_id, conversation_id, logic):
@@ -280,6 +294,24 @@ def get_own_conversation(business_id, conversation_id, logic):
     if not conversation:
         raise HTTPException(status_code=404, detail="Conversation not found")
     return conversation
+
+
+# GET /api/business/conversations/{id} - the side panel: status, notes, the customer's leads and bookings
+@router.get("/conversations/{conversation_id}")
+def get_conversation_details(conversation_id: str, business_id=Depends(get_business_id), dal=Depends(get_dal)):
+    details = ChatLogic(dal).get_details(business_id, conversation_id)
+    if not details:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    return details
+
+
+# PATCH /api/business/conversations/{id} - {"status": "customer"} and / or {"notes": "..."}
+@router.patch("/conversations/{conversation_id}")
+def update_conversation(conversation_id: str, body: ConversationUpdateModel,
+                        business_id=Depends(get_business_id), dal=Depends(get_dal)):
+    logic = ChatLogic(dal)
+    get_own_conversation(business_id, conversation_id, logic)
+    return logic.update_conversation(business_id, conversation_id, body.status, body.notes)
 
 
 # GET /api/business/conversations/{id}/messages?after={message id} - all messages, or only the newer ones

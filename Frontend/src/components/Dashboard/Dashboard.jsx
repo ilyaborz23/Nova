@@ -1,4 +1,4 @@
-import { Navigate, NavLink, Outlet } from "react-router-dom";
+import { Navigate, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { usePreferences } from "../../context/PreferencesContext";
 import "./Dashboard.css";
@@ -19,6 +19,7 @@ const sections = [
 export default function Dashboard() {
   const { business, isChecking } = useAuth();
   const { t } = usePreferences();
+  const { pathname } = useLocation();
 
   if (isChecking) return <div className="Dashboard loading">{t("dash.loading")}</div>;
   if (!business) return <Navigate to="/login" />;
@@ -34,7 +35,8 @@ export default function Dashboard() {
           ))}
         </nav>
       </div>
-      <section className="content">
+      {/* The inbox fills the whole area (three columns that scroll by themselves) */}
+      <section className={pathname.startsWith("/dashboard/conversations") ? "content inbox-page" : "content"}>
         <Outlet />
       </section>
     </div>

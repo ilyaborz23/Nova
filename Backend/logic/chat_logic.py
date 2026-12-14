@@ -39,17 +39,88 @@ class ChatLogic:
         )
         return self.get_conversation(business_id, conversation_id)
 
-    def get_conversations(self, business_id, offset=0, limit=50):
-        """One page of the business's conversations with their message count.
-        Chats waiting for a person come first, then the newest."""
+    # The inbox's tabs: all chats, those waiting for a person, and the owner's statuses
+    VIEWS = ("all", "waiting", "new", "interested", "customer", "irrelevant")
+    STATUSES = ("new", "interested", "customer", "irrelevant")
+
+    @staticmethod
+    def _filter(view, query):
+        """(SQL condition, its params) for a tab and a search: the customer's name or phone, or the chat's title."""
+        sql, params = "", []
+        if view == "waiting":
+            sql += " AND c.needs_human = 1"
+        elif view in ChatLogic.STATUSES:
+            sql += " AND c.status = %s"
+            params.append(view)
+        query = (query or "").strip()
+        if query:
+            like = f"%{query}%"
+            sql += (" AND (c.title LIKE %s"
+                    " OR EXISTS (SELECT 1 FROM leads l WHERE l.conversation_id = c.id AND (l.name LIKE %s OR l.phone LIKE %s))"
+                    " OR EXISTS (SELECT 1 FROM bookings b WHERE b.conversation_id = c.id AND (b.name LIKE %s OR b.phone LIKE %s)))")
+            params += [like] * 5
+        return sql, params
+
+    def get_conversations(self, business_id, offset=0, limit=50, view="all", query=""):
+        """One page of the business's inbox: each chat with its status, the customer's name and phone (from a lead
+        or a booking), the last message and its time. Chats waiting for a person come first, then the newest."""
+        where, params = self._filter(view, query)
         return self.dal.get_table(
-            "SELECT c.id, c.title, c.mode, c.needs_human, c.created_at, COUNT(m.id) AS message_count, "
-            "MAX(m.created_at) AS last_message_at "
-            "FROM conversations c LEFT JOIN messages m ON m.conversation_id = c.id "
-            "WHERE c.business_id = %s GROUP BY c.id "
-            "ORDER BY c.needs_human DESC, COALESCE(MAX(m.created_at), c.created_at) DESC, c.id LIMIT %s OFFSET %s",
-            (business_id, limit, offset),
+            "SELECT c.id, c.title, c.mode, c.needs_human, c.status, c.created_at, "
+            "  (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id) AS message_count, "
+            "  (SELECT MAX(m.created_at) FROM messages m WHERE m.conversation_id = c.id) AS last_message_at, "
+            "  (SELECT m.content FROM messages m WHERE m.conversation_id = c.id ORDER BY m.id DESC LIMIT 1) AS last_message, "
+            "  COALESCE((SELECT l.name FROM leads l WHERE l.conversation_id = c.id ORDER BY l.id DESC LIMIT 1), "
+            "           (SELECT b.name FROM bookings b WHERE b.conversation_id = c.id ORDER BY b.id DESC LIMIT 1)) AS customer_name, "
+            "  COALESCE((SELECT l.phone FROM leads l WHERE l.conversation_id = c.id ORDER BY l.id DESC LIMIT 1), "
+            "           (SELECT b.phone FROM bookings b WHERE b.conversation_id = c.id ORDER BY b.id DESC LIMIT 1)) AS customer_phone, "
+            "  EXISTS (SELECT 1 FROM bookings b WHERE b.conversation_id = c.id AND b.status <> 'cancelled') AS has_booking "
+            "FROM conversations c WHERE c.business_id = %s" + where + " "
+            "ORDER BY c.needs_human DESC, COALESCE(last_message_at, c.created_at) DESC, c.id LIMIT %s OFFSET %s",
+            (business_id, *params, limit, offset),
         )
+
+    def count_views(self, business_id):
+        """How many chats each inbox tab has: {"all": 14, "waiting": 1, "new": 9, "interested": 3, ...}"""
+        row = self.dal.get_scalar(
+            "SELECT COUNT(*) AS `all`, COALESCE(SUM(needs_human = 1), 0) AS waiting, "
+            "COALESCE(SUM(status = 'new'), 0) AS `new`, COALESCE(SUM(status = 'interested'), 0) AS interested, "
+            "COALESCE(SUM(status = 'customer'), 0) AS customer, COALESCE(SUM(status = 'irrelevant'), 0) AS irrelevant "
+            "FROM conversations WHERE business_id = %s",
+            (business_id,),
+        )
+        return {k: int(v or 0) for k, v in row.items()}
+
+    def get_details(self, business_id, conversation_id):
+        """The inbox's side panel: the chat, the customer's leads and bookings from it, and the team's notes."""
+        conversation = self.dal.get_scalar(
+            "SELECT id, title, mode, needs_human, status, notes, created_at, "
+            "(SELECT COUNT(*) FROM messages m WHERE m.conversation_id = conversations.id) AS message_count "
+            "FROM conversations WHERE id = %s AND business_id = %s",
+            (conversation_id, business_id),
+        )
+        if not conversation:
+            return None
+        conversation["leads"] = self.dal.get_table(
+            "SELECT id, name, phone, note, created_at FROM leads WHERE conversation_id = %s ORDER BY id DESC",
+            (conversation_id,),
+        )
+        conversation["bookings"] = self.dal.get_table(
+            "SELECT id, name, phone, service, starts_at, status FROM bookings WHERE conversation_id = %s "
+            "ORDER BY starts_at DESC",
+            (conversation_id,),
+        )
+        return conversation
+
+    def update_conversation(self, business_id, conversation_id, status=None, notes=None):
+        """The owner changes the status or the notes (None = keep). Returns the details."""
+        if status is not None:
+            self.dal.execute("UPDATE conversations SET status = %s WHERE id = %s AND business_id = %s",
+                             (status, conversation_id, business_id))
+        if notes is not None:
+            self.dal.execute("UPDATE conversations SET notes = %s WHERE id = %s AND business_id = %s",
+                             (notes.strip() or None, conversation_id, business_id))
+        return self.get_details(business_id, conversation_id)
 
     def count_conversations(self, business_id):
         return self.dal.get_scalar(
@@ -58,7 +129,7 @@ class ChatLogic:
 
     def get_conversation(self, business_id, conversation_id):
         return self.dal.get_scalar(
-            "SELECT id, title, mode, needs_human, created_at FROM conversations WHERE id = %s AND business_id = %s",
+            "SELECT id, title, mode, needs_human, status, created_at FROM conversations WHERE id = %s AND business_id = %s",
             (conversation_id, business_id),
         )
 

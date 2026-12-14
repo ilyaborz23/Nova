@@ -158,13 +158,40 @@ class BusinessService {
     return (await api.get("/business/usage")).data;
   }
 
-  // One page, newest first (chats waiting for a person on top)
-  async getConversations(offset = 0, limit = 50) {
-    return (await api.get("/business/conversations", { params: { offset, limit } })).data;
+  // One page of the inbox, newest first (chats waiting for a person on top).
+  // view: all | waiting | new | interested | customer | irrelevant; q: a name, a phone or a title
+  async getConversations(offset = 0, limit = 50, view = "all", q = "") {
+    return (await api.get("/business/conversations", { params: { offset, limit, view, q } })).data;
   }
 
-  async getConversationMessages(id) {
-    return (await api.get(`/business/conversations/${id}/messages`)).data;
+  // How many chats each inbox tab has: { all, waiting, new, interested, customer, irrelevant }
+  async getConversationCounts() {
+    return (await api.get("/business/conversations/counts")).data;
+  }
+
+  // The side panel: status, notes, the customer's leads and bookings
+  async getConversation(id) {
+    return (await api.get(`/business/conversations/${id}`)).data;
+  }
+
+  // { status } and / or { notes }
+  async updateConversation(id, changes) {
+    return (await api.patch(`/business/conversations/${id}`, changes)).data;
+  }
+
+  // All messages, or only those after the message id `after`
+  async getConversationMessages(id, after = 0) {
+    return (await api.get(`/business/conversations/${id}/messages`, { params: after ? { after } : {} })).data;
+  }
+
+  // The owner answers the customer in their chat (the bot pauses)
+  async sendOwnerMessage(id, content) {
+    return (await api.post(`/business/conversations/${id}/messages`, { content })).data;
+  }
+
+  // The bot answers again
+  async releaseConversation(id) {
+    return (await api.post(`/business/conversations/${id}/release`)).data;
   }
 }
 
