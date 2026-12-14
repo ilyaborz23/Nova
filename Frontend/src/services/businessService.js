@@ -9,8 +9,9 @@ class BusinessService {
 
   // Email + password -> { token, business } for an owner,
   // or { mfa_token, mfa: "setup" | "verify" } for a Nova admin (two-factor login comes next)
-  async register(email, password, businessName) {
-    const response = await api.post("/auth/register", { email, password, business_name: businessName });
+  // plan: "social" or "start" from the pricing section (14 days free); null = start
+  async register(email, password, businessName, plan = null) {
+    const response = await api.post("/auth/register", { email, password, business_name: businessName, plan });
     return response.data;
   }
 

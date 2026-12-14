@@ -1,4 +1,4 @@
-import { NavLink, useNavigate } from "react-router-dom";
+import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { usePreferences } from "../../context/PreferencesContext";
 import Logo from "../Logo/Logo";
@@ -59,6 +59,7 @@ export default function Menu() {
 
       <div className="links">
         <NavLink to="/" end>{t("menu.home")}</NavLink>
+        <Link to="/#pricing">{t("menu.pricing")}</Link>
         {business ? (
           <>
             {/* A Nova admin has only the admin panel, not a business dashboard */}

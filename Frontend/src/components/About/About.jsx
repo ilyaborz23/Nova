@@ -5,6 +5,7 @@ import { usePreferences } from "../../context/PreferencesContext";
 import Logo from "../Logo/Logo";
 import Footer from "../Footer/Footer";
 import ChatPreview from "./ChatPreview";
+import Pricing from "./Pricing";
 import { CalendarIcon, CrmIcon, ShopifyIcon, WixIcon, WordPressIcon } from "./PlatformIcons";
 import "./About.css";
 
@@ -40,6 +41,8 @@ export default function About() {
         <Integrations />
 
         <HowToStart />
+
+        <Pricing />
 
         <section className="closing">
           <h2>{t("home.closing.title")}</h2>

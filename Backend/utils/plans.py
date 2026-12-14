@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-# Nova's plans (ILS a month). They differ only in the chat on the website, the monthly chats and the products:
+# Nova's plans (ILS a month, without VAT). They differ only in the chat on the website, the monthly chats and the products:
 # WhatsApp / Instagram / Messenger, answers, leads, bookings, Google Calendar and the webhook are in every plan.
 PLANS = {
     "social":   {"price": 199, "chats": 300,  "site_chat": False, "products": False},
@@ -10,7 +10,7 @@ PLANS = {
 }
 DEFAULT_PLAN = "start"
 TRIAL_DAYS = 14
-TRIAL_PLAN = "shop"  # during the free trial a new business tries everything (with its own plan's chats)
+TRIAL_PLANS = ("social", "start")  # the only plans with a free trial; business and shop are paid from the start
 
 
 def in_trial(business, now=None):
@@ -25,8 +25,8 @@ def plan_of(business, now=None):
     {"plan", "price", "chats", "site_chat", "products", "trial": bool, "trial_ends_at"}.
     `chats` is the admin's own limit for this business when set, else the plan's."""
     name = business.get("plan") if business.get("plan") in PLANS else DEFAULT_PLAN
-    trial = in_trial(business, now)
-    features = PLANS[TRIAL_PLAN] if trial else PLANS[name]
+    trial = name in TRIAL_PLANS and in_trial(business, now)  # the trial is the plan itself, free for 14 days
+    features = PLANS[name]
     return {
         "plan": name,
         "price": PLANS[name]["price"],

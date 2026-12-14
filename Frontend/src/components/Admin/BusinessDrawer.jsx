@@ -130,10 +130,12 @@ export default function BusinessDrawer({ businessId, onClose, onToggleActive, on
               </div>
               <p className="muted">
                 {business.features.trial
-                  ? <>Free trial (everything open) until <b>{new Date(business.trial_ends_at + "Z").toLocaleDateString("en-GB")}</b>. </>
+                  ? <>Free trial until <b>{new Date(business.trial_ends_at + "Z").toLocaleDateString("en-GB")}</b>. </>
                   : "No free trial now. "}
-                <button type="button" className="link" disabled={savingLimit}
-                        onClick={() => savePlan(business.features.plan, 14)}>Give 14 days of trial</button>
+                {["social", "start"].includes(business.features.plan) && (
+                  <button type="button" className="link" disabled={savingLimit}
+                          onClick={() => savePlan(business.features.plan, 14)}>Give 14 days of trial</button>
+                )}
                 {business.features.trial && (
                   <> · <button type="button" className="link danger" disabled={savingLimit}
                                onClick={() => savePlan(business.features.plan, 0)}>End trial</button></>

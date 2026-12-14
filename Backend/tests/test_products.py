@@ -1,3 +1,4 @@
+import pytest
 from datetime import datetime
 from logic.business_logic import BusinessLogic
 from logic.chat_logic import ChatLogic
@@ -13,6 +14,13 @@ CSV = (
     "J2,Rain jacket,399,,Jackets,Light rain shell,https://s.example/p/j2,,https://s.example/2.jpg,yes\n"
     "B1,Hiking boots,650,,Shoes,Waterproof boots,https://s.example/p/b1,,,no\n"
 ).encode()
+
+
+@pytest.fixture(autouse=True)
+def shop_plan(dal, business):
+    """Products in the chat come with the shop plan."""
+    dal.execute("UPDATE businesses SET plan = 'shop' WHERE id = %s", (business["id"],))
+    business.update(BusinessLogic(dal).get_business(business["id"]))
 
 
 def load(dal, business):

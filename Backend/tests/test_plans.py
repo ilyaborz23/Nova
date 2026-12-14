@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, timezone
+import uuid
 import pytest
 from fastapi import HTTPException
 from logic.admin_logic import AdminLogic
@@ -18,22 +19,38 @@ def test_plans_differ_in_chats_site_chat_and_products():
     assert (shop["chats"], shop["products"]) == (3000, True)
 
 
-def test_the_trial_has_everything_with_the_plans_chats():
+def test_the_trial_is_the_plan_itself_and_only_for_social_and_start():
     trial = plan_of({"plan": "social", "trial_ends_at": NOW + timedelta(days=3)}, NOW)
-    assert trial["trial"] and trial["site_chat"] and trial["products"] and trial["chats"] == 300
-    over = plan_of({"plan": "social", "trial_ends_at": NOW - timedelta(minutes=1)}, NOW)
-    assert not over["trial"] and not over["site_chat"] and over["trial_ends_at"] is None
+    assert trial["trial"] and not trial["site_chat"] and not trial["products"] and trial["chats"] == 300
+    over = plan_of({"plan": "start", "trial_ends_at": NOW - timedelta(minutes=1)}, NOW)
+    assert not over["trial"] and over["trial_ends_at"] is None
+    assert not plan_of({"plan": "shop", "trial_ends_at": NOW + timedelta(days=3)}, NOW)["trial"]
 
 
 def test_the_admins_own_limit_wins():
     assert plan_of({"plan": "start", "monthly_chat_limit": 50}, NOW)["chats"] == 50
 
 
-def test_a_new_business_gets_14_days_of_trial(business):
+def test_a_new_business_gets_14_days_of_its_plan(business):
     features = business["features"]
-    assert features["plan"] == "start" and features["trial"] and features["products"]
+    assert features["plan"] == "start" and features["trial"] and not features["products"]
     days = (business["trial_ends_at"] - datetime.now(timezone.utc).replace(tzinfo=None)).days
     assert 13 <= days <= 14
+
+
+def test_sign_up_on_a_plan(dal):
+    tag = uuid.uuid4().hex[:10]
+    for plan, expected in (("social", "social"), ("shop", "start")):  # shop has no trial: Nova switches it on
+        owner_id, business = BusinessLogic(dal).register(f"t-{plan}-{tag}@example.com", "password123", f"T {tag}", plan)
+        try:
+            assert business["features"]["plan"] == expected and business["features"]["trial"]
+        finally:
+            dal.execute("DELETE FROM owners WHERE id = %s", (owner_id,))
+
+
+def test_business_and_shop_have_no_trial(dal, business):
+    AdminLogic(dal).set_plan(business["id"], "business", trial_days=14)
+    assert BusinessLogic(dal).get_business(business["id"])["trial_ends_at"] is None
 
 
 def test_admin_moves_a_business_between_plans(dal, business):
@@ -47,7 +64,7 @@ def test_admin_moves_a_business_between_plans(dal, business):
 
 
 def test_products_need_the_shop_plan(dal, business):
-    AdminLogic(dal).set_plan(business["id"], "start", trial_days=0)
+    # Not in the start plan, not even in its free trial
     with pytest.raises(HTTPException) as err:
         business_routes.require_products(business["id"], dal)
     assert err.value.status_code == 403
@@ -56,7 +73,6 @@ def test_products_need_the_shop_plan(dal, business):
 
 
 def test_social_plan_has_no_chat_button_on_a_site(dal, business):
-    AdminLogic(dal).set_plan(business["id"], "social", trial_days=0)
-    assert public_routes.get_business_card(business["slug"], dal)["site_chat"] is False
-    AdminLogic(dal).set_plan(business["id"], "social", trial_days=14)
     assert public_routes.get_business_card(business["slug"], dal)["site_chat"] is True
+    AdminLogic(dal).set_plan(business["id"], "social", trial_days=14)  # not even in its trial
+    assert public_routes.get_business_card(business["slug"], dal)["site_chat"] is False

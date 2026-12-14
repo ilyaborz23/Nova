@@ -2,7 +2,7 @@ import json
 import secrets
 from mysql.connector import IntegrityError
 from utils.auth import check_password, hash_password
-from utils.plans import TRIAL_DAYS, plan_of
+from utils.plans import DEFAULT_PLAN, TRIAL_DAYS, TRIAL_PLANS, plan_of
 from utils.text_tools import make_slug
 
 BUSINESS_FIELDS = (
@@ -58,8 +58,10 @@ class BusinessLogic:
     def __init__(self, dal):
         self.dal = dal
 
-    def register(self, email, password, business_name):
-        """Creates the owner and their business. Returns the business."""
+    def register(self, email, password, business_name, plan=DEFAULT_PLAN):
+        """Creates the owner and their business (on `plan`: social / start get 14 free days).
+        Returns (owner id, business)."""
+        plan = plan if plan in TRIAL_PLANS else DEFAULT_PLAN  # business and shop are switched on by Nova
         try:
             owner_id = self.dal.execute(
                 "INSERT INTO owners (email, password_hash) VALUES (%s, %s)",
@@ -69,9 +71,9 @@ class BusinessLogic:
             raise EmailTakenError()
         business_id = self.dal.execute(
             # Notifications go to the login email until the owner changes it in Settings
-            "INSERT INTO businesses (owner_id, slug, name, notify_email, notify_language, trial_ends_at) "
-            f"VALUES (%s, %s, %s, %s, 'he', UTC_TIMESTAMP() + INTERVAL {TRIAL_DAYS} DAY)",
-            (owner_id, self._free_slug(business_name), business_name, email.lower()),
+            "INSERT INTO businesses (owner_id, slug, name, notify_email, notify_language, plan, trial_ends_at) "
+            f"VALUES (%s, %s, %s, %s, 'he', %s, UTC_TIMESTAMP() + INTERVAL {TRIAL_DAYS} DAY)",
+            (owner_id, self._free_slug(business_name), business_name, email.lower(), plan),
         )
         return owner_id, self.get_business(business_id)
 

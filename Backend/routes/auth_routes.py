@@ -76,7 +76,8 @@ def site_preview(body: SitePreviewModel, request: Request):
 @router.post("/register", status_code=201, dependencies=[Depends(limit_login)])
 def register(body: RegisterModel, dal=Depends(get_dal)):
     try:
-        owner_id, business = BusinessLogic(dal).register(body.email, body.password, body.business_name.strip())
+        owner_id, business = BusinessLogic(dal).register(
+            body.email, body.password, body.business_name.strip(), body.plan or "start")
     except EmailTakenError:
         raise HTTPException(status_code=409, detail="This email is already registered")
     return after_password(owner_id, business, dal)

@@ -20,6 +20,8 @@ export default function RegisterWizard() {
   const [searchParams] = useSearchParams();
   // The home page's "build my assistant" field sends the address here: /register?url=bella.co.il
   const [site, setSite] = useState(() => ({ url: searchParams.get("url") || "", goal: "", none: false }));
+  // The pricing section's "try it free" sends the plan: /register?plan=social
+  const plan = ["social", "start"].includes(searchParams.get("plan")) ? searchParams.get("plan") : null;
 
   // Already logged in and just opened /register: nothing to sign up for
   if (business && step === 0) return <Navigate to={business.is_admin ? "/admin" : "/dashboard"} replace />;
@@ -37,7 +39,7 @@ export default function RegisterWizard() {
         </ol>
 
         {step === 0 && <SiteStep site={site} onNext={(s) => { setSite(s); setStep(1); }} />}
-        {step === 1 && <AccountStep site={site} onBack={() => setStep(0)} onDone={() => setStep(2)} />}
+        {step === 1 && <AccountStep site={site} plan={plan} onBack={() => setStep(0)} onDone={() => setStep(2)} />}
         {step === 2 && <ServicesStep site={site} onDone={() => setStep(3)} />}
         {step === 3 && <DoneStep />}
       </div>
@@ -129,7 +131,7 @@ function SitePreview({ data }) {
   );
 }
 
-function AccountStep({ site, onBack, onDone }) {
+function AccountStep({ site, plan, onBack, onDone }) {
   const { login } = useAuth();
   const { t } = usePreferences();
   const [form, setForm] = useState({ businessName: site.preview?.name || "", email: "", password: "" });
@@ -147,7 +149,7 @@ function AccountStep({ site, onBack, onDone }) {
     setError("");
     setIsLoading(true);
     try {
-      const data = await businessService.register(form.email, form.password, form.businessName);
+      const data = await businessService.register(form.email, form.password, form.businessName, plan);
       setTwoFactor({ mfaToken: data.mfa_token });
     } catch (err) {
       setError(getErrorMessage(err));

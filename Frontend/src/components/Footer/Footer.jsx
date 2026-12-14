@@ -27,6 +27,7 @@ export default function Footer() {
           <Link to="/#how">{t("home.howTitle")}</Link>
           <Link to="/#integrations">{t("home.int.eyebrow")}</Link>
           <Link to="/#see">{t("home.seeTitle")}</Link>
+          <Link to="/#pricing">{t("menu.pricing")}</Link>
           {business ? (
             <Link to={dashboard}>{t("home.toDashboard")}</Link>
           ) : (

@@ -1,6 +1,6 @@
 from datetime import timedelta
 from logic.usage_logic import UsageLogic
-from utils.plans import PLANS, plan_of
+from utils.plans import PLANS, TRIAL_PLANS, plan_of
 from utils.app_config import AppConfig
 
 # Admins also own a business row (registration makes one), but they are not customers of Nova:
@@ -154,7 +154,10 @@ class AdminLogic:
 
     def set_plan(self, business_id, plan, trial_days=None):
         """Changes the business's plan. trial_days: None = leave the trial as it is, 0 = end it now,
-        N = a free trial of N days from now. The warnings about the limit may come again this month."""
+        N = a free trial of N days from now (social and start only: business and shop have no trial).
+        The warnings about the limit may come again this month."""
+        if plan not in TRIAL_PLANS:
+            trial_days = 0
         if trial_days is None:
             self.dal.execute(
                 "UPDATE businesses SET plan = %s, limit_notified_month = NULL, limit_warned_month = NULL WHERE id = %s",

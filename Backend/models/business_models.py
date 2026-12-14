@@ -11,6 +11,8 @@ class RegisterModel(BaseModel):
     email: str = Field(pattern=EMAIL_PATTERN, max_length=255)
     password: str = Field(min_length=8, max_length=72)  # bcrypt uses the first 72 bytes
     business_name: str = Field(min_length=2, max_length=100)
+    # The plan picked on the pricing section: social or start (14 days free); anything else = start
+    plan: Optional[str] = Field(default=None, max_length=20)
 
 
 class LoginModel(BaseModel):
