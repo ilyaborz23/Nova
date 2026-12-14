@@ -241,6 +241,8 @@ const en = {
 
   // Dashboard
   "dash.loading": "Loading…",
+  "dash.group.assistant": "Assistant",
+  "dash.group.setup": "Setup",
   "dash.nav.overview": "Overview",
   "dash.nav.bookings": "Bookings",
   "dash.nav.leads": "Leads",
@@ -792,6 +794,8 @@ const he = {
   "wiz.done.dashboard": "ללוח הבקרה",
 
   "dash.loading": "טוען…",
+  "dash.group.assistant": "העוזר",
+  "dash.group.setup": "התקנה",
   "dash.nav.overview": "סקירה",
   "dash.nav.bookings": "תורים",
   "dash.nav.leads": "לידים",

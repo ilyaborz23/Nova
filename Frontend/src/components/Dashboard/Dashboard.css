@@ -1,9 +1,9 @@
 .Dashboard {
   height: 100%;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  /* never wider than the screen (a wide child scrolls inside instead) */
-  grid-template-columns: minmax(0, 1fr);
+  /* the side menu and the section; in Hebrew the menu is on the right (the page is right-to-left) */
+  grid-template-columns: 236px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
 }
 
 .Dashboard.loading {
@@ -12,35 +12,125 @@
   color: var(--text-muted);
 }
 
-/* The sections: a strip right under the site's top bar, lined up with it */
-.Dashboard .sections {
-  border-bottom: 1px solid var(--border);
+/* ---------- the side menu ---------- */
+.Dashboard .side-menu {
+  overflow-y: auto;
+  padding: 16px 12px;
+  border-inline-end: 1px solid var(--border);
   background: var(--surface);
-}
-
-.Dashboard nav {
-  max-width: 1100px;
-  margin: 0 auto;
-  padding: 8px;
   display: flex;
-  gap: 2px;
-  overflow-x: auto;
+  flex-direction: column;
+  gap: 14px;
   scrollbar-width: thin;
 }
 
-.Dashboard nav a {
-  padding: 7px 12px;
-  border-radius: 8px;
+.Dashboard .side-business {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 8px;
+}
+
+.Dashboard .side-business b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.Dashboard .side-logo {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-weight: 800;
+  background: var(--gemini-gradient);
+}
+
+.Dashboard .side-menu nav {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.Dashboard .side-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.Dashboard .side-title {
+  padding: 0 10px 4px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.Dashboard .side-menu a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
   color: var(--text-muted);
   text-decoration: none;
   font-weight: 500;
   white-space: nowrap;
 }
 
-.Dashboard nav a:hover,
-.Dashboard nav a.active {
+.Dashboard .side-menu a:hover {
   color: var(--text);
   background: var(--hover);
+}
+
+.Dashboard .side-menu a.active {
+  color: var(--text);
+  font-weight: 700;
+  background: color-mix(in srgb, #9b72cb, transparent 82%);
+}
+
+.Dashboard .side-menu a.active svg {
+  color: #9b72cb;
+}
+
+.Dashboard .side-count {
+  margin-inline-start: auto;
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  color: #fff;
+  background: #d96570;
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+/* A narrow screen: the menu becomes a strip above the section, scrolled sideways */
+@media (max-width: 900px) {
+  .Dashboard {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .Dashboard .side-menu {
+    padding: 8px;
+    border-inline-end: none;
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .Dashboard .side-business,
+  .Dashboard .side-title {
+    display: none;
+  }
+
+  .Dashboard .side-menu nav,
+  .Dashboard .side-group {
+    flex-direction: row;
+    gap: 2px;
+  }
 }
 
 .Dashboard .content {
