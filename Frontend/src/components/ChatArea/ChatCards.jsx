@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 // What an assistant message shows besides its text: product cards and answer buttons
 
@@ -16,22 +16,41 @@ function formatPrice(value, currency, lang) {
 // Only https pictures from the catalog; anything else is not shown
 const safeImage = (src) => (/^https:\/\//i.test(src || "") ? src : null);
 
-function Gallery({ images, title }) {
+const ARROW = <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6"
+                   strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>;
+
+// The product's pictures: swipe, the arrows or the dots
+function Gallery({ images, title, t }) {
   const pictures = (images || []).map(safeImage).filter(Boolean);
   const [index, setIndex] = useState(0);
+  const slidesRef = useRef(null);
   if (!pictures.length) return <div className="gallery empty" aria-hidden="true">🛍️</div>;
+
+  function go(i) {
+    const slides = slidesRef.current;
+    const target = (i + pictures.length) % pictures.length;
+    slides.scrollTo({ left: target * slides.clientWidth, behavior: "smooth" });
+  }
+
   return (
     <div className="gallery">
-      <div className="slides" dir="ltr"
+      <div className="slides" dir="ltr" ref={slidesRef}
            onScroll={(e) => setIndex(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}>
         {pictures.map((src, i) => (
           <img key={src} src={src} alt={i === 0 ? title : ""} loading="lazy" referrerPolicy="no-referrer" />
         ))}
       </div>
       {pictures.length > 1 && (
-        <div className="dots" aria-hidden="true">
-          {pictures.map((src, i) => <span key={src} className={i === index ? "on" : ""} />)}
-        </div>
+        <>
+          <button type="button" className="photo-arrow prev" onClick={() => go(index - 1)} aria-label={t.previous}>{ARROW}</button>
+          <button type="button" className="photo-arrow next" onClick={() => go(index + 1)} aria-label={t.next}>{ARROW}</button>
+          <div className="dots" dir="ltr">
+            {pictures.map((src, i) => (
+              <button key={src} type="button" className={i === index ? "on" : ""} onClick={() => go(i)}
+                      aria-label={`${i + 1} / ${pictures.length}`} />
+            ))}
+          </div>
+        </>
       )}
     </div>
   );
@@ -60,7 +79,7 @@ function ProductCard({ product, isPick, reason, currency, t, lang, cart, onSimil
 
   return (
     <article className={`product-card ${isPick ? "pick" : ""}`}>
-      <Gallery images={product.images} title={product.title} />
+      <Gallery images={product.images} title={product.title} t={t} />
       <div className="product-body" dir="auto">
         {isPick && <span className="pick-badge">{t.ourPick}</span>}
         <h3>{product.title}</h3>
@@ -121,14 +140,44 @@ function ProductCard({ product, isPick, reason, currency, t, lang, cart, onSimil
   );
 }
 
+// A row of cards: swipe on a phone, the arrows with a mouse (one card per click)
 export function ProductCards({ card, t, lang, cart, onSimilar }) {
+  const rowRef = useRef(null);
+  const [edges, setEdges] = useState({ back: false, forward: false });
+
+  // How far the row is scrolled from its start (scrollLeft is negative in a right-to-left row)
+  function update() {
+    const row = rowRef.current;
+    if (!row) return;
+    const moved = Math.abs(row.scrollLeft);
+    setEdges({ back: moved > 4, forward: moved < row.scrollWidth - row.clientWidth - 4 });
+  }
+
+  useEffect(update, [card]);
+
+  function step(direction) {
+    const row = rowRef.current;
+    const first = row.querySelector(".product-card");
+    const distance = (first ? first.offsetWidth + 10 : row.clientWidth * 0.8) * direction;
+    const rtl = getComputedStyle(row).direction === "rtl";
+    row.scrollBy({ left: rtl ? -distance : distance, behavior: "smooth" });
+  }
+
   if (!card.items?.length) return null;
   return (
-    <div className="product-row">
-      {card.items.map((p) => (
-        <ProductCard key={p.id} product={p} isPick={p.id === card.recommended} reason={card.reason}
-                     currency={card.currency} t={t} lang={lang} cart={cart} onSimilar={onSimilar} />
-      ))}
+    <div className="product-carousel">
+      <div className="product-row" ref={rowRef} onScroll={update}>
+        {card.items.map((p) => (
+          <ProductCard key={p.id} product={p} isPick={p.id === card.recommended} reason={card.reason}
+                       currency={card.currency} t={t} lang={lang} cart={cart} onSimilar={onSimilar} />
+        ))}
+      </div>
+      {edges.back && (
+        <button type="button" className="row-arrow back" onClick={() => step(-1)} aria-label={t.previous}>{ARROW}</button>
+      )}
+      {edges.forward && (
+        <button type="button" className="row-arrow forward" onClick={() => step(1)} aria-label={t.next}>{ARROW}</button>
+      )}
     </div>
   );
 }

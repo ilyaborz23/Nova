@@ -470,6 +470,7 @@
 .ChatArea .product-row {
   display: flex;
   gap: 10px;
+  scroll-behavior: smooth;
   width: calc(100% + 32px);
   margin-inline: -16px;
   padding: 2px 16px 6px;
@@ -483,7 +484,7 @@
 }
 
 .ChatArea .product-card {
-  flex: 0 0 min(240px, 78%);
+  flex: 0 0 min(180px, 62%);
   scroll-snap-align: start;
   display: flex;
   flex-direction: column;
@@ -501,7 +502,7 @@
 
 .ChatArea .gallery {
   position: relative;
-  aspect-ratio: 4 / 5;
+  aspect-ratio: 1 / 1;
   background: color-mix(in srgb, var(--bubble-text), var(--bubble) 94%);
 }
 
@@ -533,33 +534,126 @@
 
 .ChatArea .gallery .dots {
   position: absolute;
-  bottom: 8px;
+  bottom: 6px;
   inset-inline: 0;
   display: flex;
   justify-content: center;
-  gap: 4px;
-  pointer-events: none;
+  gap: 2px;
 }
 
-.ChatArea .gallery .dots span {
+/* A bigger click target than the dot itself */
+.ChatArea .gallery .dots button {
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.ChatArea .gallery .dots button::after {
+  content: "";
   width: 6px;
   height: 6px;
-  border-radius: 50%;
-  background: rgba(0, 0, 0, 0.22);
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.25);
   transition: width 0.2s;
 }
 
-.ChatArea .gallery .dots span.on {
-  width: 16px;
-  border-radius: 3px;
+.ChatArea .gallery .dots button.on::after {
+  width: 14px;
   background: var(--brand);
 }
 
+.ChatArea .gallery .dots button.on {
+  width: 18px;
+}
+
+/* Arrows: round white buttons over the picture / at the row's sides */
+.ChatArea .photo-arrow,
+.ChatArea .row-arrow {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  color: #1f1f24;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+  padding: 0;
+}
+
+.ChatArea .photo-arrow {
+  top: 50%;
+  width: 28px;
+  height: 28px;
+  margin-top: -14px;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+/* Shown on hover with a mouse; always on touch screens (they also swipe) */
+.ChatArea .gallery:hover .photo-arrow,
+.ChatArea .photo-arrow:focus-visible {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .ChatArea .photo-arrow {
+    display: none;
+  }
+}
+
+.ChatArea .photo-arrow.prev,
+.ChatArea .row-arrow.back {
+  left: 6px;
+}
+
+.ChatArea .photo-arrow.next,
+.ChatArea .row-arrow.forward {
+  right: 6px;
+}
+
+.ChatArea .photo-arrow.prev svg {
+  transform: scaleX(-1);
+}
+
+.ChatArea .product-carousel {
+  position: relative;
+  width: 100%;
+}
+
+.ChatArea .row-arrow {
+  top: 210px;
+  width: 36px;
+  height: 36px;
+  z-index: 1;
+}
+
+/* In a right-to-left chat the row starts on the right: "back" is on the right */
+.ChatArea[dir="rtl"] .row-arrow.back {
+  left: auto;
+  right: 6px;
+}
+
+.ChatArea[dir="rtl"] .row-arrow.forward {
+  right: auto;
+  left: 6px;
+}
+
+.ChatArea[dir="ltr"] .row-arrow.back svg,
+.ChatArea[dir="rtl"] .row-arrow.forward svg {
+  transform: scaleX(-1);
+}
+
 .ChatArea .product-body {
-  padding: 10px 12px 12px;
+  padding: 8px 10px 10px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
   flex: 1;
 }
 
@@ -575,27 +669,31 @@
 
 .ChatArea .product-body h3 {
   margin: 0;
-  font-size: 0.95rem;
+  font-size: 0.85rem;
   line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .ChatArea .product-body .reason,
 .ChatArea .product-body .desc {
   margin: 0;
-  font-size: 0.85rem;
-  line-height: 1.45;
+  font-size: 0.78rem;
+  line-height: 1.4;
 }
 
 .ChatArea .product-body .reason b {
   display: block;
   color: var(--brand);
-  font-size: 0.8rem;
+  font-size: 0.74rem;
 }
 
 .ChatArea .product-body .desc {
   color: var(--bubble-muted);
   display: -webkit-box;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
@@ -622,7 +720,7 @@
 }
 
 .ChatArea .product-body .price b {
-  font-size: 1.05rem;
+  font-size: 0.95rem;
 }
 
 .ChatArea .product-body .price s {
@@ -643,13 +741,13 @@
 .ChatArea .product-body .add {
   display: block;
   text-align: center;
-  padding: 9px 12px;
+  padding: 7px 10px;
   border: none;
   border-radius: var(--radius-pill);
   background: var(--brand);
   color: var(--on-brand);
   font: inherit;
-  font-size: 0.9rem;
+  font-size: 0.82rem;
   font-weight: 600;
   text-decoration: none;
   cursor: pointer;
