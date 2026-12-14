@@ -8,6 +8,7 @@
 
 .Dashboard.loading {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
   color: var(--text-muted);
 }

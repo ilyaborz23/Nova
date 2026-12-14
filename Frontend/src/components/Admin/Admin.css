@@ -1,6 +1,7 @@
 /* The admin page reuses the dashboard look, without the side menu */
 /* No strip of sections here: the content takes the whole height */
 .Dashboard.admin {
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
 }
 
