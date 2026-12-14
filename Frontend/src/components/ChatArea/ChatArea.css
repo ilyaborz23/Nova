@@ -108,6 +108,9 @@
 /* ---------- messages ---------- */
 .ChatArea .messages {
   overflow-y: auto;
+  /* a thin, quiet scrollbar instead of the system one with arrows (which looks like a frame) */
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--bubble-text), transparent 75%) transparent;
   padding: 18px 16px;
   display: flex;
   flex-direction: column;
