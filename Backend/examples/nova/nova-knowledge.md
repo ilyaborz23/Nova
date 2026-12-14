@@ -1,55 +1,106 @@
-# Nova - an AI assistant for a business's website
+# Nova - an AI assistant that answers a business's customers 24/7
 
-Nova puts a chat on a business's website that answers its customers any time of day.
-It knows the business's services, prices and rules, collects the phone numbers of interested
-customers and books appointments. A business sets it up in a few minutes, without a programmer.
+Nova gives a business an AI assistant that talks to its customers any time of day: on the business's
+website, and soon in WhatsApp, Instagram and Messenger. It knows the business's services, prices,
+hours and rules, books appointments, collects the phone numbers of interested customers and, for
+online stores, shows products and fills a cart. A business sets it up in about a minute, without a
+programmer. Nova is made in Israel, for Israeli businesses, and speaks Hebrew first.
 
 ## Who it is for
-Small businesses that talk to customers every day: beauty salons and barbers, clinics,
-private teachers, studios, repair services, shops and anyone who takes appointments.
+Small businesses that talk to customers every day: beauty salons and barbers, clinics, private
+teachers, studios, repair services, restaurants, online stores, and anyone who takes appointments
+or gets the same questions again and again. A business without a website can use Nova too.
 
-## What the assistant does for the business
-- Answers questions: prices, services, opening hours, address, policies.
-- Answers only from the business's own information: its details and the files it uploads
-  (price list, FAQ, rules). It does not make up prices or promises. When it doesn't know,
-  it says so and offers to have the team call the customer back.
-- Collects leads: when a customer wants a call back, it asks for the name and phone and saves them.
-- Books appointments: it asks for the service, date and time, name and phone, repeats the details
-  and books after the customer says "yes". With Google Calendar connected it offers only free times
-  and the booking appears in the owner's calendar.
-- Passes the chat to a person: when a customer asks for a person, the owner is notified
-  and can answer in the same chat from the dashboard.
-- Speaks the customer's language: Hebrew, English, Russian and more.
+## What the assistant does
+- Answers questions: prices, services, opening hours, address, delivery, policies.
+- Answers only from the business's own information: its website, its details and the files it uploads
+  (price list, FAQ, rules). It does not make up prices or promises. When it doesn't know, it says so
+  and offers to have the team call the customer back.
+- Collects leads: when a customer wants a call back, it asks for the name and phone and saves them,
+  and the owner gets an email right away.
+- Books appointments: it asks for the service, date and time, name and phone, repeats the details and
+  books after the customer says "yes". With Google Calendar connected it offers only free times and
+  the booking appears in the owner's calendar.
+- Sells, for online stores: it finds the right products, shows them as cards with a photo and a price,
+  suggests similar items and adds them to the store's cart. Products come from Shopify, WooCommerce or
+  a CSV file. Prices can be shown in the customer's currency (for example dollars shown in shekels).
+- Passes the chat to a person: when a customer asks for a person, the owner is notified and can answer
+  in the same chat from the dashboard.
+- Speaks the customer's language: Hebrew, English, Russian, Arabic and more, on its own.
 - Stays on topic: it only talks about the business.
 
 ## How to start (about a minute)
-1. Sign up at /register and enter the address of the business's website.
-2. Nova reads the site and learns the services, prices, hours and frequent questions by itself.
-3. The owner checks the services and hours, and can talk to the assistant like a customer.
-4. Adding it to the site takes one line of code, or the owner shares a direct chat link
-   (for example on Instagram or WhatsApp). No website? The owner types the details in a short form.
+1. Go to [Try it now](/register) and enter the business's website address.
+2. Nova checks the site on the spot and shows what it understood: what the business does, its services
+   and what customers will be able to ask.
+3. Nova reads the site and learns the services, prices, hours and frequent questions by itself.
+4. The owner checks the details and talks to the assistant like a customer, before any customer sees it.
+5. Going live takes one line of code on the site (works with WordPress, Wix, Shopify and any other site),
+   or the owner shares a direct chat link, for example in an Instagram bio or a WhatsApp message.
+No website? The owner types the details in a short form, or picks the Social plan.
+The free trial needs no credit card.
 
 ## What the owner gets in the dashboard
-- New bookings to confirm or cancel, leads to call back, and every conversation.
+- New bookings to confirm or cancel, leads to call back, and every conversation, word for word.
 - Email notifications about new leads, bookings and customers who ask for a person.
 - Integrations: Google Calendar, and any CRM through a webhook (directly or with Make / Zapier).
-- The chat's look: the business's logo, color, assistant name, greeting and quick-reply buttons.
-- A knowledge base: upload a price list, FAQ or rules (PDF or text).
+- The chat's look: the business's logo, colors, assistant name, greeting, quick-reply buttons and a
+  main button (for example "Book now"), light or dark.
+- A knowledge base: upload a price list, FAQ or rules (PDF or text), or read the website again.
+- Products, for online stores: import the catalog and choose the currency customers see.
+- How many customer chats were used this month.
+
+## Prices
+All prices are in ILS (₪) a month, without VAT (מע״מ is added). Paying for a year gives 2 months free
+(10 months' price for 12). The full price list is on the home page: [Prices](/#pricing).
+
+- Social (רשתות חברתיות) - 199 ₪ a month: for a business without a website. 300 customer chats a month.
+  The assistant answers customers in WhatsApp, Instagram and Messenger (these channels are coming soon).
+  No chat on a website.
+- Start (בסיסי) - 249 ₪ a month: for a small business with a website. 300 customer chats a month,
+  the chat on the business's website, and the assistant learns the site and documents in minutes.
+- Business (עסקי) - 449 ₪ a month: for a busy salon, clinic or studio. Everything in Start,
+  with 1,000 customer chats a month (about 30 a day).
+- Shop (חנות) - 749 ₪ a month: for an online store. Everything in Business, with 3,000 customer chats
+  a month, plus products in the chat: product cards with photos, a cart, import from Shopify,
+  WooCommerce or a CSV file, and prices shown in the customer's currency.
+
+In every plan: answers from the business's website and documents, leads with an email to the owner,
+bookings with Google Calendar, a webhook to any CRM (directly or through Zapier / Make), Hebrew, English,
+Russian and more, and handing the chat to a person from the team. WhatsApp, Instagram and Messenger
+will be in every plan (coming soon).
+
+A customer chat is one conversation a customer starts; the count starts again every month.
+
+Free trial: Social and Start have 14 days free, with no credit card, and can be cancelled anytime.
+Start the trial at [Try it now](/register). Business and Shop have no trial: offer to take the
+visitor's name and phone so the Nova team calls back and sets it up with them.
+
+Not sure which plan fits? Ask whether the business has a website, how many customers write each month,
+and whether it sells products online, then recommend one plan.
 
 ## Why it helps
 - No missed customers: questions at night, on Shabbat or while the owner is busy get an answer right away.
 - Less time on the phone: the same questions are answered automatically.
-- More bookings: customers book in the chat the moment they are ready.
+- More bookings and sales: customers book or buy in the chat the moment they are ready.
 - Every lead is saved, not lost in messages.
+- Costs less than one hour of an employee's time a day.
 
-## Prices
-Prices are not published yet. Offer to take the visitor's name and phone so the Nova team
-calls back with an offer, or suggest to try it now: [Try it now](/register) - signing up and
-building an assistant from the website takes about a minute.
+## Frequent questions
+- Do I need a programmer? No. Sign-up takes a minute; going live is one line of code or a link.
+- Does it work with Wix / WordPress / Shopify? Yes, with any website.
+- Will it make things up? No. It answers only from the business's information, and says when it doesn't know.
+- Can I see what it tells customers? Yes, every conversation is in the dashboard, and the owner can
+  step into a chat at any time.
+- Is a credit card needed for the trial? No.
+- Can I cancel? Yes, at any time.
+- Can I change the plan later? Yes.
+- What happens when the monthly chats run out? The owner gets an email; the plan can be upgraded.
+- Is WhatsApp ready? Not yet: WhatsApp, Instagram and Messenger are coming soon, in every plan.
 
 ## Links
-Write the sign-up link as a Markdown link, never as code: [Try it now](/register)
-(in Hebrew: [נסו עכשיו](/register)). It opens the sign-up page.
+Write links as Markdown links, never as code: [Try it now](/register) (in Hebrew: [נסו עכשיו](/register))
+opens the sign-up page; [Prices](/#pricing) (in Hebrew: [מחירים](/#pricing)) opens the price list.
 
 ## Contact
 Leave a name and phone in this chat and the Nova team will call back.
