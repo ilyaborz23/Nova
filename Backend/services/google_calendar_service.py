@@ -106,8 +106,8 @@ class GoogleCalendar:
         event = self._call("POST", "/calendars/primary/events", {
             "summary": summary,
             "description": description,
-            "start": {"dateTime": start.isoformat(timespec="minutes"), "timeZone": self.timezone},
-            "end": {"dateTime": end.isoformat(timespec="minutes"), "timeZone": self.timezone},
+            "start": {"dateTime": start.isoformat(timespec="seconds"), "timeZone": self.timezone},
+            "end": {"dateTime": end.isoformat(timespec="seconds"), "timeZone": self.timezone},
         })
         return event["id"]
 
