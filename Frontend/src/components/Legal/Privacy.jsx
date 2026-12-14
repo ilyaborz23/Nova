@@ -45,6 +45,19 @@ const DOCS = {
         ],
       },
       {
+        title: "מידע מחשבון Google",
+        text: [
+          "בעל עסק יכול לחבר את Google Calendar שלו. Nova מבקשת רק: כתובת הדוא\"ל של החשבון (כדי להציג איזה חשבון מחובר), " +
+            "את הזמנים התפוסים ביומן (בלי כותרות או פרטים של אירועים), והרשאה ליצור ולמחוק את האירועים של התורים ש-Nova קובעת. " +
+            "המידע משמש רק כדי להציע ללקוחות זמנים פנויים ולרשום תורים ביומן של העסק: הזמנים הפנויים נמסרים לעוזר (Gemini) " +
+            "שמנסח את התשובה ללקוח. המידע לא משמש לפרסום, לא נמכר, לא מועבר לאחרים מעבר לזה, " +
+            "ו-Nova לא משתמשת בו כדי לפתח, לשפר או לאמן מודלים של בינה מלאכותית.",
+          "השימוש של Nova במידע שמתקבל מ-Google APIs והעברתו לכל אפליקציה אחרת יעמדו במדיניות " +
+            "Google API Services User Data Policy, כולל דרישות ה-Limited Use. " +
+            "אפשר לנתק את היומן בכל רגע בדף החיבורים בלוח הבקרה, או בהגדרות חשבון Google.",
+        ],
+      },
+      {
         title: "איפה המידע נשמר",
         text: [
           "השרת ומסד הנתונים נמצאים אצל Railway, בארצות הברית. כלומר, המידע מועבר אל מחוץ לישראל, " +
@@ -126,6 +139,19 @@ const DOCS = {
           "A system the owner connected (webhook, for example a CRM): leads and bookings are sent to it by the owner's choice.",
           "Railway: the hosting that runs the server and the database.",
           "Authorities: only when the law requires it.",
+        ],
+      },
+      {
+        title: "Information from a Google account",
+        text: [
+          "A business owner can connect their Google Calendar. Nova asks only for: the account's email (to show which account " +
+            "is connected), the busy times in the calendar (no event titles or details), and permission to create and delete the " +
+            "events of the bookings Nova makes. This is used only to offer customers free times and to add bookings to the " +
+            "business's calendar: the free times are given to the assistant (Gemini) that writes the answer to the customer. It is not " +
+            "used for advertising, not sold, not shared beyond that, and Nova does not use it to develop, improve or train AI models.",
+          "Nova's use and transfer to any other app of information received from Google APIs will adhere to the " +
+            "Google API Services User Data Policy, including the Limited Use requirements. " +
+            "The calendar can be disconnected anytime on the Integrations page of the dashboard, or in the Google account's settings.",
         ],
       },
       {
