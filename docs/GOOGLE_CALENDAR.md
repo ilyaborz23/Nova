@@ -18,7 +18,7 @@ You, the Nova operator, set up **one** Google OAuth client for the whole platfor
    - **Branding:** app name *Nova*, your support email.
    - **Audience:** *External*. While the app is in **Testing**, add the Gmail addresses that may connect
      under **Test users** (yours and your pilot businesses', up to 100).
-   - **Data access → Add scopes:** `.../auth/calendar.events` and `.../auth/calendar.freebusy`.
+   - **Data access → Add scopes:** `.../auth/calendar.events` and `.../auth/calendar.events.freebusy`.
 4. **Clients → Create client** → type **Web application**. Under **Authorized redirect URIs** add:
    - `http://localhost:8000/api/integrations/google/callback` (local)
    - `https://<your API address>/api/integrations/google/callback` (the real server, later)

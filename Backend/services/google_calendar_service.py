@@ -17,7 +17,7 @@ CALENDAR_URL = "https://www.googleapis.com/calendar/v3"
 SCOPES = " ".join([
     "openid",
     "email",
-    "https://www.googleapis.com/auth/calendar.freebusy",
+    "https://www.googleapis.com/auth/calendar.events.freebusy",  # a non-sensitive scope for Google's review
     "https://www.googleapis.com/auth/calendar.events",
 ])
 
@@ -64,8 +64,9 @@ def connect(code):
     })
     if not tokens.get("refresh_token"):
         raise CalendarError("Google did not give Nova lasting access. Try connecting again.")
-    granted = tokens.get("scope", "")
-    if "calendar.events" not in granted or "calendar.freebusy" not in granted:
+    granted = {g.rsplit("/", 1)[-1] for g in tokens.get("scope", "").split()}
+    # calendar.freebusy: owners who connected before the switch to calendar.events.freebusy
+    if "calendar.events" not in granted or not granted & {"calendar.events.freebusy", "calendar.freebusy"}:
         revoke(tokens["refresh_token"])
         raise CalendarError("Allow Nova to see your free times and to add events (both boxes on Google's page).")
     email = _request(USERINFO_URL, token=tokens["access_token"]).get("email", "")
