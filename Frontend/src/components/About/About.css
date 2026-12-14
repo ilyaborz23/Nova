@@ -1083,6 +1083,167 @@
   font-size: 0.95rem;
 }
 
+/* The two examples: a salon and a store */
+.About .preview-tabs {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.About .preview-tabs button {
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.About .preview-tabs button.on {
+  color: #fff;
+  border-color: transparent;
+  background: var(--gemini-gradient);
+}
+
+.About .site.shop .site-logo { background: linear-gradient(135deg, #5eead4, #3b82f6); }
+.About .site.shop .site-hero {
+  background:
+    radial-gradient(circle at 85% 30%, rgba(255, 255, 255, 0.35), transparent 45%),
+    linear-gradient(135deg, #a7f3d0 0%, #93c5fd 55%, #c4b5fd 100%);
+}
+.About .site.shop .site-heading,
+.About .site.shop .site-button { color: #0f2f4a; }
+.About .site.shop .site-button { color: #fff; background: #0f2f4a; }
+
+.About .widget .step {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.About .widget .step.user {
+  align-items: flex-end;
+}
+
+.About .widget .step.bot {
+  align-items: flex-start;
+}
+
+/* Answer buttons under the bot's question */
+.About .preview-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.About .preview-choices span {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--brand);
+  color: var(--brand);
+  background: #fff;
+  font-size: 0.75rem;
+  font-weight: 600;
+  transition: opacity 0.3s, background 0.3s, color 0.3s;
+}
+
+.About .preview-choices span.chosen {
+  color: #fff;
+  background: var(--brand);
+}
+
+.About .preview-choices span.faded {
+  opacity: 0.35;
+}
+
+/* Product cards */
+.About .preview-products {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  animation: bubble-in 0.25s ease-out;
+}
+
+.About .preview-product {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 6px 8px;
+  border-radius: 12px;
+  background: #fff;
+  border: 1.5px solid transparent;
+  box-shadow: 0 1px 3px rgba(20, 20, 50, 0.08);
+  font-size: 0.72rem;
+}
+
+.About .preview-product.pick {
+  border-color: var(--brand);
+}
+
+.About .preview-product .product-pic {
+  height: 62px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  font-size: 1.6rem;
+}
+
+.About .preview-product em {
+  align-self: flex-start;
+  padding: 1px 7px;
+  border-radius: 999px;
+  color: #fff;
+  background: var(--brand);
+  font-style: normal;
+  font-size: 0.62rem;
+  font-weight: 700;
+}
+
+.About .preview-product b {
+  font-size: 0.76rem;
+}
+
+.About .preview-product .product-price {
+  display: flex;
+  gap: 5px;
+  align-items: baseline;
+  font-weight: 700;
+}
+
+.About .preview-product s {
+  color: #8a8a99;
+  font-weight: 400;
+}
+
+.About .preview-product .product-add {
+  margin-top: 2px;
+  padding: 5px 6px;
+  border-radius: 999px;
+  text-align: center;
+  color: #fff;
+  background: var(--brand);
+  font-weight: 700;
+  transition: background 0.3s;
+}
+
+.About .preview-product .product-add.added {
+  background: #16a34a;
+  animation: preview-tap 0.35s ease-out;
+}
+
+@keyframes preview-tap {
+  0% { transform: scale(1); }
+  40% { transform: scale(0.92); }
+  100% { transform: scale(1); }
+}
+
 @media (max-width: 760px) {
   .About .chat-preview {
     grid-template-columns: 1fr;
