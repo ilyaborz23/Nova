@@ -2,7 +2,7 @@ import LegalDoc from "./LegalDoc";
 
 // Privacy policy (/privacy). A DRAFT written from what Nova really does: have a lawyer check it before launch,
 // and keep it true when Nova changes (new data, new services that receive data).
-const UPDATED = "2026-12-08";
+const UPDATED = "2026-12-14";
 
 const DOCS = {
   he: {
@@ -18,7 +18,7 @@ const DOCS = {
       {
         title: "איזה מידע נאסף",
         list: [
-          "בעלי עסקים: כתובת דוא\"ל, סיסמה (נשמרת מוצפנת ב-bcrypt, לא ניתן לקרוא אותה), פרטי העסק (שם, שירותים, מחירים, שעות), קבצים שהועלו, כתובת האתר שנקרא, פרטי ההתראות (דוא\"ל), וחיבורים שהוגדרו (Google Calendar, Webhook).",
+          "בעלי עסקים: כתובת דוא\"ל, סיסמה (נשמרת מוצפנת ב-bcrypt, לא ניתן לקרוא אותה), פרטי העסק (שם, שירותים, מחירים, שעות, לוגו), הטקסט של קבצים שהועלו (הקובץ עצמו לא נשמר, רק הטקסט שלו), כתובת האתר שנקרא, קטלוג המוצרים (בחנות), פרטי ההתראות (דוא\"ל), חיבורים שהוגדרו (Google Calendar, Webhook) ומפתח האימות הדו-שלבי (נשמר מוצפן).",
           "לקוחות של עסקים שכותבים בצ'אט: תוכן ההודעות, ואם בחרו למסור – שם, טלפון ופרטי תור. Nova לא מבקשת מהם מידע נוסף.",
           "מידע טכני: אזור הזמן של הדפדפן (כדי לציין שעות נכון), וכתובת IP שנרשמת ביומני השרת לצורכי אבטחה.",
         ],
@@ -38,10 +38,17 @@ const DOCS = {
         list: [
           "Google (Gemini) – ניתוח ההודעות ומסמכי העסק כדי לנסח תשובות.",
           "Google Calendar – אם בעל העסק חיבר את היומן: בדיקת זמנים פנויים ורישום תורים.",
-          "ספק שליחת דוא\"ל – לשליחת ההתראות לבעל העסק.",
+          "Brevo – שליחת ההתראות בדוא\"ל לבעל העסק.",
           "מערכת שבעל העסק חיבר בעצמו (Webhook, למשל CRM) – פרטי הלידים והתורים נשלחים אליה לפי בחירתו.",
-          "ספק האחסון שבו פועלים השרת ומסד הנתונים.",
+          "Railway – האחסון שבו פועלים השרת ומסד הנתונים.",
           "רשויות – רק אם החוק מחייב.",
+        ],
+      },
+      {
+        title: "איפה המידע נשמר",
+        text: [
+          "השרת ומסד הנתונים נמצאים אצל Railway, בארצות הברית. כלומר, המידע מועבר אל מחוץ לישראל, " +
+            "לספקים שמחויבים לשמור עליו ולהשתמש בו רק כדי לתת את השירות.",
         ],
       },
       {
@@ -55,7 +62,8 @@ const DOCS = {
       {
         title: "כמה זמן המידע נשמר",
         text: [
-          "המידע נשמר כל עוד החשבון של העסק פעיל, או עד שבעל העסק מוחק אותו (למשל מסמך או שיחה). " +
+          "שיחות שלא נכתבה בהן הודעה במשך 12 חודשים נמחקות אוטומטית (לידים ותורים נשארים). " +
+            "שאר המידע נשמר כל עוד החשבון של העסק פעיל, או עד שבעל העסק מוחק אותו (למשל מסמך או שיחה). " +
             "אחרי סגירת חשבון המידע נמחק תוך זמן סביר, למעט מה שהחוק מחייב לשמור.",
         ],
       },
@@ -94,7 +102,7 @@ const DOCS = {
       {
         title: "What we collect",
         list: [
-          "Business owners: email, password (stored hashed with bcrypt; it cannot be read), the business details (name, services, prices, hours), uploaded files, the website address that was read, notification settings (email), and connections that were set up (Google Calendar, webhook).",
+          "Business owners: email, password (stored hashed with bcrypt; it cannot be read), the business details (name, services, prices, hours, logo), the text of uploaded files (the file itself is not kept, only its text), the website address that was read, the product catalog (for shops), notification settings (email), connections that were set up (Google Calendar, webhook), and the two-step sign-in key (stored encrypted).",
           "Customers of businesses who write in the chat: the messages, and, if they choose to give them, name, phone and booking details. Nova does not ask them for anything else.",
           "Technical information: the browser's time zone (to give times correctly), and the IP address recorded in server logs for security.",
         ],
@@ -114,10 +122,17 @@ const DOCS = {
         list: [
           "Google (Gemini): reads the messages and the business's documents to write answers.",
           "Google Calendar: if the owner connected a calendar, to check free times and add bookings.",
-          "An email sending provider: to send the owner's notifications.",
+          "Brevo: sends the owner's email notifications.",
           "A system the owner connected (webhook, for example a CRM): leads and bookings are sent to it by the owner's choice.",
-          "The hosting provider that runs the server and the database.",
+          "Railway: the hosting that runs the server and the database.",
           "Authorities: only when the law requires it.",
+        ],
+      },
+      {
+        title: "Where it is stored",
+        text: [
+          "The server and the database run at Railway, in the United States. So the information is transferred out of " +
+            "Israel, to providers that must protect it and use it only to provide the service.",
         ],
       },
       {
@@ -131,7 +146,8 @@ const DOCS = {
       {
         title: "How long it is kept",
         text: [
-          "Information is kept while the business's account is active, or until the owner deletes it (for example a document " +
+          "Chats with no new message for 12 months are deleted automatically (leads and bookings stay). " +
+            "Other information is kept while the business's account is active, or until the owner deletes it (for example a document " +
             "or a conversation). After an account is closed, its information is deleted within a reasonable time, except what " +
             "the law requires us to keep.",
         ],

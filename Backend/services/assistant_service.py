@@ -1,4 +1,5 @@
 import re
+import unicodedata
 from datetime import date as date_cls, datetime, timedelta
 from zoneinfo import ZoneInfo
 from google.genai import types
@@ -239,6 +240,24 @@ def split_buttons(reply):
     return text, buttons[:4] if len(buttons) >= 2 else []
 
 
+def clean_text(text):
+    """The model's text without broken characters: the model now and then sends junk (private-use or
+    unassigned code points, a pile of accent marks on one letter) that shows as garbage in the chat."""
+    kept, marks = [], 0
+    for ch in text or "":
+        kind = unicodedata.category(ch)
+        if kind in ("Co", "Cn", "Cs") or (kind == "Cc" and ch not in "\n\t"):
+            continue
+        if kind in ("Mn", "Me"):
+            marks += 1
+            if marks > 3:  # Hebrew points need at most 3 on a letter
+                continue
+        else:
+            marks = 0
+        kept.append(ch)
+    return "".join(kept)
+
+
 class AssistantService:
     """Answers a customer of one business: business info + RAG knowledge + tools."""
 
@@ -268,7 +287,7 @@ class AssistantService:
         prompt = self.build_prompt(business, chunks, now, note, visitor_timezone, catalog)
         cards = []  # what the tools showed: product cards, answer buttons
         tools = self._tools(business, conversation_id, now, cards, has_products=bool(catalog["count"]))
-        reply, buttons = split_buttons(self.llm.get_reply(history, prompt, tools))
+        reply, buttons = split_buttons(clean_text(self.llm.get_reply(history, prompt, tools)))
         if buttons and not any(c["type"] == "choices" for c in cards):
             # The question stays in the text; the buttons go under it
             cards.append({"type": "choices", "question": "", "options": [{"label": b, "image": None} for b in buttons]})

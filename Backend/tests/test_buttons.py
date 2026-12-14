@@ -18,3 +18,10 @@ def test_one_option_is_not_buttons_but_the_line_is_hidden():
 def test_at_most_four_and_no_repeats():
     _, buttons = split_buttons("? [[Buttons: a | b | a | c | d | e]]")
     assert buttons == ["a", "b", "c", "d"]
+
+
+def test_clean_text_drops_junk_and_keeps_hebrew():
+    from services.assistant_service import clean_text
+    assert clean_text("לעסק\ue000\U000f0001 עם אתר") == "לעסק עם אתר"
+    assert clean_text("ס" + "\u0301" * 12 + "ל") == "ס" + "\u0301" * 3 + "ל"
+    assert clean_text("שָׁלוֹם 249 ₪ 👋\nשורה") == "שָׁלוֹם 249 ₪ 👋\nשורה"

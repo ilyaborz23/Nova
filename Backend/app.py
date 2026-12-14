@@ -1,9 +1,11 @@
 import logging
+from contextlib import asynccontextmanager
 import uvicorn
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from mysql.connector import Error as MySQLError
+from logic.retention_logic import start_retention_job
 from routes.admin_routes import router as admin_router
 from routes.auth_routes import router as auth_router
 from routes.business_routes import router as business_router
@@ -12,7 +14,13 @@ from routes.integrations_routes import router as integrations_router
 from routes.public_routes import router as public_router
 from utils.app_config import AppConfig
 
-app = FastAPI(title="Nova for Business API")
+@asynccontextmanager
+async def lifespan(app):
+    start_retention_job()  # deletes old chats once a day
+    yield
+
+
+app = FastAPI(title="Nova for Business API", lifespan=lifespan)
 
 # Allow the React app (another port) to call this API.
 # The chat widget on customers' sites is an iframe of the React app, so this is the only origin.

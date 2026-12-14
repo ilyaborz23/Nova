@@ -47,6 +47,8 @@ class AppConfig:
     # and customer messages the bot answers in one chat
     monthly_chat_limit = int(os.getenv("MONTHLY_CHAT_LIMIT", "300"))
     chat_message_limit = int(os.getenv("CHAT_MESSAGE_LIMIT", "50"))
+    # Chats with no message for this many days are deleted (leads and bookings stay); 0 = keep forever
+    chat_retention_days = int(os.getenv("CHAT_RETENTION_DAYS", "365"))
 
     frontend_url = os.getenv("FRONTEND_URL", "http://localhost:5173")
 
