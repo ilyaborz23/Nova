@@ -20,15 +20,27 @@ export default function Menu() {
   }
 
   return (
-    // The bar keeps one layout in both languages (only its texts change)
+    // A floating capsule: the logo, the pages in the middle, the account at the end.
+    // It keeps one layout in both languages (only its texts change).
     <nav className="Menu" dir="ltr">
-      <div className="start">
-        <NavLink to="/" className="brand">
-          <Logo size={34} />
-          <span className="name">Nova</span>
-        </NavLink>
+      <NavLink to="/" className="brand">
+        <Logo size={30} />
+        <span className="name">Nova</span>
+      </NavLink>
 
-        {/* Theme and language: top left, next to the logo */}
+      <div className="links">
+        <NavLink to="/" end className="page">{t("menu.home")}</NavLink>
+        <Link to="/#pricing" className="page">{t("menu.pricing")}</Link>
+        {business && (
+          // A Nova admin has only the admin panel, not a business dashboard
+          business.is_admin
+            ? <NavLink to="/admin">{t("menu.admin")}</NavLink>
+            : <NavLink to="/dashboard">{t("menu.dashboard")}</NavLink>
+        )}
+      </div>
+
+      <div className="end">
+        {/* Theme and language */}
         <div className="preferences">
           <button className="theme-toggle" onClick={toggleTheme}
                   title={theme === "dark" ? t("menu.toLight") : t("menu.toDark")}
@@ -55,22 +67,19 @@ export default function Menu() {
             ))}
           </div>
         </div>
-      </div>
 
-      <div className="links">
-        <NavLink to="/" end>{t("menu.home")}</NavLink>
-        <Link to="/#pricing">{t("menu.pricing")}</Link>
         {business ? (
-          <>
-            {/* A Nova admin has only the admin panel, not a business dashboard */}
-            {business.is_admin
-              ? <NavLink to="/admin">{t("menu.admin")}</NavLink>
-              : <NavLink to="/dashboard">{t("menu.dashboard")}</NavLink>}
-            <button className="logout" onClick={logoutAndLeave}>{t("menu.logout")}</button>
-          </>
+          <button className="logout" onClick={logoutAndLeave}>{t("menu.logout")}</button>
         ) : (
           <>
-            <NavLink to="/login">{t("menu.login")}</NavLink>
+            <NavLink to="/login" className="login">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+                   strokeLinecap="round" aria-hidden="true">
+                <circle cx="12" cy="8" r="4" />
+                <path d="M4 21a8 8 0 0 1 16 0" />
+              </svg>
+              <span>{t("menu.login")}</span>
+            </NavLink>
             <NavLink to="/register" className="cta">{t("menu.getStarted")}</NavLink>
           </>
         )}

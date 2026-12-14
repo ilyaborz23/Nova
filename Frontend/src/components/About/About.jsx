@@ -21,12 +21,14 @@ function useStart() {
 export default function About() {
   const { t } = usePreferences();
   const start = useStart();
-  const { hash } = useLocation();
+  const { hash, key } = useLocation();
 
-  // Footer links like /#how scroll to their section, also when coming from another page
+  // Links like /#pricing scroll to their section, also when coming from another page.
+  // "Home" on the home page itself scrolls back up. The key changes on every click, even on the same address.
   useEffect(() => {
     if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: "smooth" });
-  }, [hash]);
+    else document.querySelector(".About")?.scrollTo({ top: 0, behavior: "smooth" });
+  }, [hash, key]);
 
   return (
     <div className="About">

@@ -1,10 +1,16 @@
+/* A floating capsule: logo | pages in the middle | account */
 .Menu {
   max-width: 1100px;
-  margin: 0 auto;
-  padding: 12px 20px;
-  display: flex;
+  margin: 10px auto;
+  padding: 6px 6px 6px 18px;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  justify-content: space-between;
+  gap: 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.12);
 }
 
 .Menu a {
@@ -48,11 +54,29 @@
 
 .Menu .links {
   display: flex;
+  align-items: center;
   gap: 4px;
 }
 
-.Menu .links {
+.Menu .links a {
+  border-radius: 999px;
+  padding: 7px 14px;
+}
+
+.Menu .end {
+  justify-self: end;
+  display: flex;
   align-items: center;
+  gap: 8px;
+}
+
+.Menu .login {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+  font-weight: 600;
+  border-radius: 999px;
 }
 
 .Menu .logout {
@@ -69,20 +93,22 @@
   background: var(--hover);
 }
 
-.Menu .links a.cta,
-.Menu .links a.cta:hover,
-.Menu .links a.cta.active {
+.Menu a.cta,
+.Menu a.cta:hover,
+.Menu a.cta.active {
   color: #fff;
+  font-weight: 700;
+  padding: 10px 22px;
+  white-space: nowrap;
+  border-radius: 999px;
   background: var(--gemini-gradient);
 }
 
-/* ---------- theme and language ---------- */
-.Menu .start {
-  display: flex;
-  align-items: center;
-  gap: 18px;
+.Menu a.cta:hover {
+  filter: brightness(1.08);
 }
 
+/* ---------- theme and language ---------- */
 .Menu .preferences {
   display: flex;
   align-items: center;
@@ -90,11 +116,11 @@
 }
 
 .Menu .theme-toggle {
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   display: grid;
   place-items: center;
-  border-radius: 10px;
+  border-radius: 50%;
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text-muted);
@@ -114,7 +140,7 @@
   display: flex;
   padding: 3px;
   gap: 2px;
-  border-radius: 10px;
+  border-radius: 999px;
   border: 1px solid var(--border);
   background: var(--bg);
 }
@@ -123,7 +149,7 @@
   min-width: 34px;
   padding: 4px 8px;
   border: none;
-  border-radius: 7px;
+  border-radius: 999px;
   background: none;
   color: var(--text-muted);
   font-size: 0.8rem;
@@ -139,13 +165,29 @@
   color: var(--text);
 }
 
-@media (max-width: 640px) {
+/* Narrow screens: Home and Pricing leave the bar (the logo leads home), the dashboard stays */
+@media (max-width: 820px) {
   .Menu {
-    flex-wrap: wrap;
-    gap: 8px;
+    grid-template-columns: auto 1fr auto;
+    margin: 8px 0;
   }
 
-  .Menu .brand .name {
+  .Menu .links .page {
     display: none;
+  }
+}
+
+@media (max-width: 520px) {
+  .Menu {
+    padding-inline-start: 12px;
+  }
+
+  .Menu .brand .name,
+  .Menu .login span {
+    display: none;
+  }
+
+  .Menu a.cta {
+    padding: 9px 14px;
   }
 }

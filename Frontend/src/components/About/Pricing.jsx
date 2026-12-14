@@ -5,10 +5,10 @@ import { CONTACT_EMAIL } from "../Footer/contact";
 
 // The plans, as Backend/utils/plans.py has them (ILS a month, without VAT). Paid for a year: 2 months free.
 const PLANS = [
-  { key: "social", price: 199, chats: 300, siteChat: false, products: false, trial: true },
-  { key: "start", price: 249, chats: 300, siteChat: true, products: false, trial: true },
-  { key: "business", price: 449, chats: 1000, siteChat: true, products: false, trial: false, popular: true },
-  { key: "shop", price: 749, chats: 3000, siteChat: true, products: true, trial: false },
+  { key: "social", price: 199, chats: 300, trial: true, lines: ["channels", "answers", "noSite"] },
+  { key: "start", price: 249, chats: 300, trial: true, plus: "social", lines: ["siteChat", "learns"] },
+  { key: "business", price: 449, chats: 1000, trial: false, plus: "start", popular: true, lines: ["busy"] },
+  { key: "shop", price: 749, chats: 3000, trial: false, plus: "business", lines: ["products", "import", "currency"] },
 ];
 const yearly = (price) => Math.round((price * 10) / 12);
 
@@ -44,8 +44,14 @@ export default function Pricing() {
             {/* the same height in both periods, so the cards do not jump */}
             <small className="plan-billing">{year ? t("price.billedYearly", number(p.price * 10)) : "\u00a0"}</small>
             <ul>
+              {p.plus && <li className="plus">{t("price.plus", t(`plan.${p.plus}`))}</li>}
               <li><b>{t("price.chats", number(p.chats))}</b></li>
-              <li>{t(p.products ? "price.products" : p.siteChat ? "price.siteChat" : "price.noSite")}</li>
+              {p.lines.map((line) => (
+                <li key={line}>
+                  {t(`price.f.${line}`)}
+                  {line === "channels" && <em>{t("price.soon")}</em>}
+                </li>
+              ))}
             </ul>
             {p.trial ? (
               <Link className={p.popular ? "primary" : "secondary"} to={`/register?plan=${p.key}`}>{t("price.try")}</Link>
@@ -63,7 +69,6 @@ export default function Pricing() {
         <h3>{t("price.allTitle")}</h3>
         <ul>
           {t("price.all").map((item) => <li key={item}>✓ {item}</li>)}
-          <li>✓ {t("price.social")} <em>{t("price.soon")}</em></li>
         </ul>
         <p className="muted">{t("price.note")}</p>
       </div>

@@ -1373,6 +1373,17 @@
   font-weight: 700;
 }
 
+/* "Everything in Start, plus:" */
+.About .plan li.plus {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.About .plan li.plus::before {
+  content: none;
+}
+
 .About .plan li em,
 .About .everywhere li em {
   margin-inline-start: 4px;
