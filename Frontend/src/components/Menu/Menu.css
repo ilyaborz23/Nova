@@ -1,10 +1,10 @@
-/* A floating capsule: logo | pages in the middle | account */
+/* A floating capsule: logo and the home page's sections | the account at the end */
 .Menu {
   max-width: 1100px;
   margin: 10px auto;
   padding: 6px 6px 6px 18px;
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
   border: 1px solid var(--border);
@@ -56,6 +56,9 @@
   display: flex;
   align-items: center;
   gap: 4px;
+  /* right after the logo (the bar itself is always left-to-right; only the links' order follows the language) */
+  justify-self: start;
+  margin-left: 18px;
 }
 
 /* Inside the dashboard: the pages are not shown, but keep their place (the account stays at the end) */
