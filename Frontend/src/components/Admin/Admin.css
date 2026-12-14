@@ -540,3 +540,69 @@
 .Dashboard.admin .limit-form input {
   width: 200px;
 }
+
+/* ---------- money: the plans a month, trials that end soon ---------- */
+.Dashboard.admin .billing {
+  display: grid;
+  grid-template-columns: minmax(240px, 1fr) 2fr;
+  gap: 12px;
+}
+
+.Dashboard.admin .billing .card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.Dashboard.admin .billing .label {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.Dashboard.admin .billing-total .value {
+  font-size: 2rem;
+  line-height: 1.1;
+}
+
+.Dashboard.admin .billing-trials ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.Dashboard.admin .billing-trials li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+}
+
+.Dashboard.admin .plan-cell {
+  white-space: nowrap;
+}
+
+.Dashboard.admin .trial-badge {
+  display: inline-block;
+  margin-top: 2px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  color: #b45309;
+  background: #fef3c7;
+}
+
+.Dashboard.admin td .trial-badge {
+  display: block;
+  width: fit-content;
+}
+
+@media (max-width: 760px) {
+  .Dashboard.admin .billing {
+    grid-template-columns: 1fr;
+  }
+}

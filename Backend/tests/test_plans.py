@@ -76,3 +76,25 @@ def test_social_plan_has_no_chat_button_on_a_site(dal, business):
     assert public_routes.get_business_card(business["slug"], dal)["site_chat"] is True
     AdminLogic(dal).set_plan(business["id"], "social", trial_days=14)  # not even in its trial
     assert public_routes.get_business_card(business["slug"], dal)["site_chat"] is False
+
+
+def test_billing_counts_plans_past_the_trial_and_lists_trials_that_end_soon(dal, business):
+    admin = AdminLogic(dal)
+    before = admin.get_billing()
+    # A new start business is in its 14-day trial: not paying yet, and its trial does not end soon
+    row = next(b for b in admin.get_businesses() if b["id"] == business["id"])
+    assert (row["plan"], row["price"], row["trial"]) == ("start", 249, True)
+    assert business["id"] not in [b["id"] for b in before["trials_ending"]]
+
+    dal.execute("UPDATE businesses SET trial_ends_at = UTC_TIMESTAMP() + INTERVAL 2 DAY WHERE id = %s",
+                (business["id"],))
+    assert business["id"] in [b["id"] for b in admin.get_billing()["trials_ending"]]
+
+    admin.set_plan(business["id"], "business", 0)  # paid from the start: no trial
+    after = admin.get_billing()
+    assert after["monthly"] == before["monthly"] + 449
+    assert after["by_plan"]["business"] == before["by_plan"]["business"] + 1
+    assert after["trials"] == before["trials"] - 1
+
+    admin.set_active(business["id"], False)  # a blocked business pays nothing
+    assert admin.get_billing()["monthly"] == before["monthly"]

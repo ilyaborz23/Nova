@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from logic.usage_logic import UsageLogic
 from utils.plans import PLANS, TRIAL_PLANS, plan_of
 from utils.app_config import AppConfig
@@ -8,6 +8,8 @@ from utils.app_config import AppConfig
 CUSTOMER_BUSINESSES = (
     "(SELECT cb.id FROM businesses cb JOIN owners co ON co.id = cb.owner_id WHERE co.is_admin = 0)"
 )
+
+TRIAL_WARNING_DAYS = 3  # trials that end this soon are listed in the admin panel: time to call about paying
 
 # What the activity chart can count per day: (table, date column, condition, business id column)
 ACTIVITY_METRICS = {
@@ -49,9 +51,10 @@ class AdminLogic:
         )
 
     def get_businesses(self):
-        """Every customer business (not the admins') with its owner and how much it uses the bot."""
-        return self.dal.get_table(
-            "SELECT b.id, b.name, b.slug, b.is_active, b.created_at, o.email AS owner_email, o.is_admin, "
+        """Every customer business (not the admins') with its owner, its plan and how much it uses the bot."""
+        rows = self.dal.get_table(
+            "SELECT b.id, b.name, b.slug, b.is_active, b.created_at, b.plan, b.trial_ends_at, b.monthly_chat_limit, "
+            "o.email AS owner_email, o.is_admin, "
             "(SELECT COUNT(*) FROM conversations c WHERE c.business_id = b.id) AS conversations, "
             "(SELECT COUNT(*) FROM messages m JOIN conversations c ON c.id = m.conversation_id "
             "  WHERE c.business_id = b.id AND m.role = 'user') AS customer_messages, "
@@ -63,6 +66,33 @@ class AdminLogic:
             "FROM businesses b JOIN owners o ON o.id = b.owner_id WHERE o.is_admin = 0 "
             "ORDER BY b.created_at DESC"
         )
+        for row in rows:
+            features = plan_of(row)  # the plan, its price, and whether it is still a free trial
+            row.update(plan=features["plan"], price=features["price"], trial=features["trial"],
+                       trial_ends_at=features["trial_ends_at"])
+            row.pop("monthly_chat_limit", None)
+        return rows
+
+    def get_billing(self, now=None):
+        """What the plans bring in a month (₪ without VAT): active businesses past their free trial.
+        Nova has no payments yet: this is what the businesses should pay, not what was paid.
+        Also the trials that end within TRIAL_WARNING_DAYS days (soonest first): time to call about paying."""
+        now = now or datetime.now(timezone.utc).replace(tzinfo=None)
+        businesses = self.get_businesses()
+        paying = [b for b in businesses if b["is_active"] and not b["trial"]]
+        ending = sorted(
+            (b for b in businesses
+             if b["is_active"] and b["trial"] and b["trial_ends_at"] <= now + timedelta(days=TRIAL_WARNING_DAYS)),
+            key=lambda b: b["trial_ends_at"],
+        )
+        return {
+            "monthly": sum(b["price"] for b in paying),
+            "paying": len(paying),
+            "by_plan": {name: sum(1 for b in paying if b["plan"] == name) for name in PLANS},
+            "trials": sum(1 for b in businesses if b["is_active"] and b["trial"]),
+            "trials_ending": [{k: b[k] for k in ("id", "name", "owner_email", "plan", "price", "trial_ends_at")}
+                              for b in ending],
+        }
 
     def get_business(self, business_id):
         return self.dal.get_scalar(

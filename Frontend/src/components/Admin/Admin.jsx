@@ -3,13 +3,52 @@ import { Navigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { adminService } from "../../services/adminService";
 import { getErrorMessage } from "../../services/api";
-import { formatTime } from "../../services/businessService";
+import { formatTime, utc } from "../../services/businessService";
 import BusinessDrawer from "./BusinessDrawer";
 import { ActivityChart, Sparkline } from "./charts";
 import "../Dashboard/Dashboard.css";
 import "./Admin.css";
 
 const sum = (list) => list.reduce((a, b) => a + b, 0);
+const ADMIN_LOCALE = "en-GB"; // the admin panel is in English, whatever the site's language
+const PLAN_NAMES = { social: "Social", start: "Start", business: "Business", shop: "Shop" };
+// "17 Dec" from a UTC time of the database
+const day = (value) => new Date(utc(value)).toLocaleDateString(ADMIN_LOCALE, { day: "numeric", month: "short" });
+
+// What the plans bring in a month, and the free trials that end soon (time to call about paying)
+function Billing({ billing, onOpen }) {
+  const plans = Object.entries(billing.by_plan).filter(([, n]) => n > 0);
+  return (
+    <div className="billing">
+      <div className="card billing-total">
+        <span className="label">Plans a month</span>
+        <b className="value">{billing.monthly.toLocaleString("en-US")} ₪</b>
+        <small className="muted">
+          {billing.paying} past the free trial
+          {plans.length > 0 && <> · {plans.map(([p, n]) => `${PLAN_NAMES[p]} ${n}`).join(" · ")}</>}
+          {" · "}{billing.trials} in a free trial. Without VAT; what the plans cost, not what was paid.
+        </small>
+      </div>
+      <div className="card billing-trials">
+        <span className="label">Free trials ending in 3 days</span>
+        {billing.trials_ending.length === 0 ? (
+          <p className="muted">None. Nobody to call about paying right now.</p>
+        ) : (
+          <ul>
+            {billing.trials_ending.map((b) => (
+              <li key={b.id}>
+                <button className="name-button" onClick={() => onOpen(b.id)}>{b.name}</button>
+                <span className="muted">{b.owner_email}</span>
+                <span>{PLAN_NAMES[b.plan]} · {b.price} ₪</span>
+                <b className="trial-badge">ends {day(b.trial_ends_at)}</b>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}
 
 // This week vs the week before, from the daily series
 function weekDelta(series) {
@@ -36,6 +75,7 @@ export default function Admin() {
   const [stats, setStats] = useState(null);
   const [activity, setActivity] = useState(null);
   const [businesses, setBusinesses] = useState(null);
+  const [billing, setBilling] = useState(null);
   const [search, setSearch] = useState("");
   const [openId, setOpenId] = useState(null);
   const [drawerVersion, setDrawerVersion] = useState(0);
@@ -45,11 +85,13 @@ export default function Admin() {
   const isAdmin = Boolean(business?.is_admin);
 
   const load = useCallback(() => {
-    Promise.all([adminService.getStats(), adminService.getActivity(30), adminService.getBusinesses()])
-      .then(([s, a, b]) => {
+    Promise.all([adminService.getStats(), adminService.getActivity(30), adminService.getBusinesses(),
+                 adminService.getBilling()])
+      .then(([s, a, b, money]) => {
         setStats(s);
         setActivity(a);
         setBusinesses(b);
+        setBilling(money);
       })
       .catch((err) => setError(getErrorMessage(err)));
   }, []);
@@ -146,6 +188,8 @@ export default function Admin() {
               ))}
             </div>
 
+            {billing && <Billing billing={billing} onOpen={setOpenId} />}
+
             <ActivityChart activity={activity} />
 
             <div className="admin-toolbar">
@@ -165,7 +209,7 @@ export default function Admin() {
                 <table className="businesses">
                   <thead>
                     <tr>
-                      <th>Business</th><th>Owner</th><th>Joined</th><th className="num">Chats</th>
+                      <th>Business</th><th>Owner</th><th>Plan</th><th>Joined</th><th className="num">Chats</th>
                       <th className="num">Messages</th><th className="num">Leads</th><th className="num">Bookings</th>
                       <th className="num">Docs</th><th>Last activity</th><th>Status</th><th />
                     </tr>
@@ -180,13 +224,17 @@ export default function Admin() {
                           </button>
                         </td>
                         <td>{b.owner_email}{b.is_admin ? <span className="badge admin-badge">admin</span> : null}</td>
-                        <td>{formatTime(b.created_at)}</td>
+                        <td>
+                          <span className="plan-cell">{PLAN_NAMES[b.plan]} · {b.price} ₪</span>
+                          {b.trial && <small className="trial-badge">trial until {day(b.trial_ends_at)}</small>}
+                        </td>
+                        <td>{formatTime(b.created_at, ADMIN_LOCALE)}</td>
                         <td className="num">{b.conversations}</td>
                         <td className="num">{b.customer_messages}</td>
                         <td className="num">{b.leads}</td>
                         <td className="num">{b.bookings}</td>
                         <td className="num">{b.documents}</td>
-                        <td>{b.last_activity ? formatTime(b.last_activity) : "—"}</td>
+                        <td>{b.last_activity ? formatTime(b.last_activity, ADMIN_LOCALE) : "—"}</td>
                         <td>
                           <span className={`badge ${b.is_active ? "active" : "off"}`}>
                             {b.is_active ? "● Active" : "■ Blocked"}
@@ -221,6 +269,7 @@ export default function Admin() {
           onClose={closeDrawer}
           onToggleActive={toggleActive}
           onDelete={remove}
+          onChanged={load}
           busy={busyId === openId}
         />
       )}

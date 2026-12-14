@@ -3,6 +3,8 @@ import Markdown from "react-markdown";
 import { adminService } from "../../services/adminService";
 import { getErrorMessage } from "../../services/api";
 import { formatTime } from "../../services/businessService";
+
+const ADMIN_LOCALE = "en-GB"; // the admin panel is in English
 import { ActivityChart } from "./charts";
 import { METRICS } from "./metrics";
 
@@ -10,7 +12,7 @@ const LANGUAGES = { en: "English", he: "Hebrew", ru: "Russian" };
 const ROLE_NAMES = { user: "Customer", assistant: "Bot", owner: "Team" };
 
 // One business in detail: opens from the side when the admin clicks a row
-export default function BusinessDrawer({ businessId, onClose, onToggleActive, onDelete, busy }) {
+export default function BusinessDrawer({ businessId, onClose, onToggleActive, onDelete, busy, onChanged }) {
   const [business, setBusiness] = useState(null);
   const [activity, setActivity] = useState(null);
   const [openChat, setOpenChat] = useState(null);
@@ -50,7 +52,10 @@ export default function BusinessDrawer({ businessId, onClose, onToggleActive, on
     setSavingLimit(true);
     adminService
       .setPlan(businessId, plan, trialDays)
-      .then(setBusiness)
+      .then((b) => {
+        setBusiness(b);
+        onChanged?.(); // the list's plan column and the monthly total
+      })
       .catch((err) => setError(getErrorMessage(err)))
       .finally(() => setSavingLimit(false));
   }
@@ -88,7 +93,7 @@ export default function BusinessDrawer({ businessId, onClose, onToggleActive, on
             <h2>{business?.name || "…"}</h2>
             {business && (
               <small className="muted">
-                {business.owner_email} · joined {formatTime(business.created_at)} ·{" "}
+                {business.owner_email} · joined {formatTime(business.created_at, ADMIN_LOCALE)} ·{" "}
                 <a href={`/chat/${business.slug}`} target="_blank" rel="noreferrer">open chat ↗</a>
               </small>
             )}
@@ -181,7 +186,7 @@ export default function BusinessDrawer({ businessId, onClose, onToggleActive, on
                 <ul className="plain-list">
                   {business.documents.map((d) => (
                     <li key={d.id}>
-                      📄 {d.filename} <small className="muted">· {d.chunk_count} chunks · {formatTime(d.created_at)}</small>
+                      📄 {d.filename} <small className="muted">· {d.chunk_count} chunks · {formatTime(d.created_at, ADMIN_LOCALE)}</small>
                     </li>
                   ))}
                 </ul>
@@ -199,7 +204,7 @@ export default function BusinessDrawer({ businessId, onClose, onToggleActive, on
                       <button className="chat-row" onClick={() => toggleChat(c.id)} aria-expanded={openChat === c.id}>
                         <span dir="auto">{c.title}</span>
                         <small className="muted">
-                          {c.message_count} messages · {formatTime(c.last_message_at || c.created_at)}
+                          {c.message_count} messages · {formatTime(c.last_message_at || c.created_at, ADMIN_LOCALE)}
                         </small>
                       </button>
                       {openChat === c.id && (
@@ -209,7 +214,7 @@ export default function BusinessDrawer({ businessId, onClose, onToggleActive, on
                           ) : (
                             messages[c.id].map((m) => (
                               <div key={m.id} className={`msg ${m.role}`} dir="auto">
-                                <small>{ROLE_NAMES[m.role]} · {formatTime(m.created_at)}</small>
+                                <small>{ROLE_NAMES[m.role]} · {formatTime(m.created_at, ADMIN_LOCALE)}</small>
                                 {m.role === "user" ? <p>{m.content}</p> : <Markdown>{m.content}</Markdown>}
                               </div>
                             ))

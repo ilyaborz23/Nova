@@ -6,6 +6,11 @@ class AdminService {
     return (await api.get("/admin/stats")).data;
   }
 
+  // What the plans bring in a month and the free trials that end soon
+  async getBilling() {
+    return (await api.get("/admin/billing")).data;
+  }
+
   async getBusinesses() {
     return (await api.get("/admin/businesses")).data;
   }

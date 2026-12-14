@@ -207,11 +207,12 @@ export const businessService = new BusinessService();
 export const utc = (value) => (value && !/[zZ]|[+-]\d\d:?\d\d$/.test(value) ? `${value}Z` : value);
 
 // When something happened, in the viewer's own time
-export function formatTime(value) {
-  return formatDate(utc(value));
+export function formatTime(value, locale) {
+  return formatDate(utc(value), locale);
 }
 
-export function formatDate(value) {
-  const locale = document.documentElement.lang === "he" ? "he-IL" : undefined;
+// In the page's language (English dates for an English page, also in a browser set to another language),
+// or in the `locale` given (the admin panel is always in English)
+export function formatDate(value, locale = document.documentElement.lang === "he" ? "he-IL" : "en-GB") {
   return value ? new Date(value).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" }) : "";
 }

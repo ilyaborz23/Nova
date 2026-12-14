@@ -41,6 +41,12 @@ def get_stats(admin_id=Depends(get_admin_id), dal=Depends(get_dal)):
     return AdminLogic(dal).get_stats()
 
 
+# GET /api/admin/billing - what the plans bring in a month, and the free trials that end soon
+@router.get("/billing")
+def get_billing(admin_id=Depends(get_admin_id), dal=Depends(get_dal)):
+    return AdminLogic(dal).get_billing()
+
+
 # GET /api/admin/businesses - every business with its owner and usage
 @router.get("/businesses")
 def get_businesses(admin_id=Depends(get_admin_id), dal=Depends(get_dal)):
