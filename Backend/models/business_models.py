@@ -106,6 +106,8 @@ class BusinessUpdateModel(BaseModel):
     opening_hours: Optional[OpeningHoursModel] = None
     bookings_enabled: Optional[bool] = None
     currency: Optional[Literal["ILS", "USD", "EUR", "GBP"]] = None
+    # The chat shows prices converted into it; "" = as in the store
+    display_currency: Optional[Literal["", "ILS", "USD", "EUR", "GBP"]] = None
     tone: Optional[str] = Field(default=None, max_length=255)
     greeting: Optional[str] = Field(default=None, max_length=255)
     timezone: Optional[str] = Field(default=None, max_length=64)

@@ -106,9 +106,10 @@ export default function Products() {
     }
   }
 
-  async function setCurrency(currency) {
+  // fields: { currency } (of the catalog's prices) or { display_currency } (the chat converts into it; "" = no)
+  async function setCurrency(fields) {
     try {
-      setBusiness(await businessService.updateBusiness({ currency }));
+      setBusiness(await businessService.updateBusiness(fields));
     } catch (err) {
       setMessage({ ok: false, text: getErrorMessage(err) });
     }
@@ -161,8 +162,17 @@ export default function Products() {
         <strong>{t("products.count", total)}</strong>
         <label className="inline-select">
           {t("products.currency")}
-          <select value={business.currency} onChange={(e) => setCurrency(e.target.value)}>
+          <select value={business.currency} onChange={(e) => setCurrency({ currency: e.target.value })}>
             {["ILS", "USD", "EUR", "GBP"].map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+        </label>
+        <label className="inline-select" title={t("products.displayHint")}>
+          {t("products.displayCurrency")}
+          <select value={business.display_currency || ""}
+                  onChange={(e) => setCurrency({ display_currency: e.target.value })}>
+            <option value="">{t("products.displayAsStore")}</option>
+            {["ILS", "USD", "EUR", "GBP"].filter((c) => c !== business.currency)
+              .map((c) => <option key={c} value={c}>≈ {c}</option>)}
           </select>
         </label>
         {total > 0 && (

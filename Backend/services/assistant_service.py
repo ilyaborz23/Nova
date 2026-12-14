@@ -10,6 +10,7 @@ from logic.product_logic import ProductLogic
 from services.google_calendar_service import CalendarError
 from services.llm_service import LLMService
 from services.notification_service import NotificationService
+from services.rates_service import price_display
 from utils.app_config import AppConfig
 
 BOOKING_SECTION = """## Booking (book_appointment)
@@ -37,7 +38,7 @@ The business sells products: {count} in its catalog{categories}.
 - Mention ONLY products that search_products returned. Never invent products, prices, sizes, stock or discounts.
 - The customer can add a product to the cart, or open its page, from its card. If they ask for a size or color,
   say which ones exist (from search_products).
-
+{prices}
 """
 
 PROMPT = """{intro} You chat with the business's customers on its website.
@@ -249,6 +250,18 @@ class AssistantService:
         return reply, cards
 
     @staticmethod
+    def _prices_rule(business):
+        """How the bot speaks about prices when the chat shows them converted into another currency."""
+        display = price_display(business)
+        if not display:
+            return ""
+        store, shown = business.get("currency") or "ILS", display["currency"]
+        return (f"- Catalog prices are in {store}; the customer sees them as about {shown} (1 {store} = "
+                f"{display['rate']:.4g} {shown}, today's rate). When you name a price, give the approximate {shown} "
+                f"price from price_about and the store's {store} price, and say that the store charges in {store}. "
+                f"max_price of search_products is in {store}: convert a budget the customer gives in {shown}.\n")
+
+    @staticmethod
     def _intro(business):
         bot_name = (business.get("bot_name") or "").strip()
         if bot_name:
@@ -311,6 +324,7 @@ class AssistantService:
             products = PRODUCTS_SECTION.format(
                 count=catalog["count"],
                 categories=f" (categories: {', '.join(categories)})" if categories else "",
+                prices=AssistantService._prices_rule(business),
             )
         return PROMPT.format(
             name=business["name"],
@@ -494,8 +508,13 @@ class AssistantService:
             found = self.products.search(business_id, str(query or ""), max_price, category)
             if not found:
                 return {"ok": True, "products": [], "note": "Nothing found. Say so and offer other options."}
+            display = price_display(business)
+
+            def about(price):
+                return round(float(price) * display["rate"], 2) if display and price is not None else None
             return {"ok": True, "products": [{
                 "id": p["id"], "title": p["title"], "category": p["category"], "price": p["price"],
+                **({"price_about": about(p["price"])} if display else {}),
                 "old_price": p["compare_price"], "in_stock": p["in_stock"],
                 "options": [v["title"] for v in p["variants"] if v["title"] and v["available"]][:20],
                 "description": (p["description"] or "")[:300],
@@ -519,6 +538,7 @@ class AssistantService:
                 "type": "products", "items": items, "recommended": recommended,
                 "reason": re.sub(r"\s+", " ", str(reason or "")).strip()[:300] or None,
                 "currency": business.get("currency") or "ILS",
+                "display": price_display(business),  # prices converted into another currency, or None
             })
             return {"ok": True, "shown": len(items)}
 

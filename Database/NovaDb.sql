@@ -45,11 +45,13 @@ CREATE TABLE `businesses` (
   -- When enabled, the bot books only inside them (null = closed that day).
   `opening_hours` varchar(600) DEFAULT NULL,
   -- 0 = the bot takes no bookings (e.g. a shop). `shop_url` / `shop_platform`: the online store whose catalog is
-  -- imported and whose cart the chat adds to. `currency`: of the products' prices.
+  -- imported and whose cart the chat adds to. `currency`: of the products' prices. `display_currency`: the chat
+  -- shows them converted into it (about, at the day's rate); '' = as in the store.
   `bookings_enabled` tinyint(1) NOT NULL DEFAULT 1,
   `shop_url` varchar(500) DEFAULT NULL,
   `shop_platform` enum('shopify','woocommerce') DEFAULT NULL,
   `currency` char(3) NOT NULL DEFAULT 'ILS',
+  `display_currency` char(3) NOT NULL DEFAULT '',
   `tone` varchar(255) DEFAULT NULL,
   `greeting` varchar(255) DEFAULT NULL,
   `timezone` varchar(64) NOT NULL DEFAULT 'Asia/Jerusalem',

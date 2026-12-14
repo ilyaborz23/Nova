@@ -53,7 +53,7 @@ function Gallery({ images, title }) {
   );
 }
 
-function ProductCard({ product, isPick, reason, currency, t, lang, cart, onSimilar }) {
+function ProductCard({ product, isPick, reason, currency, display, t, lang, cart, onSimilar }) {
   // Sizes / colors to choose from (a product with one unnamed variant has none)
   const options = product.variants.filter((v) => v.title);
   const [variantId, setVariantId] = useState(
@@ -90,10 +90,25 @@ function ProductCard({ product, isPick, reason, currency, t, lang, cart, onSimil
             {product.rating_count ? <small> ({product.rating_count})</small> : null}
           </div>
         )}
-        <div className="price">
-          {price != null && <b>{formatPrice(price, currency, lang)}</b>}
-          {product.compare_price != null && <s>{formatPrice(product.compare_price, currency, lang)}</s>}
-        </div>
+        {display ? (
+          // Converted at the day's rate: about, in whole units; the store's own price under it
+          <>
+            <div className="price">
+              {price != null && <b>≈ {formatPrice(Math.round(price * display.rate), display.currency, lang)}</b>}
+              {product.compare_price != null && (
+                <s>{formatPrice(Math.round(product.compare_price * display.rate), display.currency, lang)}</s>
+              )}
+            </div>
+            {price != null && (
+              <small className="store-price">{formatPrice(Number(price), currency, lang)} · {t.storePrice}</small>
+            )}
+          </>
+        ) : (
+          <div className="price">
+            {price != null && <b>{formatPrice(price, currency, lang)}</b>}
+            {product.compare_price != null && <s>{formatPrice(product.compare_price, currency, lang)}</s>}
+          </div>
+        )}
 
         {product.in_stock && options.length > 1 && (
           <select value={variantId} onChange={(e) => { setVariantId(e.target.value); setState("idle"); }}
@@ -166,7 +181,7 @@ export function ProductCards({ card, t, lang, cart, onSimilar }) {
       <div className="product-row" ref={rowRef} onScroll={update}>
         {card.items.map((p) => (
           <ProductCard key={p.id} product={p} isPick={p.id === card.recommended} reason={card.reason}
-                       currency={card.currency} t={t} lang={lang} cart={cart} onSimilar={onSimilar} />
+                       currency={card.currency} display={card.display} t={t} lang={lang} cart={cart} onSimilar={onSimilar} />
         ))}
       </div>
       {edges.back && (

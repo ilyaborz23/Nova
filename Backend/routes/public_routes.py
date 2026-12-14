@@ -6,6 +6,7 @@ from logic.usage_logic import ChatLimitError, UsageLogic
 from models.message_model import NewMessageModel
 from services.assistant_service import AssistantService
 from services.notification_service import NotificationService
+from services.rates_service import price_display
 from utils.app_config import AppConfig
 from utils.dal import get_dal
 from utils.rate_limit import limit_chat
@@ -124,7 +125,8 @@ def similar_products(slug: str, product_id: int, dal=Depends(get_dal)):
     items = ProductLogic(dal).similar(business["id"], product_id)
     if items is None:
         raise HTTPException(status_code=404, detail="Product not found")
-    return {"type": "products", "items": items, "recommended": None, "reason": None, "currency": business["currency"]}
+    return {"type": "products", "items": items, "recommended": None, "reason": None, "currency": business["currency"],
+            "display": price_display(business)}
 
 
 NOBODY_ANSWERED = (
