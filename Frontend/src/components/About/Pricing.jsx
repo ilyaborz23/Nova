@@ -41,14 +41,11 @@ export default function Pricing() {
               <b>{number(year ? yearly(p.price) : p.price)} ₪</b>
               <span>{t("price.perMonth")}</span>
             </div>
-            <small className="plan-billing">
-              {year ? t("price.billedYearly", number(p.price * 10)) : t("price.plusVat")}
-            </small>
+            {/* the same height in both periods, so the cards do not jump */}
+            <small className="plan-billing">{year ? t("price.billedYearly", number(p.price * 10)) : "\u00a0"}</small>
             <ul>
               <li><b>{t("price.chats", number(p.chats))}</b></li>
-              <li className={p.siteChat ? "" : "off"}>{t("price.siteChat")}</li>
-              <li>{t("price.social")} <em>{t("price.soon")}</em></li>
-              <li className={p.products ? "" : "off"}>{t("price.products")}</li>
+              <li>{t(p.products ? "price.products" : p.siteChat ? "price.siteChat" : "price.noSite")}</li>
             </ul>
             {p.trial ? (
               <Link className={p.popular ? "primary" : "secondary"} to={`/register?plan=${p.key}`}>{t("price.try")}</Link>
@@ -66,6 +63,7 @@ export default function Pricing() {
         <h3>{t("price.allTitle")}</h3>
         <ul>
           {t("price.all").map((item) => <li key={item}>✓ {item}</li>)}
+          <li>✓ {t("price.social")} <em>{t("price.soon")}</em></li>
         </ul>
         <p className="muted">{t("price.note")}</p>
       </div>

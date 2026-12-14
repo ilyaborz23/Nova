@@ -1373,18 +1373,8 @@
   font-weight: 700;
 }
 
-.About .plan li.off {
-  color: var(--text-muted);
-  text-decoration: line-through;
-  opacity: 0.6;
-}
-
-.About .plan li.off::before {
-  content: "—";
-  color: var(--text-muted);
-}
-
-.About .plan li em {
+.About .plan li em,
+.About .everywhere li em {
   margin-inline-start: 4px;
   padding: 1px 7px;
   border-radius: 999px;
