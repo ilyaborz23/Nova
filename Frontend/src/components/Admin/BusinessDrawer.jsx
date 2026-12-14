@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import Markdown from "react-markdown";
 import { adminService } from "../../services/adminService";
 import { getErrorMessage } from "../../services/api";
-import { formatDate } from "../../services/businessService";
+import { formatTime } from "../../services/businessService";
 import { ActivityChart } from "./charts";
 import { METRICS } from "./metrics";
 
@@ -88,7 +88,7 @@ export default function BusinessDrawer({ businessId, onClose, onToggleActive, on
             <h2>{business?.name || "…"}</h2>
             {business && (
               <small className="muted">
-                {business.owner_email} · joined {formatDate(business.created_at)} ·{" "}
+                {business.owner_email} · joined {formatTime(business.created_at)} ·{" "}
                 <a href={`/chat/${business.slug}`} target="_blank" rel="noreferrer">open chat ↗</a>
               </small>
             )}
@@ -181,7 +181,7 @@ export default function BusinessDrawer({ businessId, onClose, onToggleActive, on
                 <ul className="plain-list">
                   {business.documents.map((d) => (
                     <li key={d.id}>
-                      📄 {d.filename} <small className="muted">· {d.chunk_count} chunks · {formatDate(d.created_at)}</small>
+                      📄 {d.filename} <small className="muted">· {d.chunk_count} chunks · {formatTime(d.created_at)}</small>
                     </li>
                   ))}
                 </ul>
@@ -199,7 +199,7 @@ export default function BusinessDrawer({ businessId, onClose, onToggleActive, on
                       <button className="chat-row" onClick={() => toggleChat(c.id)} aria-expanded={openChat === c.id}>
                         <span dir="auto">{c.title}</span>
                         <small className="muted">
-                          {c.message_count} messages · {formatDate(c.last_message_at || c.created_at)}
+                          {c.message_count} messages · {formatTime(c.last_message_at || c.created_at)}
                         </small>
                       </button>
                       {openChat === c.id && (
@@ -209,7 +209,7 @@ export default function BusinessDrawer({ businessId, onClose, onToggleActive, on
                           ) : (
                             messages[c.id].map((m) => (
                               <div key={m.id} className={`msg ${m.role}`} dir="auto">
-                                <small>{ROLE_NAMES[m.role]} · {formatDate(m.created_at)}</small>
+                                <small>{ROLE_NAMES[m.role]} · {formatTime(m.created_at)}</small>
                                 {m.role === "user" ? <p>{m.content}</p> : <Markdown>{m.content}</Markdown>}
                               </div>
                             ))

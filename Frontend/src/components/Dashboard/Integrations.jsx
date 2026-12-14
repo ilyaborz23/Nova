@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { usePreferences } from "../../context/PreferencesContext";
 import { getErrorMessage } from "../../services/api";
-import { businessService, formatDate } from "../../services/businessService";
+import { businessService, formatTime } from "../../services/businessService";
 
 const WEBHOOK_EXAMPLE = `{
   "event": "booking.created",
@@ -125,7 +125,7 @@ export default function Integrations() {
           <>
             <p>{t("integ.google.account")} <strong dir="ltr">{google.account}</strong></p>
             {google.last_error && (
-              <div className="error">{t("integ.lastError", formatDate(google.last_error_at))} {google.last_error}</div>
+              <div className="error">{t("integ.lastError", formatTime(google.last_error_at))} {google.last_error}</div>
             )}
             <div className="row">
               <button className="secondary" disabled={isBusy} onClick={connectGoogle}>{t("integ.google.reconnect")}</button>
@@ -168,7 +168,7 @@ export default function Integrations() {
           )}
 
           {hook.last_error && (
-            <div className="error">{t("integ.lastError", formatDate(hook.last_error_at))} {hook.last_error}</div>
+            <div className="error">{t("integ.lastError", formatTime(hook.last_error_at))} {hook.last_error}</div>
           )}
 
           <div className="row">

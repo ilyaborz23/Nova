@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { usePreferences } from "../../context/PreferencesContext";
 import { getErrorMessage } from "../../services/api";
-import { businessService, formatDate } from "../../services/businessService";
+import { businessService, formatTime } from "../../services/businessService";
 
 export default function Knowledge() {
   const { t } = usePreferences();
@@ -68,7 +68,7 @@ export default function Knowledge() {
               <tr key={d.id}>
                 <td className="title" dir="auto">{d.filename}</td>
                 <td data-label={t("knowledge.parts")}>{d.chunk_count}</td>
-                <td data-label={t("knowledge.uploaded")}>{formatDate(d.created_at)}</td>
+                <td data-label={t("knowledge.uploaded")}>{formatTime(d.created_at)}</td>
                 <td className="actions">
                   <button className="link danger" onClick={() => remove(d)}>{t("dash.delete")}</button>
                 </td>

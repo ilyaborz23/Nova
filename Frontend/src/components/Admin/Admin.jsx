@@ -3,7 +3,7 @@ import { Navigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { adminService } from "../../services/adminService";
 import { getErrorMessage } from "../../services/api";
-import { formatDate } from "../../services/businessService";
+import { formatTime } from "../../services/businessService";
 import BusinessDrawer from "./BusinessDrawer";
 import { ActivityChart, Sparkline } from "./charts";
 import "../Dashboard/Dashboard.css";
@@ -180,13 +180,13 @@ export default function Admin() {
                           </button>
                         </td>
                         <td>{b.owner_email}{b.is_admin ? <span className="badge admin-badge">admin</span> : null}</td>
-                        <td>{formatDate(b.created_at)}</td>
+                        <td>{formatTime(b.created_at)}</td>
                         <td className="num">{b.conversations}</td>
                         <td className="num">{b.customer_messages}</td>
                         <td className="num">{b.leads}</td>
                         <td className="num">{b.bookings}</td>
                         <td className="num">{b.documents}</td>
-                        <td>{b.last_activity ? formatDate(b.last_activity) : "—"}</td>
+                        <td>{b.last_activity ? formatTime(b.last_activity) : "—"}</td>
                         <td>
                           <span className={`badge ${b.is_active ? "active" : "off"}`}>
                             {b.is_active ? "● Active" : "■ Blocked"}

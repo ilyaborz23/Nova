@@ -3,7 +3,7 @@ import Markdown from "react-markdown";
 import { useSearchParams } from "react-router-dom";
 import { usePreferences } from "../../context/PreferencesContext";
 import { getErrorMessage } from "../../services/api";
-import { businessService, formatDate } from "../../services/businessService";
+import { businessService, formatDate, formatTime, utc } from "../../services/businessService";
 import "./Inbox.css";
 
 const PAGE = 50;
@@ -11,10 +11,6 @@ const VIEWS = ["all", "waiting", "new", "interested", "customer", "irrelevant"];
 const STATUSES = ["new", "interested", "customer", "irrelevant"];
 const LIST_REFRESH = 15000; // new chats and new messages show up by themselves
 const CHAT_REFRESH = 4000;
-
-// The database writes the time of chats and messages in UTC, without a zone: read it as UTC
-// (a booking's own time is the business's local time and is shown as it is)
-const utc = (value) => (value && !/[zZ]|[+-]\d\d:?\d\d$/.test(value) ? `${value}Z` : value);
 
 // "5 minutes ago", in the page's language
 function timeAgo(value, lang) {
@@ -256,7 +252,7 @@ function OpenChat({ id, onBack, onChanged }) {
                       : `☑ ${c.question ? `${c.question}: ` : ""}${c.options.map((o) => o.label).join(" / ")}`}
                   </p>
                 ))}
-                <time>{formatDate(utc(m.created_at))}</time>
+                <time>{formatTime(m.created_at)}</time>
               </div>
             </div>
           ))}
@@ -302,7 +298,7 @@ function OpenChat({ id, onBack, onChanged }) {
           <div className="side-block">
             <span>{t("inbox.requests")}</span>
             {details.leads.map((l) => (
-              <p key={l.id} className="side-item">{l.note || l.name}<small>{formatDate(utc(l.created_at))}</small></p>
+              <p key={l.id} className="side-item">{l.note || l.name}<small>{formatTime(l.created_at)}</small></p>
             ))}
           </div>
         )}
@@ -329,7 +325,7 @@ function OpenChat({ id, onBack, onChanged }) {
         <div className="side-block">
           <span>{t("inbox.chat")}</span>
           <p className="muted small">
-            {t("inbox.started")}: {formatDate(utc(details?.created_at))} · {t("conv.messages", details?.message_count ?? 0)}
+            {t("inbox.started")}: {formatTime(details?.created_at)} · {t("conv.messages", details?.message_count ?? 0)}
           </p>
         </div>
       </aside>

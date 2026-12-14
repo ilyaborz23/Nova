@@ -202,6 +202,15 @@ function mfaHeader(mfaToken) {
 export const businessService = new BusinessService();
 
 // "2026-12-07T11:00:00" -> "Dec 7, 2026, 11:00 AM" (the wall-clock time, as saved), in the site's language
+// The database writes the time of things that happened (a message, a lead, an upload) in UTC, without a zone:
+// read it as UTC. A booking's own time is the business's local time: show it with formatDate as it is.
+export const utc = (value) => (value && !/[zZ]|[+-]\d\d:?\d\d$/.test(value) ? `${value}Z` : value);
+
+// When something happened, in the viewer's own time
+export function formatTime(value) {
+  return formatDate(utc(value));
+}
+
 export function formatDate(value) {
   const locale = document.documentElement.lang === "he" ? "he-IL" : undefined;
   return value ? new Date(value).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" }) : "";

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { usePreferences } from "../../context/PreferencesContext";
 import { getErrorMessage } from "../../services/api";
-import { businessService, formatDate } from "../../services/businessService";
+import { businessService, formatTime } from "../../services/businessService";
 
 export default function Leads() {
   const { t } = usePreferences();
@@ -37,7 +37,7 @@ export default function Leads() {
                 <td className="title">{l.name}</td>
                 <td data-label={t("leads.phone")}><a href={`tel:${l.phone}`} dir="ltr">{l.phone}</a></td>
                 <td data-label={t("leads.request")}>{l.note}</td>
-                <td data-label={t("leads.date")}>{formatDate(l.created_at)}</td>
+                <td data-label={t("leads.date")}>{formatTime(l.created_at)}</td>
                 <td className="actions">
                   {l.conversation_id && <Link to={`/dashboard/conversations?open=${l.conversation_id}`}>{t("dash.chat")}</Link>}
                 </td>
