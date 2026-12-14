@@ -15,12 +15,10 @@ export default function Overview() {
     Promise.all([
       businessService.getBookings(),
       businessService.getLeads(),
-      businessService.getConversations(),
       businessService.getDocuments(),
       businessService.getUsage(),
     ])
-      .then(([bookings, leads, conversations, documents, usage]) =>
-        setData({ bookings, leads, conversations, documents, usage }))
+      .then(([bookings, leads, documents, usage]) => setData({ bookings, leads, documents, usage }))
       .catch((err) => setError(getErrorMessage(err)));
   }, []);
 
@@ -30,7 +28,7 @@ export default function Overview() {
   const stats = [
     { label: t("overview.newBookings"), value: data.bookings.filter((b) => b.status === "new").length, to: "bookings" },
     { label: t("overview.leads"), value: data.leads.length, to: "leads" },
-    { label: t("overview.conversations"), value: data.conversations.length, to: "conversations" },
+    { label: t("overview.conversations"), value: data.usage.total_conversations, to: "conversations" },
     { label: t("overview.documents"), value: data.documents.length, to: "knowledge" },
   ];
 
@@ -40,7 +38,7 @@ export default function Overview() {
   const steps = [
     { done: Boolean(business.description || business.services), text: t("overview.step1"), to: "settings" },
     { done: data.documents.length > 0, text: t("overview.step2"), to: "knowledge" },
-    { done: data.conversations.length > 0, text: t("overview.step3"), to: "widget" },
+    { done: data.usage.total_conversations > 0, text: t("overview.step3"), to: "widget" },
   ];
 
   return (

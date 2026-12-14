@@ -121,6 +121,32 @@ def _valid_phone(phone):
     return 7 <= len(re.sub(r"\D", "", phone or "")) <= 15
 
 
+WEEKDAY_KEYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")  # datetime.weekday() order
+WEEKDAY_NAMES = {"sun": "Sun", "mon": "Mon", "tue": "Tue", "wed": "Wed", "thu": "Thu", "fri": "Fri", "sat": "Sat"}
+
+
+def booking_hours(business):
+    """The weekday booking hours if the owner turned them on, else None: {"sun": ["09:00", "18:00"], "sat": None, ...}"""
+    hours = business.get("opening_hours")
+    if isinstance(hours, dict) and hours.get("enabled") and isinstance(hours.get("days"), dict):
+        return hours["days"]
+    return None
+
+
+def hours_on(days, day):
+    """(open, close) as "HH:MM" strings for that date, or None if closed."""
+    hours = days.get(WEEKDAY_KEYS[day.weekday()])
+    return tuple(hours) if hours else None
+
+
+def describe_hours(days):
+    """'Sun 09:00-18:00, Mon 09:00-18:00, ..., Sat closed' for the prompt."""
+    return ", ".join(
+        f"{WEEKDAY_NAMES[d]} {days[d][0]}-{days[d][1]}" if days.get(d) else f"{WEEKDAY_NAMES[d]} closed"
+        for d in ("sun", "mon", "tue", "wed", "thu", "fri", "sat")
+    )
+
+
 class AssistantService:
     """Answers a customer of one business: business info + RAG knowledge + tools."""
 
@@ -194,10 +220,14 @@ class AssistantService:
             if business.get(key) and business[key].strip()
         ) or "(The owner has not filled in the business details yet.)"
 
+        days = booking_hours(business)
+        if days:
+            about += f"\nBooking hours (a booking must start and end inside them): {describe_hours(days)}"
+
         knowledge = "\n".join(f"<knowledge>\n{c}\n</knowledge>" for c in chunks) or "(No matching documents.)"
         hours_rule = (
             "\nBook only inside the working hours. If the customer asks for another time, suggest a time inside them."
-            if business.get("working_hours") else ""
+            if business.get("working_hours") or days else ""
         )
         return PROMPT.format(
             name=business["name"],
@@ -239,19 +269,30 @@ class AssistantService:
             # Nova's own bookings, plus the owner's calendar when it is connected. Both count:
             # a booking whose calendar event could not be created is still taken.
             periods = set(self.actions.bookings_on(business_id, day))
+            calendar_down = False
             cal = calendar()
             if cal:
                 try:
                     periods.update(cal.busy(start, start + timedelta(days=1)))
                 except CalendarError as err:
                     self.integrations.calendar_failed(business_id, err)
+                    calendar_down = True
             busy = [f"{s:%H:%M}-{e:%H:%M}" for s, e in sorted(periods)]
+            days = booking_hours(business)
+            if days and not hours_on(days, day):
+                return {"ok": True, "date": day.isoformat(), "weekday": day.strftime("%A"),
+                        "open": False, "note": "The business takes no bookings on this day. Offer another day."}
+            if calendar_down:
+                return {"ok": False, "error": "The business's calendar cannot be checked right now, so no time can "
+                                              "be booked. Offer to take the customer's name and phone (save_lead) "
+                                              "so the team calls back to set the time."}
             return {
                 "ok": True,
                 "date": day.isoformat(),
                 "weekday": day.strftime("%A"),
                 "busy": busy or "nothing booked yet",
                 "working_hours": business.get("working_hours") or "not written",
+                **({"booking_hours": "{}-{}".format(*hours_on(days, day))} if days else {}),
                 "now": now.strftime("%Y-%m-%d %H:%M") if day == now.date() else None,
             }
 
@@ -282,19 +323,23 @@ class AssistantService:
             except (TypeError, ValueError):
                 duration = 60
             ends_at = starts_at + timedelta(minutes=duration)
+            days = booking_hours(business)
+            if days:
+                hours = hours_on(days, starts_at)
+                if not hours:
+                    return {"ok": False, "error": "The business takes no bookings on that day. Offer another day."}
+                if starts_at.strftime("%H:%M") < hours[0] or ends_at.date() != starts_at.date() \
+                        or ends_at.strftime("%H:%M") > hours[1]:
+                    return {"ok": False, "error": f"Bookings that day are only between {hours[0]} and {hours[1]} "
+                                                  f"(the service must also end by {hours[1]}). Offer a time inside them."}
 
             # Free means: no Nova booking overlaps it, and the owner's calendar (if connected) is free.
-            # The calendar is asked inside ActionsLogic.book's lock. If Google does not answer,
-            # Nova still takes the booking (the owner is emailed and confirms it anyway).
+            # The calendar is asked inside ActionsLogic.book's lock. If Google does not answer, Nova does not
+            # book blind (the time may be taken there): the customer becomes a lead and the team calls back.
             cal = calendar()
-            calendar_down = []
 
             def busy_in_calendar():
-                try:
-                    return any(s < ends_at and e > starts_at for s, e in cal.busy(starts_at, ends_at))
-                except CalendarError as err:
-                    calendar_down.append(err)
-                    return False
+                return any(s < ends_at and e > starts_at for s, e in cal.busy(starts_at, ends_at))
 
             try:
                 booking_id, is_new = self.actions.book(business_id, conversation_id, name, phone, service,
@@ -303,9 +348,16 @@ class AssistantService:
             except SlotTakenError:
                 return {"ok": False, "error": "This time is already booked. "
                                               "Call check_availability and offer the customer a free time."}
-            if calendar_down:
-                self.integrations.calendar_failed(business_id, calendar_down[0])
-                cal = None
+            except CalendarError as err:
+                self.integrations.calendar_failed(business_id, err)
+                wanted = f"Wanted to book: {service}, {starts_at:%Y-%m-%d %H:%M}" + (f". {note}" if note else "")
+                _, lead_is_new = self.actions.save_lead(business_id, conversation_id, name, phone, wanted[:500])
+                if lead_is_new:
+                    emit("lead", name=name, phone=phone, note=wanted[:500])
+                return {"ok": False, "booked": False, "error":
+                        "The business's calendar cannot be checked right now, so the booking was NOT made. "
+                        "Tell the customer their details were passed to the team, who will call them back "
+                        "to set the time. Do not try to book again in this chat."}
             if is_new and cal:
                 try:
                     event_id = cal.create_event(

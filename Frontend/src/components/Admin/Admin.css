@@ -1,6 +1,7 @@
 /* The admin page reuses the dashboard look, without the side menu */
+/* No strip of sections here: the content takes the whole height */
 .Dashboard.admin {
-  grid-template-columns: 1fr;
+  grid-template-rows: minmax(0, 1fr);
 }
 
 .Dashboard.admin .content {
@@ -527,4 +528,14 @@
 :root[data-theme="dark"] .Dashboard.admin .badge.active {
   background: rgba(83, 197, 86, 0.16);
   color: #53c556;
+}
+
+.Dashboard.admin .limit-form {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0 4px;
+}
+
+.Dashboard.admin .limit-form input {
+  width: 200px;
 }

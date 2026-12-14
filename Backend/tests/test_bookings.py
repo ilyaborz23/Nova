@@ -1,0 +1,124 @@
+import threading
+import time
+from datetime import datetime, timedelta
+import pytest
+from logic.actions_logic import ActionsLogic, SlotTakenError
+from logic.business_logic import BusinessLogic
+from logic.chat_logic import ChatLogic
+from services.assistant_service import AssistantService
+from services.google_calendar_service import CalendarError
+from utils.dal import DAL
+
+H = timedelta(hours=1)
+
+
+def next_weekday(weekday, hour=10):
+    """The next date (at least 2 days ahead) that falls on `weekday` (Mon=0), at `hour`:00."""
+    day = datetime.now() + timedelta(days=2)
+    while day.weekday() != weekday:
+        day += timedelta(days=1)
+    return day.replace(hour=hour, minute=0, second=0, microsecond=0)
+
+
+@pytest.fixture
+def start():
+    return next_weekday(0)  # a Monday, 10:00
+
+
+def book(dal, business, conversation, start, end, busy=None):
+    try:
+        return ActionsLogic(dal).book(business["id"], conversation, "Dana", "0501234567", "Haircut",
+                                      start, end, busy_elsewhere=busy)
+    except SlotTakenError:
+        return "taken"
+
+
+def test_overlapping_bookings_are_refused(dal, business, chat, start):
+    other = ChatLogic(dal).create_conversation(business["id"])["id"]
+    assert book(dal, business, chat, start, start + H)[1] is True
+    assert book(dal, business, other, start + H / 2, start + H * 1.5) == "taken"
+    assert book(dal, business, other, start - H / 2, start + H / 2) == "taken"
+    assert book(dal, business, other, start + H, start + 2 * H)[1] is True  # right after: fine
+
+
+def test_cancelled_booking_frees_the_time(dal, business, chat, start):
+    booking_id, _ = book(dal, business, chat, start, start + H)
+    ActionsLogic(dal).set_booking_status(business["id"], booking_id, "cancelled")
+    other = ChatLogic(dal).create_conversation(business["id"])["id"]
+    assert book(dal, business, other, start, start + H)[1] is True
+
+
+def test_same_chat_repeating_the_call_keeps_one_booking(dal, business, chat, start):
+    first = book(dal, business, chat, start, start + H)
+    again = book(dal, business, chat, start, start + H)
+    assert again == (first[0], False)
+
+
+def test_busy_calendar_refuses(dal, business, chat, start):
+    assert book(dal, business, chat, start, start + H, busy=lambda: True) == "taken"
+
+
+def test_two_chats_at_the_same_moment_get_one_booking(dal, business, start):
+    chats = [ChatLogic(dal).create_conversation(business["id"])["id"] for _ in range(2)]
+    results = []
+
+    def attempt(conversation):
+        own = DAL()
+        try:  # a slow calendar check widens the race window
+            results.append(book(own, business, conversation, start, start + H, busy=lambda: time.sleep(0.5)))
+        finally:
+            own.close()
+
+    threads = [threading.Thread(target=attempt, args=(c,)) for c in chats]
+    [t.start() for t in threads]
+    [t.join() for t in threads]
+    assert sorted(r == "taken" for r in results) == [False, True]
+
+
+# ---------- the bot's tools ----------
+
+class DownCalendar:
+    def busy(self, start, end):
+        raise CalendarError("Google is down")
+
+
+def tools(dal, business, chat, notifier, monkeypatch, calendar=None):
+    monkeypatch.setattr("logic.integrations_logic.IntegrationsLogic.calendar", lambda self, b: calendar)
+    monkeypatch.setattr("logic.integrations_logic.IntegrationsLogic.calendar_failed", lambda self, *a: None)
+    business = BusinessLogic(dal).get_business(business["id"])
+    service = AssistantService(dal, llm=object(), notifier=notifier)
+    return {name: fn for name, (_, fn) in service._tools(business, chat, datetime.now()).items()}
+
+
+def test_calendar_down_books_nothing_and_saves_a_lead(dal, business, chat, notifier, monkeypatch, start):
+    t = tools(dal, business, chat, notifier, monkeypatch, calendar=DownCalendar())
+    result = t["book_appointment"](name="Dana", phone="0501234567", service="Haircut",
+                                   date_time=start.isoformat(timespec="minutes"))
+    assert result["ok"] is False
+    assert ActionsLogic(dal).get_bookings(business["id"]) == []
+    leads = ActionsLogic(dal).get_leads(business["id"])
+    assert len(leads) == 1 and "Haircut" in leads[0]["note"]
+    assert [event for event, _ in notifier.sent] == ["lead"]
+
+
+def set_hours(dal, business, days):
+    BusinessLogic(dal).update_business(business["id"], {"opening_hours": {"enabled": True, "days": days}})
+
+
+def test_booking_hours_are_enforced(dal, business, chat, notifier, monkeypatch):
+    days = {d: ["09:00", "18:00"] for d in ("sun", "mon", "tue", "wed", "thu")}
+    days.update(fri=["09:00", "13:00"], sat=None)
+    set_hours(dal, business, days)
+    t = tools(dal, business, chat, notifier, monkeypatch)
+
+    def try_book(when, minutes=60):
+        return t["book_appointment"](name="Dana", phone="0501234567", service="Haircut",
+                                     date_time=when.isoformat(timespec="minutes"), duration_minutes=minutes)
+
+    saturday, friday = next_weekday(5, 10), next_weekday(4, 12)
+    assert try_book(saturday)["ok"] is False                     # closed all day
+    assert try_book(friday, minutes=90)["ok"] is False           # would end 13:30, after closing
+    assert try_book(friday.replace(hour=8))["ok"] is False       # before opening
+    assert try_book(friday, minutes=60)["ok"] is True            # 12:00-13:00 fits
+    assert t["check_availability"](date=saturday.date().isoformat())["open"] is False
+    assert t["check_availability"](date=friday.date().isoformat())["booking_hours"] == "09:00-13:00"

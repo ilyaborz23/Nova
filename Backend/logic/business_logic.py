@@ -5,9 +5,9 @@ from utils.auth import check_password, hash_password
 from utils.text_tools import make_slug
 
 BUSINESS_FIELDS = (
-    "id, slug, name, description, services, working_hours, tone, greeting, timezone, "
+    "id, slug, name, description, services, working_hours, opening_hours, tone, greeting, timezone, "
     "bot_name, tagline, quick_replies, cta_label, cta_url, brand_color, widget_theme, widget_language, avatar_version, (avatar IS NOT NULL) AS has_avatar, is_active, "
-    "monthly_chat_limit, limit_notified_month, "
+    "monthly_chat_limit, limit_notified_month, limit_warned_month, "
     "notify_email, notify_whatsapp, notify_language, notify_leads, notify_bookings, notify_handoff, "
     "(SELECT o.is_admin FROM owners o WHERE o.id = businesses.owner_id) AS is_admin, created_at"
 )
@@ -28,6 +28,11 @@ def _parsed(business):
             business["widget_theme"] = {**DEFAULT_THEME, **json.loads(business["widget_theme"] or "{}")}
         except ValueError:
             business["widget_theme"] = dict(DEFAULT_THEME)
+        if "opening_hours" in business:
+            try:
+                business["opening_hours"] = json.loads(business["opening_hours"]) if business["opening_hours"] else None
+            except ValueError:
+                business["opening_hours"] = None
     return business
 
 
@@ -94,6 +99,8 @@ class BusinessLogic:
             fields = {**fields, "quick_replies": json.dumps(fields["quick_replies"], ensure_ascii=False)}
         if "widget_theme" in fields:
             fields = {**fields, "widget_theme": json.dumps(fields["widget_theme"])}
+        if "opening_hours" in fields:
+            fields = {**fields, "opening_hours": json.dumps(fields["opening_hours"])}
         if fields:
             columns = ", ".join(f"{name} = %s" for name in fields)
             self.dal.execute(

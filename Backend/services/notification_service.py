@@ -1,3 +1,4 @@
+import html
 import json
 import logging
 import re
@@ -24,6 +25,7 @@ EVENTS = {
     "handoff": {"setting": "notify_handoff", "template": "nova_human_needed"},
     # The monthly chat limit was reached: always on, email only (there is no WhatsApp template for it)
     "limit": {"setting": None, "template": None},
+    "limit_warning": {"setting": None, "template": None},
 }
 
 # Email texts. {link} opens the conversation in the dashboard.
@@ -39,6 +41,10 @@ TEXTS = {
         "handoff_subject": "A customer is waiting for you in the chat",
         "handoff_body": "A customer in the {business} chat asked to talk to a person.\nReason: {reason}\n\n"
                         "Reply within {minutes} minutes, or the bot answers them again: {link}",
+        "limit_warning_subject": "80% of this month's {limit} chat conversations are used",
+        "limit_warning_body": "The {business} chat has used 80% of its {limit} new conversations for this month.\n\n"
+                              "When all are used, new customers cannot start a chat until the 1st of next month. "
+                              "To raise the limit, contact Nova.\n\nYour conversations: {dashboard}",
         "limit_subject": "Your chat reached its {limit} conversations for this month",
         "limit_body": "The {business} chat reached its limit of {limit} new conversations this month.\n\n"
                       "New customers cannot start a chat until the 1st of next month; chats already started "
@@ -58,6 +64,10 @@ TEXTS = {
         "handoff_subject": "לקוח מחכה לכם בצ'אט",
         "handoff_body": "לקוח בצ'אט של {business} ביקש לדבר עם נציג.\nסיבה: {reason}\n\n"
                         "ענו תוך {minutes} דקות, אחרת הבוט יחזור לענות לו: {link}",
+        "limit_warning_subject": "נוצלו 80% מ-{limit} השיחות של החודש",
+        "limit_warning_body": "הצ'אט של {business} ניצל 80% מ-{limit} השיחות החדשות של החודש.\n\n"
+                              "כשכולן ינוצלו, לקוחות חדשים לא יוכלו לפתוח שיחה עד ה-1 בחודש הבא. "
+                              "כדי להגדיל את המגבלה, פנו ל-Nova.\n\nהשיחות שלכם: {dashboard}",
         "limit_subject": "הצ'אט שלכם הגיע ל-{limit} שיחות החודש",
         "limit_body": "הצ'אט של {business} הגיע למגבלה של {limit} שיחות חדשות החודש.\n\n"
                       "לקוחות חדשים לא יוכלו לפתוח שיחה עד ה-1 בחודש הבא; שיחות שכבר התחילו ממשיכות. "
@@ -77,6 +87,10 @@ TEXTS = {
         "handoff_subject": "Клиент ждёт вас в чате",
         "handoff_body": "Клиент в чате {business} просит живого человека.\nПричина: {reason}\n\n"
                         "Ответьте в течение {minutes} мин., иначе бот снова начнёт отвечать сам: {link}",
+        "limit_warning_subject": "Использовано 80% из {limit} разговоров этого месяца",
+        "limit_warning_body": "Чат {business} использовал 80% из {limit} новых разговоров этого месяца.\n\n"
+                              "Когда они закончатся, новые клиенты не смогут начать чат до 1-го числа следующего месяца. "
+                              "Чтобы поднять лимит, свяжитесь с Nova.\n\nВаши разговоры: {dashboard}",
         "limit_subject": "Чат исчерпал {limit} разговоров в этом месяце",
         "limit_body": "Чат {business} достиг лимита: {limit} новых разговоров в этом месяце.\n\n"
                       "Новые клиенты не смогут начать чат до 1-го числа следующего месяца; начатые разговоры "
@@ -100,6 +114,17 @@ def _one_line(value, limit=300):
     """Customer text in a subject or a WhatsApp parameter: one line (no header injection), not too long.
     WhatsApp refuses parameters with new lines, tabs or more than 4 spaces in a row."""
     return re.sub(r"\s+", " ", str(value or "")).strip()[:limit]
+
+
+def _html(body, language):
+    """The email as HTML: Hebrew right to left (a plain-text email shows mixed Hebrew/English in the wrong order),
+    links clickable. Customer text is escaped."""
+    direction = "rtl" if language == "he" else "ltr"
+    text = html.escape(body)
+    text = re.sub(r"(https?://[^\s<]+)", r'<a href="\1" dir="ltr">\1</a>', text)
+    text = text.replace("\n", "<br>")
+    return (f'<div dir="{direction}" style="text-align:{"right" if direction == "rtl" else "left"};'
+            f'font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#1f1f1f">{text}</div>')
 
 
 def _format_when(starts_at, language):
@@ -134,7 +159,7 @@ class NotificationService:
             if email:
                 subject = _one_line(texts[f"{event}_subject"].format(**values), 150)
                 body = texts[f"{event}_body"].format(**values)
-                _executor.submit(self._safe, self.send_email, email, subject, body)
+                _executor.submit(self._safe, self.send_email, email, subject, body, language)
             if phone:
                 params = self._template_params(event, values)
                 _executor.submit(self._safe, self.send_whatsapp, phone, template, language, params)
@@ -154,7 +179,7 @@ class NotificationService:
             results["email"] = "off"
         else:
             body = texts["test_body"].format(business=business["name"])
-            results["email"] = self._try(self.send_email, email, texts["test_subject"], body)
+            results["email"] = self._try(self.send_email, email, texts["test_subject"], body, language)
 
         phone = (business.get("notify_whatsapp") or "").strip()
         if not phone or not whatsapp_configured():
@@ -167,15 +192,18 @@ class NotificationService:
     # ---------- channels ----------
 
     @staticmethod
-    def send_email(to, subject, body):
+    def send_email(to, subject, body, language="en"):
+        """Sends the email as HTML with the plain text as a fallback."""
+        html_body = _html(body, language)
         if AppConfig.brevo_api_key:
-            NotificationService._send_email_brevo(to, subject, body)
+            NotificationService._send_email_brevo(to, subject, body, html_body)
             return
         message = EmailMessage()
         message["Subject"] = subject
         message["From"] = formataddr(("Nova", AppConfig.smtp_from))
         message["To"] = to
         message.set_content(body)
+        message.add_alternative(html_body, subtype="html")
 
         if AppConfig.smtp_port == 465:
             server = smtplib.SMTP_SSL(AppConfig.smtp_host, AppConfig.smtp_port, timeout=15)
@@ -189,10 +217,10 @@ class NotificationService:
             server.send_message(message)
 
     @staticmethod
-    def _send_email_brevo(to, subject, body):
+    def _send_email_brevo(to, subject, body, html_body):
         """The same email through Brevo's HTTPS API (https://developers.brevo.com/reference/sendtransacemail)."""
         payload = {"sender": {"name": "Nova", "email": AppConfig.smtp_from}, "to": [{"email": to}],
-                   "subject": subject, "textContent": body}
+                   "subject": subject, "textContent": body, "htmlContent": html_body}
         request = urllib.request.Request(
             "https://api.brevo.com/v3/smtp/email", data=json.dumps(payload).encode(), method="POST",
             headers={"api-key": AppConfig.brevo_api_key, "Content-Type": "application/json", "Accept": "application/json"},

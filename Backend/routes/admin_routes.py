@@ -1,5 +1,6 @@
+from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from logic.admin_logic import AdminLogic
 from utils.auth import get_admin_id
 from utils.dal import get_dal
@@ -11,6 +12,11 @@ router = APIRouter(prefix="/api/admin", tags=["admin (Nova platform)"])
 class BusinessActiveModel(BaseModel):
     """Body of PATCH /api/admin/businesses/{id}"""
     is_active: bool
+
+
+class ChatLimitModel(BaseModel):
+    """Body of PUT /api/admin/businesses/{id}/chat-limit. null = the server's default (MONTHLY_CHAT_LIMIT)."""
+    monthly_chat_limit: Optional[int] = Field(default=None, ge=0, le=1_000_000)
 
 
 def get_other_business(business_id, logic):
@@ -77,6 +83,16 @@ def set_active(business_id: int, body: BusinessActiveModel, admin_id=Depends(get
     get_other_business(business_id, logic)
     logic.set_active(business_id, body.is_active)
     return {"id": business_id, "is_active": body.is_active}
+
+
+# PUT /api/admin/businesses/{id}/chat-limit - { monthly_chat_limit: 1000 } (null = the default)
+@router.put("/businesses/{business_id}/chat-limit")
+def set_chat_limit(business_id: int, body: ChatLimitModel, admin_id=Depends(get_admin_id), dal=Depends(get_dal)):
+    logic = AdminLogic(dal)
+    if not logic.get_business(business_id):
+        raise HTTPException(status_code=404, detail="Business not found")
+    logic.set_chat_limit(business_id, body.monthly_chat_limit)
+    return logic.get_business_details(business_id)
 
 
 # DELETE /api/admin/businesses/{id} - the owner, the business and all its data

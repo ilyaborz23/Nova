@@ -69,6 +69,33 @@ class WidgetThemeModel(BaseModel):
         return " ".join(value.split())
 
 
+WEEKDAYS = ("sun", "mon", "tue", "wed", "thu", "fri", "sat")
+TIME = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+
+
+class OpeningHoursModel(BaseModel):
+    """Booking hours by weekday: {"sun": ["09:00", "18:00"], ..., "sat": None} (None = closed).
+    When `enabled`, the bot books only inside them."""
+    enabled: bool = False
+    days: dict[Literal["sun", "mon", "tue", "wed", "thu", "fri", "sat"], Optional[list[str]]] = {}
+
+    @field_validator("days")
+    @classmethod
+    def valid_days(cls, days):
+        clean = {}
+        for day in WEEKDAYS:
+            hours = days.get(day)
+            if hours is None:
+                clean[day] = None
+                continue
+            if len(hours) != 2 or not all(TIME.match(h) for h in hours):
+                raise ValueError("Hours must look like 09:00")
+            if hours[0] >= hours[1]:
+                raise ValueError("The closing time must be after the opening time")
+            clean[day] = hours
+        return clean
+
+
 class BusinessUpdateModel(BaseModel):
     """Body of PUT /api/business. Only the fields sent are changed."""
     name: Optional[str] = Field(default=None, min_length=2, max_length=100)
@@ -76,6 +103,7 @@ class BusinessUpdateModel(BaseModel):
     description: Optional[str] = Field(default=None, max_length=5000)
     services: Optional[str] = Field(default=None, max_length=5000)
     working_hours: Optional[str] = Field(default=None, max_length=255)
+    opening_hours: Optional[OpeningHoursModel] = None
     tone: Optional[str] = Field(default=None, max_length=255)
     greeting: Optional[str] = Field(default=None, max_length=255)
     timezone: Optional[str] = Field(default=None, max_length=64)

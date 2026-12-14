@@ -30,6 +30,11 @@ class AdminService {
     return (await api.patch(`/admin/businesses/${id}`, { is_active: isActive })).data;
   }
 
+  // New customer chats per month; null = the server's default
+  async setChatLimit(id, limit) {
+    return (await api.put(`/admin/businesses/${id}/chat-limit`, { monthly_chat_limit: limit })).data;
+  }
+
   async deleteBusiness(id) {
     await api.delete(`/admin/businesses/${id}`);
   }

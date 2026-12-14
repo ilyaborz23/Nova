@@ -1,3 +1,4 @@
+import math
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 from utils.app_config import AppConfig
@@ -44,15 +45,20 @@ class UsageLogic:
         )
         return {"month": month, "conversations": row["n"], "limit": self.limit(business)}
 
+    def _mark_month(self, business_id, column, month):
+        """Writes `month` into `column` unless it is there already. True only for the first caller of the month."""
+        return bool(self.dal.execute(
+            f"UPDATE businesses SET {column} = %s WHERE id = %s AND ({column} IS NULL OR {column} != %s)",
+            (month, business_id, month),
+        ))
+
     def check_new_chat(self, business):
-        """Raises ChatLimitError if the business used up this month's chats.
-        Its `first_time` is True only once a month, so the owner is emailed once."""
+        """Raises ChatLimitError if the business used up this month's chats
+        (its `first_time` is True only once a month, so the owner is emailed once).
+        Otherwise returns True if this new chat reaches 80% of the limit for the first time this month."""
         usage = self.usage(business)
-        if usage["conversations"] < usage["limit"]:
-            return False
-        first_time = self.dal.execute(
-            "UPDATE businesses SET limit_notified_month = %s "
-            "WHERE id = %s AND (limit_notified_month IS NULL OR limit_notified_month != %s)",
-            (usage["month"], business["id"], usage["month"]),
-        )
-        raise ChatLimitError(bool(first_time))
+        if usage["conversations"] >= usage["limit"]:
+            raise ChatLimitError(self._mark_month(business["id"], "limit_notified_month", usage["month"]))
+        if usage["conversations"] + 1 >= math.ceil(usage["limit"] * 0.8):
+            return self._mark_month(business["id"], "limit_warned_month", usage["month"])
+        return False

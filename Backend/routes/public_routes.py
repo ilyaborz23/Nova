@@ -62,7 +62,8 @@ def get_avatar(slug: str, dal=Depends(get_dal)):
 def create_conversation(slug: str, dal=Depends(get_dal)):
     business = get_existing_business(slug, dal)
     try:
-        UsageLogic(dal).check_new_chat(business)
+        if UsageLogic(dal).check_new_chat(business):  # 80% of the month's chats used: warn the owner once
+            NotificationService().notify(business, "limit_warning", None, limit=UsageLogic.limit(business))
     except ChatLimitError as err:
         if err.first_time:
             NotificationService().notify(business, "limit", None, limit=UsageLogic.limit(business))

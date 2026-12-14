@@ -28,10 +28,11 @@ def get_business(business_id=Depends(get_business_id), dal=Depends(get_dal)):
     return BusinessLogic(dal).get_business(business_id)
 
 
-# GET /api/business/usage - customer chats started this month, and the monthly limit
+# GET /api/business/usage - customer chats started this month, the monthly limit, and all chats ever
 @router.get("/usage")
 def get_usage(business_id=Depends(get_business_id), dal=Depends(get_dal)):
-    return UsageLogic(dal).usage(BusinessLogic(dal).get_business(business_id))
+    usage = UsageLogic(dal).usage(BusinessLogic(dal).get_business(business_id))
+    return {**usage, "total_conversations": ChatLogic(dal).count_conversations(business_id)}
 
 
 # PUT /api/business - change settings (only the fields sent)
@@ -186,9 +187,11 @@ def set_booking_status(booking_id: int, body: BookingStatusModel,
 
 # ---------- customers' conversations ----------
 
+# GET /api/business/conversations?offset=0&limit=50 - one page; the dashboard asks for more with offset
 @router.get("/conversations")
-def get_conversations(business_id=Depends(get_business_id), dal=Depends(get_dal)):
-    return ChatLogic(dal).get_conversations(business_id)
+def get_conversations(offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=200),
+                      business_id=Depends(get_business_id), dal=Depends(get_dal)):
+    return ChatLogic(dal).get_conversations(business_id, offset, limit)
 
 
 def get_own_conversation(business_id, conversation_id, logic):

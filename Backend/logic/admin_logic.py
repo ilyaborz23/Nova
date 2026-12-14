@@ -1,4 +1,6 @@
 from datetime import timedelta
+from logic.usage_logic import UsageLogic
+from utils.app_config import AppConfig
 
 # Admins also own a business row (registration makes one), but they are not customers of Nova:
 # their businesses are left out of the admin panel's lists, totals and charts.
@@ -108,13 +110,15 @@ class AdminLogic:
     def get_business_details(self, business_id):
         business = self.dal.get_scalar(
             "SELECT b.id, b.name, b.slug, b.description, b.services, b.working_hours, b.tone, b.greeting, "
-            "b.timezone, b.bot_name, b.brand_color, b.widget_language, b.is_active, b.created_at, "
+            "b.timezone, b.bot_name, b.brand_color, b.widget_language, b.is_active, b.monthly_chat_limit, b.created_at, "
             "o.email AS owner_email, o.is_admin "
             "FROM businesses b JOIN owners o ON o.id = b.owner_id WHERE b.id = %s",
             (business_id,),
         )
         if not business:
             return None
+        business["usage"] = UsageLogic(self.dal).usage(business)
+        business["default_chat_limit"] = AppConfig.monthly_chat_limit
         business["documents"] = self.dal.get_table(
             "SELECT id, filename, chunk_count, created_at FROM documents WHERE business_id = %s ORDER BY created_at DESC",
             (business_id,),
@@ -136,6 +140,15 @@ class AdminLogic:
             (business_id,) * 4,
         )
         return business
+
+    def set_chat_limit(self, business_id, limit):
+        """New customer chats per month for this business; None = the server's default (MONTHLY_CHAT_LIMIT).
+        A raised limit lets the owner be warned and emailed again this month."""
+        self.dal.execute(
+            "UPDATE businesses SET monthly_chat_limit = %s, limit_notified_month = NULL, limit_warned_month = NULL "
+            "WHERE id = %s",
+            (limit, business_id),
+        )
 
     def get_conversation_messages(self, business_id, conversation_id):
         """Messages of one conversation, or None if it is not this business's."""

@@ -16,11 +16,14 @@ export default function BusinessDrawer({ businessId, onClose, onToggleActive, on
   const [openChat, setOpenChat] = useState(null);
   const [messages, setMessages] = useState({});
   const [error, setError] = useState("");
+  const [limitInput, setLimitInput] = useState("");
+  const [savingLimit, setSavingLimit] = useState(false);
 
   useEffect(() => {
     Promise.all([adminService.getBusiness(businessId), adminService.getBusinessActivity(businessId)])
       .then(([b, a]) => {
         setBusiness(b);
+        setLimitInput(b.monthly_chat_limit ?? "");
         setActivity(a);
       })
       .catch((err) => setError(getErrorMessage(err)));
@@ -40,6 +43,19 @@ export default function BusinessDrawer({ businessId, onClose, onToggleActive, on
         .then((list) => setMessages((prev) => ({ ...prev, [id]: list })))
         .catch((err) => setError(getErrorMessage(err)));
     }
+  }
+
+  function saveLimit(e) {
+    e.preventDefault();
+    setSavingLimit(true);
+    adminService
+      .setChatLimit(businessId, limitInput === "" ? null : Number(limitInput))
+      .then((b) => {
+        setBusiness(b);
+        setLimitInput(b.monthly_chat_limit ?? "");
+      })
+      .catch((err) => setError(getErrorMessage(err)))
+      .finally(() => setSavingLimit(false));
   }
 
   const settings = business && [
@@ -90,6 +106,20 @@ export default function BusinessDrawer({ businessId, onClose, onToggleActive, on
             {activity && (
               <ActivityChart activity={activity} metrics={METRICS.filter((m) => m.key !== "businesses")} />
             )}
+
+            <section>
+              <h3>Monthly chat limit</h3>
+              <p className="muted">
+                This month: <b>{business.usage.conversations}</b> of {business.usage.limit} new customer chats.
+              </p>
+              <form className="limit-form" onSubmit={saveLimit}>
+                <input type="number" min="0" max="1000000" value={limitInput}
+                       placeholder={`default (${business.default_chat_limit})`}
+                       onChange={(e) => setLimitInput(e.target.value)} aria-label="Monthly chat limit" />
+                <button className="secondary" disabled={savingLimit}>{savingLimit ? "Saving…" : "Save"}</button>
+              </form>
+              <small className="muted">Empty = the default. Saving also lets the owner be emailed again this month.</small>
+            </section>
 
             <section>
               <h3>Settings</h3>

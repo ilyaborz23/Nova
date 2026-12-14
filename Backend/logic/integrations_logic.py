@@ -89,7 +89,7 @@ class IntegrationsLogic:
             return None
 
     def calendar_failed(self, business_id, err):
-        """Google did not answer: the bot goes on with Nova's own bookings, the owner sees the error.
+        """Google did not answer: the bot books nothing (the customer is saved as a lead), the owner sees the error.
         (CalendarDisconnected: the owner took the access away in Google and must connect again.)"""
         logger.error("Google Calendar of business %s: %s", business_id, err)
         self.record_result(business_id, "google_calendar", err)

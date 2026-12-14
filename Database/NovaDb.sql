@@ -41,6 +41,9 @@ CREATE TABLE `businesses` (
   `description` text,
   `services` text,
   `working_hours` varchar(255) DEFAULT NULL,
+  -- Booking hours by weekday (JSON): {"enabled": true, "days": {"sun": ["09:00", "18:00"], ..., "sat": null}}.
+  -- When enabled, the bot books only inside them (null = closed that day).
+  `opening_hours` varchar(600) DEFAULT NULL,
   `tone` varchar(255) DEFAULT NULL,
   `greeting` varchar(255) DEFAULT NULL,
   `timezone` varchar(64) NOT NULL DEFAULT 'Asia/Jerusalem',
@@ -62,9 +65,10 @@ CREATE TABLE `businesses` (
   -- 0 = blocked by a Nova admin: the chat is off and the owner cannot log in
   `is_active` tinyint(1) NOT NULL DEFAULT 1,
   -- New customer chats allowed per calendar month (NULL = the server's MONTHLY_CHAT_LIMIT, 300 by default),
-  -- and the month ('2026-12') the owner was last emailed that the limit was reached
+  -- the month ('2026-12') the owner was last emailed that the limit was reached, and that 80% was used
   `monthly_chat_limit` int DEFAULT NULL,
   `limit_notified_month` char(7) DEFAULT NULL,
+  `limit_warned_month` char(7) DEFAULT NULL,
   -- Notifications to the owner about new leads, bookings and customers asking for a person.
   -- Empty email / WhatsApp number = that channel is off. WhatsApp: international digits, e.g. 972521234567
   `notify_email` varchar(255) DEFAULT NULL,

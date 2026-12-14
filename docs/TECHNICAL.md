@@ -103,15 +103,20 @@ Two customers cannot book the same time, and bookings cannot overlap: each booki
 `ActionsLogic.book` locks the business row (`SELECT ... FOR UPDATE`) and, inside that lock, checks that no
 booking that is not cancelled overlaps the new one and that the owner's Google Calendar (if connected) is free,
 then saves it. A second chat asking for the same time at the same moment waits for the lock, sees the first
-booking and hears that the slot is taken. If Google does not answer, the booking is still taken (checked against
-Nova's own bookings only) and the owner confirms it.
+booking and hears that the slot is taken. If Google does not answer, nothing is booked: the customer is saved as a
+lead (with the time they wanted) and the team calls back, so a time taken in the calendar is never booked blind.
+
+**Booking hours.** In Settings the owner can turn on exact hours per weekday (`businesses.opening_hours`, JSON).
+Then `check_availability` reports the day's hours or that the business is closed, and `book_appointment` refuses
+a booking that starts before opening or ends after closing. The free-text "Working hours" is only shown to the bot.
 
 ### Limits
 - **New customer chats per business per calendar month** (in the business's time zone): `MONTHLY_CHAT_LIMIT`
   (300), or the business's own `businesses.monthly_chat_limit`. Over the limit, starting a chat answers 403
   and the widget says the chat is not available; chats already started continue. The owner is emailed once a month
-  when it happens, and sees "Customer chats this month: 37 / 300" in the dashboard (`GET /api/business/usage`).
-  To change one business's limit: `UPDATE businesses SET monthly_chat_limit = 1000 WHERE slug = '...'`.
+  when 80% is used and again when the limit is reached, and sees "Customer chats this month: 37 / 300" in the
+  dashboard (`GET /api/business/usage`). A Nova admin changes one business's limit in the admin panel
+  (business details > Monthly chat limit; `PUT /api/admin/businesses/{id}/chat-limit`).
 - **Customer messages per chat:** after `CHAT_MESSAGE_LIMIT` (50) the bot no longer calls Gemini and answers
   with a fixed text asking the customer to start a new chat. The owner can still reply by hand.
 
@@ -130,6 +135,13 @@ venv\Scripts\activate          # Windows  (macOS/Linux: source venv/bin/activate
 pip install -r requirements.txt
 copy .env.example .env         # then fill in .env (see below)
 python app.py                  # http://localhost:8000  (Swagger: /docs)
+```
+
+Tests (they use the database in `.env`: a local `NovaDB` with every migration; each test makes and deletes its
+own business):
+```bash
+pip install -r requirements-dev.txt
+python -m pytest tests
 ```
 
 `.env` settings:

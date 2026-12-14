@@ -15,17 +15,22 @@ class ChatLogic:
         )
         return self.get_conversation(business_id, conversation_id)
 
-    def get_conversations(self, business_id):
-        """The business's conversations with their message count.
+    def get_conversations(self, business_id, offset=0, limit=50):
+        """One page of the business's conversations with their message count.
         Chats waiting for a person come first, then the newest."""
         return self.dal.get_table(
             "SELECT c.id, c.title, c.mode, c.needs_human, c.created_at, COUNT(m.id) AS message_count, "
             "MAX(m.created_at) AS last_message_at "
             "FROM conversations c LEFT JOIN messages m ON m.conversation_id = c.id "
             "WHERE c.business_id = %s GROUP BY c.id "
-            "ORDER BY c.needs_human DESC, COALESCE(MAX(m.created_at), c.created_at) DESC LIMIT 200",
-            (business_id,),
+            "ORDER BY c.needs_human DESC, COALESCE(MAX(m.created_at), c.created_at) DESC, c.id LIMIT %s OFFSET %s",
+            (business_id, limit, offset),
         )
+
+    def count_conversations(self, business_id):
+        return self.dal.get_scalar(
+            "SELECT COUNT(*) AS n FROM conversations WHERE business_id = %s", (business_id,)
+        )["n"]
 
     def get_conversation(self, business_id, conversation_id):
         return self.dal.get_scalar(

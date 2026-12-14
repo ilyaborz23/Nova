@@ -956,3 +956,72 @@
 .Dashboard .preview-launcher.has-logo {
   background: var(--bubble);
 }
+
+/* Booking hours by weekday (Settings) */
+.Dashboard .opening-hours {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.Dashboard .opening-hours input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--brand, #6d4aff);
+}
+
+.Dashboard .opening-hours .toggle-row {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.Dashboard .opening-hours .toggle-row span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.Dashboard .opening-hours .days {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.Dashboard .opening-hours .day {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+}
+
+.Dashboard .opening-hours .day-name {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  width: 130px;
+  font-weight: 500;
+}
+
+.Dashboard .opening-hours .day.closed .day-name {
+  color: var(--text-muted);
+}
+
+.Dashboard .opening-hours .times {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.Dashboard .opening-hours .times input {
+  padding: 6px 8px;
+}
+
+.Dashboard .load-more {
+  margin: 8px;
+}

@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { useAuth } from "../../context/AuthContext";
 import { usePreferences } from "../../context/PreferencesContext";
 import { getErrorMessage } from "../../services/api";
 import { businessService } from "../../services/businessService";
 import NotificationSettings from "./NotificationSettings";
+import OpeningHours from "./OpeningHours";
 import TimezoneSelect from "./TimezoneSelect";
 
 // label / placeholder / hint are keys in i18n/strings.js
@@ -25,7 +26,10 @@ export default function Settings() {
   const { business, setBusiness } = useAuth();
   const { t } = usePreferences();
   const [form, setForm] = useState(() =>
-    Object.fromEntries(["timezone", ...fields.map((f) => f.name)].map((k) => [k, business[k] ?? ""]))
+    ({
+      ...Object.fromEntries(["timezone", ...fields.map((f) => f.name)].map((k) => [k, business[k] ?? ""])),
+      opening_hours: business.opening_hours ?? null,
+    })
   );
   const [message, setMessage] = useState(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -39,7 +43,9 @@ export default function Settings() {
     e.preventDefault();
     setIsSaving(true);
     try {
-      setBusiness(await businessService.updateBusiness(form));
+      // Booking hours are sent only once the owner set them (null would mean "no change" anyway)
+      const { opening_hours: hours, ...rest } = form;
+      setBusiness(await businessService.updateBusiness(hours ? form : rest));
       setMessage({ ok: true, text: t("settings.saved") });
     } catch (err) {
       setMessage({ ok: false, text: getErrorMessage(err) });
@@ -55,7 +61,8 @@ export default function Settings() {
 
       <form className="card form" onSubmit={save}>
         {fields.map((f) => (
-          <label key={f.name}>
+          <Fragment key={f.name}>
+          <label>
             {t(f.label)}
             {f.textarea ? (
               <textarea name={f.name} value={form[f.name]} onChange={change} rows={5} dir="auto"
@@ -67,6 +74,11 @@ export default function Settings() {
             )}
             {f.hint && <small>{t(f.hint)}</small>}
           </label>
+          {f.name === "working_hours" && (
+            <OpeningHours value={form.opening_hours}
+                          onChange={(hours) => { setForm({ ...form, opening_hours: hours }); setMessage(null); }} />
+          )}
+          </Fragment>
         ))}
 
         <TimezoneSelect value={form.timezone} onChange={change} />

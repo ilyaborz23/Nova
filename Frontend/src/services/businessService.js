@@ -123,8 +123,9 @@ class BusinessService {
     return (await api.get("/business/usage")).data;
   }
 
-  async getConversations() {
-    return (await api.get("/business/conversations")).data;
+  // One page, newest first (chats waiting for a person on top)
+  async getConversations(offset = 0, limit = 50) {
+    return (await api.get("/business/conversations", { params: { offset, limit } })).data;
   }
 
   async getConversationMessages(id) {
