@@ -62,6 +62,8 @@ function ProductCard({ product, isPick, reason, currency, display, t, lang, cart
   const [state, setState] = useState("idle"); // idle | adding | added | failed
   const variant = product.variants.find((v) => v.id === variantId);
   const price = variant?.price ?? product.price;
+  // Prices read the same way in every card, whatever the language of its title
+  const priceDir = lang === "he" ? "rtl" : "ltr";
   // Straight into the cart on Shopify / WooCommerce; on any other store through the product's cart link
   const canAdd = Boolean(cart && ((cart.direct && variant?.available) || product.cart_url));
 
@@ -93,18 +95,18 @@ function ProductCard({ product, isPick, reason, currency, display, t, lang, cart
         {display ? (
           // Converted at the day's rate: about, in whole units; the store's own price under it
           <>
-            <div className="price">
+            <div className="price" dir={priceDir}>
               {price != null && <b>≈ {formatPrice(Math.round(price * display.rate), display.currency, lang)}</b>}
               {product.compare_price != null && (
                 <s>{formatPrice(Math.round(product.compare_price * display.rate), display.currency, lang)}</s>
               )}
             </div>
             {price != null && (
-              <small className="store-price">{formatPrice(Number(price), currency, lang)} · {t.storePrice}</small>
+              <small className="store-price" dir={priceDir}>{formatPrice(Number(price), currency, lang)} · {t.storePrice}</small>
             )}
           </>
         ) : (
-          <div className="price">
+          <div className="price" dir={priceDir}>
             {price != null && <b>{formatPrice(price, currency, lang)}</b>}
             {product.compare_price != null && <s>{formatPrice(product.compare_price, currency, lang)}</s>}
           </div>
