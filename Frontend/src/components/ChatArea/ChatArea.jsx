@@ -5,6 +5,7 @@ import { getErrorMessage } from "../../services/api";
 import { chatService } from "../../services/chatService";
 import Logo from "../Logo/Logo";
 import BotAvatar from "./BotAvatar";
+import { Choices, ProductCards } from "./ChatCards";
 import { THEME_PRESETS, themeVars } from "./chatTheme";
 import { avatarSrc, DEFAULT_BRAND_COLOR, widgetStrings } from "./widgetStrings";
 import "./ChatArea.css";
@@ -42,6 +43,10 @@ function postToSite(message) {
   if (window.parent !== window) window.parent.postMessage({ source: "nova-chat", ...message }, "*");
 }
 
+// The add-to-cart requests waiting for the site's answer (widget.js adds to the store's cart)
+const cartRequests = new Map();
+let cartRequestId = 0;
+
 // A customer's chat with one business: /chat/:slug  (?embed=1 inside the site widget)
 export default function ChatArea() {
   const { slug } = useParams();
@@ -59,6 +64,8 @@ export default function ChatArea() {
   const [text, setText] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
+  // The site around the widget: on the business's store the product cards add to its cart
+  const [site, setSite] = useState(null);
   const bottomRef = useRef(null);
   const inputRef = useRef(null);
 
@@ -152,6 +159,11 @@ export default function ChatArea() {
     function onMessage(e) {
       if (e.source !== window.parent || e.data?.source !== "nova-widget") return;
       if (e.data.type === "opened") inputRef.current?.focus();
+      if (e.data.type === "site") setSite({ platform: e.data.platform || null });
+      if (e.data.type === "cart-result") {
+        cartRequests.get(e.data.id)?.(Boolean(e.data.ok));
+        cartRequests.delete(e.data.id);
+      }
       if (e.data.type === "ask" && typeof e.data.text === "string") sendTextRef.current?.(e.data.text.slice(0, 200));
     }
     window.addEventListener("message", onMessage);
@@ -194,6 +206,44 @@ export default function ChatArea() {
       inputRef.current?.focus();
     }
   }
+
+  // Adds to the store's cart through the widget on the store's own page (only there is its cart reachable):
+  // Shopify / WooCommerce directly, any other store through a product's own "add to cart" link
+  const cart = isEmbed && site ? {
+    direct: Boolean(site.platform && site.platform === business?.shop?.platform),
+    add: (variantId) => new Promise((resolve) => {
+      const id = ++cartRequestId;
+      cartRequests.set(id, resolve);
+      postToSite({ type: "add-to-cart", id, variantId: String(variantId), quantity: 1 });
+      setTimeout(() => { if (cartRequests.delete(id)) resolve(false); }, 10000);
+    }),
+    open: () => postToSite({ type: "open-cart" }),
+    openLink: (url) => postToSite({ type: "open-store-link", url }),
+  } : null;
+
+  // "Similar items" under a card: shown as a new set of cards (not saved in the conversation)
+  async function showSimilar(productId) {
+    try {
+      const card = await chatService.getSimilar(slug, productId);
+      if (card.items.length) {
+        setMessages((prev) => [...prev, { id: `similar-${productId}-${Date.now()}`, role: "assistant", content: "", cards: [card] }]);
+      }
+    } catch (err) {
+      setError(getErrorMessage(err));
+    }
+  }
+
+  // A question with buttons counts as answered when the customer's next message is one of its options
+  const answers = {};
+  messages.forEach((m, i) => {
+    const choices = m.cards?.find((c) => c.type === "choices");
+    const next = messages[i + 1];
+    if (choices && next?.role === "user" && choices.options.some((o) => o.label === next.content.trim())) {
+      answers[m.id] = next.content.trim();
+      answers[next.id] = "folded"; // shown inside the folded question instead
+    }
+  });
+  const lastId = messages.at(-1)?.id;
 
   function newChat() {
     storage.set(storageKey, null);
@@ -261,13 +311,21 @@ export default function ChatArea() {
           <Welcome business={business} avatar={avatar} botName={botName} t={t} onAsk={sendText} />
         )}
 
-        {messages.map((m) => (
+        {messages.map((m) => answers[m.id] === "folded" ? null : (
           <div key={m.id} className={`message ${m.role === "user" ? "user" : "assistant"} ${m.role}`}>
-            <div className="bubble" dir="auto">
-              {/* a reply typed by a person from the business, not the bot */}
-              {m.role === "owner" && <span className="from-team">{t.team(business?.name || "")}</span>}
-              {m.role === "user" ? m.content : <Markdown components={MARKDOWN_COMPONENTS}>{m.content}</Markdown>}
-            </div>
+            {m.content && (
+              <div className="bubble" dir="auto">
+                {/* a reply typed by a person from the business, not the bot */}
+                {m.role === "owner" && <span className="from-team">{t.team(business?.name || "")}</span>}
+                {m.role === "user" ? m.content : <Markdown components={MARKDOWN_COMPONENTS}>{m.content}</Markdown>}
+              </div>
+            )}
+            {m.cards?.map((card, i) => card.type === "products" ? (
+              <ProductCards key={i} card={card} t={t} lang={business?.language} cart={cart} onSimilar={showSimilar} />
+            ) : card.type === "choices" ? (
+              <Choices key={i} card={card} answer={answers[m.id]} active={m.id === lastId && !isLoading}
+                       onChoose={sendText} />
+            ) : null)}
           </div>
         ))}
 

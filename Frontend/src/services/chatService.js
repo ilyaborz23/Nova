@@ -20,6 +20,12 @@ class ChatService {
     return response.data; // { id, title, created_at }
   }
 
+  // "Similar items" of a product card: { type: "products", items, currency }
+  async getSimilar(slug, productId) {
+    const response = await api.get(`/public/${slug}/products/${productId}/similar`);
+    return response.data;
+  }
+
   async getMessages(slug, conversationId) {
     const response = await api.get(`/public/${slug}/conversations/${conversationId}/messages`);
     return response.data;

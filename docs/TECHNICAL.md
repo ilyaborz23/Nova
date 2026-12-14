@@ -120,6 +120,22 @@ a booking that starts before opening or ends after closing. The free-text "Worki
 - **Customer messages per chat:** after `CHAT_MESSAGE_LIMIT` (50) the bot no longer calls Gemini and answers
   with a fixed text asking the customer to start a new chat. The owner can still reply by hand.
 
+## Products in the chat
+A business can have a product catalog (Dashboard > Products, table `products`):
+- **Import from the online store:** Shopify (`/products.json`) and WooCommerce (`/wp-json/wc/store/v1/products`)
+  share their catalog publicly; the owner enters the store's address (`POST /api/business/products/store`).
+  Run again to update prices and stock. Any other store: a CSV file (template on the Products page).
+- Products are embedded with Gemini in the background after an import; until then they are found by their words.
+- The bot gets three tools when the business has products: `offer_choices` (a question with 2-4 answer buttons),
+  `search_products` and `show_products` (cards with pictures, prices, "our pick" and why it fits). What a tool shows
+  is saved with the assistant message (`messages.cards`, JSON) and described in words in the bot's history.
+- **Add to cart** happens on the store's own page: the chat asks `widget.js` (which runs there) to do it.
+  Shopify: `/cart/add.js`; WooCommerce: `?wc-ajax=add_to_cart` (simple products; products with sizes open their
+  page). Any other store: a product's `cart_url` from the CSV (a link of that store that adds to its cart) is
+  opened, only if it is on the same site. Outside the store's site the card links to the product page.
+- "Similar items" under a card: `GET /api/public/{slug}/products/{id}/similar` (no Gemini call).
+- `businesses.bookings_enabled = 0` (Settings) removes the booking tools and instructions, e.g. for a shop.
+
 ## Running locally
 
 ### 1. Database

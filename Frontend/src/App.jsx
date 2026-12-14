@@ -10,6 +10,7 @@ import Bookings from "./components/Dashboard/Bookings";
 import Leads from "./components/Dashboard/Leads";
 import Conversations from "./components/Dashboard/Conversations";
 import Knowledge from "./components/Dashboard/Knowledge";
+import Products from "./components/Dashboard/Products";
 import Settings from "./components/Dashboard/Settings";
 import Widget from "./components/Dashboard/Widget";
 import Integrations from "./components/Dashboard/Integrations";
@@ -33,6 +34,7 @@ export default function App() {
           <Route path="bookings" element={<Bookings />} />
           <Route path="leads" element={<Leads />} />
           <Route path="conversations" element={<Conversations />} />
+          <Route path="products" element={<Products />} />
           <Route path="knowledge" element={<Knowledge />} />
           <Route path="settings" element={<Settings />} />
           <Route path="widget" element={<Widget />} />

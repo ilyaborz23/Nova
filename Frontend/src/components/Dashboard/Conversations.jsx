@@ -82,6 +82,13 @@ export default function Conversations() {
                 <div key={m.id} className={`msg ${m.role}`} dir="auto">
                   <small>{t(`conv.${{ user: "customer", assistant: "assistant", owner: "team" }[m.role] || "assistant"}`)} · {formatDate(m.created_at)}</small>
                   {m.role === "user" ? <p>{m.content}</p> : <Markdown>{m.content}</Markdown>}
+                  {m.cards?.map((c, i) => (
+                    <p key={i} className="shown-cards">
+                      {c.type === "products"
+                        ? `🛍 ${t("conv.shownProducts")}: ${c.items.map((p) => p.title).join(", ")}`
+                        : `☑ ${c.question} (${c.options.map((o) => o.label).join(" / ")})`}
+                    </p>
+                  ))}
                 </div>
               ))
             )}

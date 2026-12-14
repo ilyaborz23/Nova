@@ -201,6 +201,9 @@
 
 .Dashboard .toolbar {
   display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
 }
 
 .Dashboard .upload {
@@ -1024,4 +1027,61 @@
 
 .Dashboard .load-more {
   margin: 8px;
+}
+
+/* Products */
+.Dashboard .product-sources {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+}
+
+.Dashboard .product-sources .form {
+  gap: 10px;
+}
+
+.Dashboard .product-sources h2,
+.Dashboard .product-sources p {
+  margin: 0;
+}
+
+.Dashboard .row-buttons {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.Dashboard .inline-select {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  font-weight: 400;
+}
+
+.Dashboard .inline-select select {
+  font: inherit;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+}
+
+.Dashboard table.products .thumb {
+  width: 56px;
+}
+
+.Dashboard table.products .thumb img {
+  width: 48px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: 8px;
+  display: block;
+}
+
+.Dashboard .shown-cards {
+  margin: 6px 0 0;
+  font-size: 0.85rem;
+  color: var(--text-muted);
 }

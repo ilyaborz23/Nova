@@ -5,7 +5,7 @@ from utils.auth import check_password, hash_password
 from utils.text_tools import make_slug
 
 BUSINESS_FIELDS = (
-    "id, slug, name, description, services, working_hours, opening_hours, tone, greeting, timezone, "
+    "id, slug, name, description, services, working_hours, opening_hours, bookings_enabled, shop_url, shop_platform, currency, tone, greeting, timezone, "
     "bot_name, tagline, quick_replies, cta_label, cta_url, brand_color, widget_theme, widget_language, avatar_version, (avatar IS NOT NULL) AS has_avatar, is_active, "
     "monthly_chat_limit, limit_notified_month, limit_warned_month, "
     "notify_email, notify_whatsapp, notify_language, notify_leads, notify_bookings, notify_handoff, "

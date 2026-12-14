@@ -8,6 +8,7 @@ const sections = [
   { to: "/dashboard/bookings", label: "dash.nav.bookings" },
   { to: "/dashboard/leads", label: "dash.nav.leads" },
   { to: "/dashboard/conversations", label: "dash.nav.conversations" },
+  { to: "/dashboard/products", label: "dash.nav.products" },
   { to: "/dashboard/knowledge", label: "dash.nav.knowledge" },
   { to: "/dashboard/settings", label: "dash.nav.settings" },
   { to: "/dashboard/integrations", label: "dash.nav.integrations" },

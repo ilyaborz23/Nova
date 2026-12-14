@@ -9,6 +9,10 @@
  *
  * A few seconds after the page opens, a greeting bubble (and up to two questions) pops up next to the button,
  * unless the business turned it off. Closing it, or opening the chat, keeps it away for a day.
+ *
+ * The chat's product cards add to the store's own cart: the chat asks this script, which runs on the store's
+ * page, to do it. Shopify (/cart/add.js) and WooCommerce (?wc-ajax=add_to_cart) are called directly; on any
+ * other store a product can have an "add to cart" link of that store, which is opened here.
  */
 (function () {
   var script = document.currentScript;
@@ -248,7 +252,80 @@
     if (e.key === "Escape" && isOpen) setOpen(false);
   });
 
-  // Messages from the chat iframe: its look, and "close" from its header button
+  // Which store platform this page runs on (its cart is reached from the page itself)
+  function platform() {
+    if (window.Shopify) return "shopify";
+    if (window.wc_add_to_cart_params || window.woocommerce_params) return "woocommerce";
+    return null;
+  }
+
+  // Shopify's cart is on the store's own address (also for stores in a sub-folder per language)
+  function shopRoot() {
+    var root = window.Shopify && window.Shopify.routes && window.Shopify.routes.root;
+    return typeof root === "string" && root.charAt(0) === "/" ? root : "/";
+  }
+
+  function answerChat(message) {
+    if (frame.contentWindow) frame.contentWindow.postMessage(Object.assign({ source: "nova-widget" }, message), origin);
+  }
+
+  function addToCart(data) {
+    var item = String(data.variantId || "");
+    var quantity = Math.min(Math.max(parseInt(data.quantity, 10) || 1, 1), 10);
+    function done(ok) {
+      answerChat({ type: "cart-result", id: data.id, ok: ok });
+    }
+    if (!/^\d{1,30}$/.test(item)) return done(false);
+
+    if (platform() === "shopify") {
+      fetch(shopRoot() + "cart/add.js", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ items: [{ id: Number(item), quantity: quantity }] }),
+      })
+        .then(function (response) {
+          done(response.ok);
+          // Many themes refresh their cart icon on this event
+          if (response.ok) document.documentElement.dispatchEvent(new CustomEvent("cart:refresh", { bubbles: true }));
+        })
+        .catch(function () { done(false); });
+    } else if (platform() === "woocommerce") {
+      var params = window.wc_add_to_cart_params || {};
+      var url = params.wc_ajax_url ? params.wc_ajax_url.replace("%%endpoint%%", "add_to_cart") : "/?wc-ajax=add_to_cart";
+      var body = new URLSearchParams({ product_id: item, quantity: String(quantity) });
+      fetch(url, { method: "POST", credentials: "same-origin", body: body })
+        .then(function (response) { return response.json(); })
+        .then(function (result) {
+          var ok = Boolean(result && !result.error);
+          done(ok);
+          // WooCommerce themes refresh the mini cart on this jQuery event
+          if (ok && window.jQuery) window.jQuery(document.body).trigger("added_to_cart", [result.fragments, result.cart_hash]);
+        })
+        .catch(function () { done(false); });
+    } else {
+      done(false);
+    }
+  }
+
+  function cartPage() {
+    if (platform() === "shopify") return shopRoot() + "cart";
+    var params = window.wc_add_to_cart_params;
+    return (params && params.cart_url) || "/cart/";
+  }
+
+  // A store's own "add to cart" link (any platform): opened in this page, only if it is on this same site
+  function openStoreLink(url) {
+    try {
+      var target = new URL(url, location.href);
+      var host = function (h) { return h.replace(/^www\./, ""); };
+      if (/^https?:$/.test(target.protocol) && host(target.hostname) === host(location.hostname)) {
+        location.href = target.href;
+      }
+    } catch (e) { /* not a link */ }
+  }
+
+  // Messages from the chat iframe: its look, "close" from its header button, and the store's cart
   window.addEventListener("message", function (e) {
     if (e.origin !== origin || e.source !== frame.contentWindow) return;
     var data = e.data || {};
@@ -259,8 +336,16 @@
       render();
       clearTimeout(teaserTimer);
       if (data.teaser && !teaserWasSeen()) teaserTimer = setTimeout(showTeaser, 4000);
+      // Tell the chat which store this page is (then its cards can add to the cart)
+      answerChat({ type: "site", platform: platform(), host: location.hostname });
     } else if (data.type === "close") {
       setOpen(false);
+    } else if (data.type === "add-to-cart") {
+      addToCart(data);
+    } else if (data.type === "open-cart" && platform()) {
+      location.href = cartPage();
+    } else if (data.type === "open-store-link" && typeof data.url === "string") {
+      openStoreLink(data.url);
     }
   });
 

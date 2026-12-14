@@ -118,6 +118,35 @@ class BusinessService {
     return (await api.patch(`/business/bookings/${id}`, { status })).data;
   }
 
+  // The catalog the bot shows in the chat: { items, total }
+  async getProducts(offset = 0, limit = 50) {
+    return (await api.get("/business/products", { params: { offset, limit } })).data;
+  }
+
+  // From the business's Shopify / WooCommerce store: { imported, shop_url, platform }
+  async importStore(shopUrl) {
+    return (await api.post("/business/products/store", { shop_url: shopUrl })).data;
+  }
+
+  async disconnectStore() {
+    await api.delete("/business/products/store");
+  }
+
+  // A CSV file (see the template on the Products page): { imported }
+  async uploadProducts(file) {
+    const form = new FormData();
+    form.append("file", file);
+    return (await api.post("/business/products/csv", form)).data;
+  }
+
+  async deleteProduct(id) {
+    await api.delete(`/business/products/${id}`);
+  }
+
+  async deleteProducts() {
+    await api.delete("/business/products");
+  }
+
   // Customer chats started this month and the monthly limit: { month, conversations, limit }
   async getUsage() {
     return (await api.get("/business/usage")).data;

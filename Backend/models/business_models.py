@@ -104,6 +104,8 @@ class BusinessUpdateModel(BaseModel):
     services: Optional[str] = Field(default=None, max_length=5000)
     working_hours: Optional[str] = Field(default=None, max_length=255)
     opening_hours: Optional[OpeningHoursModel] = None
+    bookings_enabled: Optional[bool] = None
+    currency: Optional[Literal["ILS", "USD", "EUR", "GBP"]] = None
     tone: Optional[str] = Field(default=None, max_length=255)
     greeting: Optional[str] = Field(default=None, max_length=255)
     timezone: Optional[str] = Field(default=None, max_length=64)

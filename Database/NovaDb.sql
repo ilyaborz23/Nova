@@ -44,6 +44,12 @@ CREATE TABLE `businesses` (
   -- Booking hours by weekday (JSON): {"enabled": true, "days": {"sun": ["09:00", "18:00"], ..., "sat": null}}.
   -- When enabled, the bot books only inside them (null = closed that day).
   `opening_hours` varchar(600) DEFAULT NULL,
+  -- 0 = the bot takes no bookings (e.g. a shop). `shop_url` / `shop_platform`: the online store whose catalog is
+  -- imported and whose cart the chat adds to. `currency`: of the products' prices.
+  `bookings_enabled` tinyint(1) NOT NULL DEFAULT 1,
+  `shop_url` varchar(500) DEFAULT NULL,
+  `shop_platform` enum('shopify','woocommerce') DEFAULT NULL,
+  `currency` char(3) NOT NULL DEFAULT 'ILS',
   `tone` varchar(255) DEFAULT NULL,
   `greeting` varchar(255) DEFAULT NULL,
   `timezone` varchar(64) NOT NULL DEFAULT 'Asia/Jerusalem',
@@ -133,6 +139,8 @@ CREATE TABLE `messages` (
   `conversation_id` char(36) NOT NULL,
   `role` enum('user','assistant','owner') NOT NULL,
   `content` text NOT NULL,
+  -- What an assistant message shows besides its text (product cards, answer buttons), as JSON
+  `cards` text DEFAULT NULL,
   `created_at` datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id`),
   KEY `idx_messages_conversation` (`conversation_id`, `id`),
@@ -175,6 +183,38 @@ CREATE TABLE `bookings` (
   KEY `idx_bookings_business` (`business_id`, `starts_at`),
   CONSTRAINT `fk_bookings_business` FOREIGN KEY (`business_id`) REFERENCES `businesses` (`id`) ON DELETE CASCADE,
   CONSTRAINT `fk_bookings_conversation` FOREIGN KEY (`conversation_id`) REFERENCES `conversations` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- The business's catalog: the bot finds products, shows them as cards, and on a Shopify store adds them to the cart.
+CREATE TABLE `products` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `business_id` int NOT NULL,
+  `source` enum('csv','shopify','woocommerce') NOT NULL DEFAULT 'csv',
+  -- The product's id in the shop (Shopify / WooCommerce product id, or the "id" column of the CSV)
+  `external_id` varchar(64) DEFAULT NULL,
+  `title` varchar(255) NOT NULL,
+  `description` text,
+  `category` varchar(150) DEFAULT NULL,
+  `price` decimal(10,2) DEFAULT NULL,
+  -- The old price, shown crossed out
+  `compare_price` decimal(10,2) DEFAULT NULL,
+  `url` varchar(1000) DEFAULT NULL,
+  -- Any other store: a link on the store's site that adds this product to its cart (from the CSV)
+  `cart_url` varchar(1000) DEFAULT NULL,
+  -- JSON list of https image addresses (the shop's own, not copied to Nova)
+  `images` text,
+  -- JSON list of what goes into the cart: sizes/colors [{"id": "4410...", "title": "S", "price": 959.94,
+  -- "available": true}], or one item without a title
+  `variants` text,
+  `in_stock` tinyint(1) NOT NULL DEFAULT 1,
+  `rating` decimal(2,1) DEFAULT NULL,
+  `rating_count` int DEFAULT NULL,
+  -- Gemini embedding of the product's text (float32 array), for finding products by meaning
+  `embedding` blob,
+  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_products_external` (`business_id`, `external_id`),
+  CONSTRAINT `fk_products_business` FOREIGN KEY (`business_id`) REFERENCES `businesses` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- A business's connections to other systems.

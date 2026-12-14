@@ -6,10 +6,13 @@ from logic.business_logic import BusinessLogic, SlugTakenError
 from logic.chat_logic import ChatLogic
 from logic.integrations_logic import IntegrationsLogic
 from logic.knowledge_logic import KnowledgeLogic
+from logic.product_logic import ProductImportError, ProductLogic, clean_product, embed_in_background
+from logic.product_logic import parse_csv as parse_products_csv
 from logic.usage_logic import UsageLogic
 from logic.site_import_logic import ImportBusyError, SiteImportLogic
 from models.business_models import BookingStatusModel, BusinessUpdateModel
 from models.message_model import NewMessageModel
+from services.store_service import StoreError, fetch_catalog
 from services.notification_service import NotificationService, email_configured, whatsapp_configured
 from services.site_reader import SiteReadError
 from utils.app_config import AppConfig
@@ -154,6 +157,71 @@ def upload_document(file: UploadFile, business_id=Depends(get_business_id), dal=
         raise HTTPException(status_code=400, detail=str(err))
     except Exception as err:
         raise HTTPException(status_code=502, detail=f"Could not process the file: {err}")
+
+
+# ---------- products ----------
+
+class StoreImportModel(BaseModel):
+    shop_url: str = Field(min_length=3, max_length=500)
+
+
+# GET /api/business/products?offset=0&limit=50 - { items, total }
+@router.get("/products")
+def get_products(offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=200),
+                 business_id=Depends(get_business_id), dal=Depends(get_dal)):
+    return ProductLogic(dal).list(business_id, offset, limit)
+
+
+# POST /api/business/products/csv - the catalog from a CSV file (multipart, field "file"): { imported }
+@router.post("/products/csv")
+def upload_products(file: UploadFile, business_id=Depends(get_business_id), dal=Depends(get_dal)):
+    max_bytes = AppConfig.max_upload_mb * 1024 * 1024
+    data = file.file.read(max_bytes + 1)
+    if len(data) > max_bytes:
+        raise HTTPException(status_code=413, detail=f"The file is larger than {AppConfig.max_upload_mb} MB")
+    try:
+        imported = ProductLogic(dal).replace(business_id, parse_products_csv(data), "csv")
+    except ProductImportError as err:
+        raise HTTPException(status_code=400, detail=str(err))
+    embed_in_background(business_id)
+    return {"imported": imported}
+
+
+# POST /api/business/products/store - { shop_url }: the catalog of the business's Shopify or WooCommerce store;
+# the chat can then add products to that store's cart. { imported, shop_url, platform }
+@router.post("/products/store")
+def import_store(body: StoreImportModel, business_id=Depends(get_business_id), dal=Depends(get_dal)):
+    try:
+        store, platform, products = fetch_catalog(body.shop_url)
+        products = [p for p in map(clean_product, products) if p]
+        # A store moved to another platform: its old products go
+        dal.execute("DELETE FROM products WHERE business_id = %s AND source IN ('shopify', 'woocommerce') "
+                    "AND source != %s", (business_id, platform))
+        imported = ProductLogic(dal).replace(business_id, products, platform)
+    except (StoreError, ProductImportError) as err:
+        raise HTTPException(status_code=400, detail=str(err))
+    dal.execute("UPDATE businesses SET shop_url = %s, shop_platform = %s WHERE id = %s", (store, platform, business_id))
+    embed_in_background(business_id)
+    return {"imported": imported, "shop_url": store, "platform": platform}
+
+
+# DELETE /api/business/products/store - forget the store (its products and the cart button)
+@router.delete("/products/store", status_code=204)
+def disconnect_store(business_id=Depends(get_business_id), dal=Depends(get_dal)):
+    dal.execute("DELETE FROM products WHERE business_id = %s AND source IN ('shopify', 'woocommerce')", (business_id,))
+    dal.execute("UPDATE businesses SET shop_url = NULL, shop_platform = NULL WHERE id = %s", (business_id,))
+
+
+# DELETE /api/business/products/{id} - one product; DELETE /api/business/products - the whole catalog
+@router.delete("/products/{product_id}", status_code=204)
+def delete_product(product_id: int, business_id=Depends(get_business_id), dal=Depends(get_dal)):
+    if not ProductLogic(dal).delete(business_id, product_id):
+        raise HTTPException(status_code=404, detail="Product not found")
+
+
+@router.delete("/products", status_code=204)
+def delete_products(business_id=Depends(get_business_id), dal=Depends(get_dal)):
+    ProductLogic(dal).delete(business_id)
 
 
 @router.delete("/documents/{document_id}", status_code=204)

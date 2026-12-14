@@ -6,10 +6,39 @@ from logic.actions_logic import ActionsLogic, SlotTakenError
 from logic.chat_logic import ChatLogic
 from logic.integrations_logic import IntegrationsLogic
 from logic.knowledge_logic import KnowledgeLogic
+from logic.product_logic import ProductLogic
 from services.google_calendar_service import CalendarError
 from services.llm_service import LLMService
 from services.notification_service import NotificationService
 from utils.app_config import AppConfig
+
+BOOKING_SECTION = """## Booking (book_appointment)
+To book, you need: the service, the date and time, the customer's name and phone number.
+Ask for whatever is missing, one or two things at a time.{hours_rule}
+Turn relative dates ("tomorrow at 5") into an exact date using the current date above.
+Before you suggest or accept a time, call check_availability for that date and offer only free times.
+Pass duration_minutes: the length of the service from "About the business", or 60 if it is not written there.
+Before calling book_appointment, repeat the details and get the customer's "yes".
+After the call, tell the customer the result. A booking is a request: the team confirms it.
+If the time is taken, offer to choose another time.
+No need to also call save_lead after a booking.
+
+"""
+
+PRODUCTS_SECTION = """## Products (offer_choices, search_products, show_products)
+The business sells products: {count} in its catalog{categories}.
+- When the customer looks for a product but has not said exactly what, help them choose: ask ONE short question
+  at a time with offer_choices (2-4 short options, in the customer's language), at most 3 questions in all.
+  Skip what they already told you. Do not repeat the question or the options in your text.
+- Then call search_products, pick the 1-4 that fit best and call show_products with them. Put the best one in
+  recommended_id with reason: one short sentence in the customer's language, why it fits what they told you.
+- After show_products write one short, friendly line that introduces the picks (like "Here are the best matches
+  for you:"). Do not list names or prices: they are shown with the products. Never mention cards, buttons or tools.
+- Mention ONLY products that search_products returned. Never invent products, prices, sizes, stock or discounts.
+- The customer can add a product to the cart, or open its page, from its card. If they ask for a size or color,
+  say which ones exist (from search_products).
+
+"""
 
 PROMPT = """{intro} You chat with the business's customers on its website.
 
@@ -19,7 +48,7 @@ PROMPT = """{intro} You chat with the business's customers on its website.
 Current date and time at the business ({timezone}): {now}{visitor_time}
 
 ## How to answer
-- Help only with questions about {name}: its services, prices, hours, location, policies and booking.
+- Help only with questions about {name}: its services, products, prices, hours, location, policies and booking.
   Politely decline anything unrelated and bring the conversation back to the business.
 - Take facts ONLY from "About the business" and the knowledge base below. Never invent prices,
   availability, discounts, policies, addresses or phone numbers.
@@ -33,18 +62,7 @@ When the customer wants a call back, wants an offer, or has a question you canno
 ask for their name and phone number. As soon as you have both, call save_lead once, with a short
 note of what they need. Then tell them the team will contact them.
 
-## Booking (book_appointment)
-To book, you need: the service, the date and time, the customer's name and phone number.
-Ask for whatever is missing, one or two things at a time.{hours_rule}
-Turn relative dates ("tomorrow at 5") into an exact date using the current date above.
-Before you suggest or accept a time, call check_availability for that date and offer only free times.
-Pass duration_minutes: the length of the service from "About the business", or 60 if it is not written there.
-Before calling book_appointment, repeat the details and get the customer's "yes".
-After the call, tell the customer the result. A booking is a request: the team confirms it.
-If the time is taken, offer to choose another time.
-No need to also call save_lead after a booking.
-
-## Passing the chat to a person (request_human)
+{booking}{products}## Passing the chat to a person (request_human)
 Call request_human once when the customer asks to talk to a person, a manager or the team,
 or is upset and you cannot solve it. Then tell them a team member will join this chat soon,
 and that meanwhile they can leave their name and phone so the team calls them back.
@@ -121,6 +139,55 @@ def _valid_phone(phone):
     return 7 <= len(re.sub(r"\D", "", phone or "")) <= 15
 
 
+OFFER_CHOICES = types.FunctionDeclaration(
+    name="offer_choices",
+    description="Shows the customer a short question with 2-4 answer buttons, to find out what product they need.",
+    parameters=types.Schema(
+        type="OBJECT",
+        properties={
+            "question": {"type": "STRING", "description": "The question, short, in the customer's language"},
+            "options": {"type": "ARRAY", "description": "2-4 answers", "items": {
+                "type": "OBJECT",
+                "properties": {
+                    "label": {"type": "STRING", "description": "The answer, 1-3 words"},
+                    "product_id": {"type": "INTEGER", "description": "Optional: a product whose picture shows this answer"},
+                },
+                "required": ["label"],
+            }},
+        },
+        required=["question", "options"],
+    ),
+)
+
+SEARCH_PRODUCTS = types.FunctionDeclaration(
+    name="search_products",
+    description="Finds products of the business's catalog that match what the customer needs.",
+    parameters=types.Schema(
+        type="OBJECT",
+        properties={
+            "query": {"type": "STRING", "description": "What the customer needs, in their words plus what they answered"},
+            "max_price": {"type": "NUMBER", "description": "Optional: the customer's budget"},
+            "category": {"type": "STRING", "description": "Optional: one of the catalog's categories"},
+        },
+        required=["query"],
+    ),
+)
+
+SHOW_PRODUCTS = types.FunctionDeclaration(
+    name="show_products",
+    description="Shows products to the customer as cards with pictures, prices and an add-to-cart button.",
+    parameters=types.Schema(
+        type="OBJECT",
+        properties={
+            "product_ids": {"type": "ARRAY", "items": {"type": "INTEGER"}, "description": "1-4 ids from search_products, best first"},
+            "recommended_id": {"type": "INTEGER", "description": "The best fit"},
+            "reason": {"type": "STRING", "description": "Why the recommended one fits the customer: one sentence, in their language"},
+        },
+        required=["product_ids"],
+    ),
+)
+
+
 WEEKDAY_KEYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")  # datetime.weekday() order
 WEEKDAY_NAMES = {"sun": "Sun", "mon": "Mon", "tue": "Tue", "wed": "Wed", "thu": "Thu", "fri": "Fri", "sat": "Sat"}
 
@@ -157,9 +224,10 @@ class AssistantService:
         self.knowledge = KnowledgeLogic(dal, self.llm)
         self.actions = ActionsLogic(dal)
         self.chat = ChatLogic(dal)
+        self.products = ProductLogic(dal, self.llm)
 
     def answer(self, business, conversation_id, history, note=None, visitor_timezone=None):
-        """`history` ends with the customer's new message.
+        """(the answer's text, its cards). `history` ends with the customer's new message.
         `note` is extra guidance for this answer (e.g. the team did not reply in time).
         `visitor_timezone` is the customer's own time zone (from their browser), if known."""
         now = datetime.now(ZoneInfo(business["timezone"])).replace(tzinfo=None, second=0, microsecond=0)
@@ -169,9 +237,12 @@ class AssistantService:
         user_messages = [m["content"] for m in history if m["role"] == "user"]
         chunks = self.knowledge.search(business["id"], "\n".join(user_messages[-2:]))
 
-        prompt = self.build_prompt(business, chunks, now, note, visitor_timezone)
-        tools = self._tools(business, conversation_id, now)
-        return self.llm.get_reply(history, prompt, tools)
+        catalog = self.products.summary(business["id"])
+        prompt = self.build_prompt(business, chunks, now, note, visitor_timezone, catalog)
+        cards = []  # what the tools showed: product cards, answer buttons
+        tools = self._tools(business, conversation_id, now, cards, has_products=bool(catalog["count"]))
+        reply = self.llm.get_reply(history, prompt, tools)
+        return reply.strip(), cards
 
     @staticmethod
     def _intro(business):
@@ -209,7 +280,7 @@ class AssistantService:
         )
 
     @staticmethod
-    def build_prompt(business, chunks, now, note=None, visitor_timezone=None):
+    def build_prompt(business, chunks, now, note=None, visitor_timezone=None, catalog=None):
         about = "\n".join(
             f"{label}: {business[key].strip()}"
             for label, key in [
@@ -229,6 +300,14 @@ class AssistantService:
             "\nBook only inside the working hours. If the customer asks for another time, suggest a time inside them."
             if business.get("working_hours") or days else ""
         )
+        booking = BOOKING_SECTION.format(hours_rule=hours_rule) if business.get("bookings_enabled", True) else ""
+        products = ""
+        if catalog and catalog.get("count"):
+            categories = catalog.get("categories") or []
+            products = PRODUCTS_SECTION.format(
+                count=catalog["count"],
+                categories=f" (categories: {', '.join(categories)})" if categories else "",
+            )
         return PROMPT.format(
             name=business["name"],
             intro=AssistantService._intro(business),
@@ -237,12 +316,13 @@ class AssistantService:
             now=now.strftime("%A, %Y-%m-%d %H:%M"),
             visitor_time=AssistantService._visitor_time(business["timezone"], visitor_timezone),
             tone=business.get("tone") or "friendly, warm and professional.",
-            hours_rule=hours_rule,
+            booking=booking,
+            products=products,
             note=f"\n\nNow: {note}" if note else "",
             knowledge=knowledge,
         )
 
-    def _tools(self, business, conversation_id, now):
+    def _tools(self, business, conversation_id, now, cards=None, has_products=False):
         """Tool handlers bound to this business and conversation: the model can never pick another.
         New leads, bookings and requests for a person are also sent to the owner (email / WhatsApp)."""
         business_id = business["id"]
@@ -382,9 +462,71 @@ class AssistantService:
                 emit("handoff", reason=reason)
             return {"ok": True, "status": "The team is notified and will reply in this chat."}
 
-        return {
+        cards = cards if cards is not None else []
+
+        def offer_choices(question="", options=None):
+            labels = []
+            for option in options or []:
+                label = re.sub(r"\s+", " ", str((option or {}).get("label") if isinstance(option, dict) else option)).strip()
+                if label and label not in [o["label"] for o in labels]:
+                    image = None
+                    if isinstance(option, dict) and str(option.get("product_id") or "").isdigit():
+                        found = self.products.get_many(business_id, [option["product_id"]])
+                        image = found[0]["images"][0] if found and found[0]["images"] else None
+                    labels.append({"label": label[:60], "image": image})
+            question = re.sub(r"\s+", " ", str(question or "")).strip()[:200]
+            if not question or not 2 <= len(labels) <= 6:
+                return {"ok": False, "error": "Give a question and 2-4 short options."}
+            # One set of buttons per answer: a second call replaces the first
+            cards[:] = [c for c in cards if c["type"] != "choices"]
+            cards.append({"type": "choices", "question": question, "options": labels[:4]})
+            return {"ok": True, "status": "The buttons are shown under your message. Wait for the customer's choice."}
+
+        def search_products(query="", max_price=None, category=None):
+            try:
+                max_price = float(max_price) if max_price not in (None, "") else None
+            except (TypeError, ValueError):
+                max_price = None
+            found = self.products.search(business_id, str(query or ""), max_price, category)
+            if not found:
+                return {"ok": True, "products": [], "note": "Nothing found. Say so and offer other options."}
+            return {"ok": True, "products": [{
+                "id": p["id"], "title": p["title"], "category": p["category"], "price": p["price"],
+                "old_price": p["compare_price"], "in_stock": p["in_stock"],
+                "options": [v["title"] for v in p["variants"] if v["title"] and v["available"]][:20],
+                "description": (p["description"] or "")[:300],
+            } for p in found]}
+
+        def show_products(product_ids=None, recommended_id=None, reason=None):
+            items = self.products.get_many(business_id, list(product_ids or [])[:6])
+            if not items:
+                return {"ok": False, "error": "Pass ids from search_products."}
+            ids = [p["id"] for p in items]
+            try:
+                recommended = int(recommended_id) if recommended_id is not None else None
+            except (TypeError, ValueError):
+                recommended = None
+            if recommended in ids:  # the recommended one first
+                items.sort(key=lambda p: p["id"] != recommended)
+            else:
+                recommended = None
+            cards[:] = [c for c in cards if c["type"] != "products"]
+            cards.append({
+                "type": "products", "items": items, "recommended": recommended,
+                "reason": re.sub(r"\s+", " ", str(reason or "")).strip()[:300] or None,
+                "currency": business.get("currency") or "ILS",
+            })
+            return {"ok": True, "shown": len(items)}
+
+        tools = {
             "save_lead": (SAVE_LEAD, save_lead),
             "request_human": (REQUEST_HUMAN, request_human),
-            "book_appointment": (BOOK_APPOINTMENT, book_appointment),
-            "check_availability": (CHECK_AVAILABILITY, check_availability),
         }
+        if business.get("bookings_enabled", True):
+            tools["book_appointment"] = (BOOK_APPOINTMENT, book_appointment)
+            tools["check_availability"] = (CHECK_AVAILABILITY, check_availability)
+        if has_products:
+            tools["offer_choices"] = (OFFER_CHOICES, offer_choices)
+            tools["search_products"] = (SEARCH_PRODUCTS, search_products)
+            tools["show_products"] = (SHOW_PRODUCTS, show_products)
+        return tools

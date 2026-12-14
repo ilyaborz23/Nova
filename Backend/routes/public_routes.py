@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from logic.business_logic import BusinessLogic
 from logic.chat_logic import ChatLogic
+from logic.product_logic import ProductLogic
 from logic.usage_logic import ChatLimitError, UsageLogic
 from models.message_model import NewMessageModel
 from services.assistant_service import AssistantService
@@ -38,6 +39,9 @@ def get_business_card(slug: str, dal=Depends(get_dal)):
         # chat background, assistant bubble color, corner shape, button side
         "theme": b["widget_theme"],
         "language": b["widget_language"],
+        # The business's online store: the chat's product cards add to its cart (when the chat runs on its site)
+        "shop": {"platform": b["shop_platform"], "url": b["shop_url"]} if b["shop_url"] else None,
+        "currency": b["currency"],
         # The version in the URL changes with every new icon, so browsers may cache it for long
         "avatar_url": f"/api/public/{b['slug']}/avatar?v={b['avatar_version']}" if b["has_avatar"] else None,
     }
@@ -113,6 +117,16 @@ def back_to_bot(slug: str, conversation_id: str, dal=Depends(get_dal)):
     return {"mode": "bot"}
 
 
+# GET /api/public/{slug}/products/{id}/similar - "Similar items" under a product card
+@router.get("/{slug}/products/{product_id}/similar", dependencies=[Depends(limit_chat)])
+def similar_products(slug: str, product_id: int, dal=Depends(get_dal)):
+    business = get_existing_business(slug, dal)
+    items = ProductLogic(dal).similar(business["id"], product_id)
+    if items is None:
+        raise HTTPException(status_code=404, detail="Product not found")
+    return {"type": "products", "items": items, "recommended": None, "reason": None, "currency": business["currency"]}
+
+
 NOBODY_ANSWERED = (
     "The customer asked for a person, but nobody from the team has replied yet. Apologize briefly, "
     "help them yourself as well as you can, and offer to take their name and phone so the team calls back. "
@@ -164,14 +178,14 @@ def send_message(slug: str, conversation_id: str, message: NewMessageModel, dal=
     history.append({"role": "user", "content": message.content})
 
     try:
-        reply = AssistantService(dal).answer(business, conversation_id, history, note, message.timezone)
+        reply, cards = AssistantService(dal).answer(business, conversation_id, history, note, message.timezone)
     except Exception as err:
         raise HTTPException(status_code=502, detail=f"The assistant is unavailable: {err}")
 
     # Both messages are saved only after the bot answered,
     # so a failed call leaves no unanswered message in the database.
     user_message = logic.add_message(conversation_id, "user", message.content)
-    assistant_message = logic.add_message(conversation_id, "assistant", reply)
+    assistant_message = logic.add_message(conversation_id, "assistant", reply, cards)
     logic.set_title_if_new(conversation_id, message.content)
 
     # The bot may have passed the chat to a person (request_human) while answering

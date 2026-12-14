@@ -1,5 +1,29 @@
+import json
 import uuid
 from utils.app_config import AppConfig
+
+
+def _with_cards(message):
+    """`cards` is stored as JSON text: the API gives a list (or null)."""
+    if message and message.get("cards"):
+        try:
+            message["cards"] = json.loads(message["cards"])
+        except ValueError:
+            message["cards"] = None
+    return message
+
+
+def _describe_cards(cards):
+    """What a message showed besides its text, in words, for the bot's history."""
+    lines = []
+    for card in cards or []:
+        if card.get("type") == "products":
+            items = ", ".join(f"#{p['id']} {p['title']}" for p in card.get("items", []))
+            lines.append(f"[Shown to the customer as product cards: {items}]")
+        elif card.get("type") == "choices":
+            options = " | ".join(o["label"] for o in card.get("options", []))
+            lines.append(f"[Asked with answer buttons: {card.get('question', '')} - {options}]")
+    return "\n".join(lines)
 
 
 class ChatLogic:
@@ -40,11 +64,11 @@ class ChatLogic:
 
     def get_messages(self, conversation_id, after_id=0):
         """All messages, or only those newer than `after_id` (the chat asks for new ones every few seconds)."""
-        return self.dal.get_table(
-            "SELECT id, conversation_id, role, content, created_at "
+        return [_with_cards(m) for m in self.dal.get_table(
+            "SELECT id, conversation_id, role, content, cards, created_at "
             "FROM messages WHERE conversation_id = %s AND id > %s ORDER BY id",
             (conversation_id, after_id),
-        )
+        )]
 
     # ---------- human handoff ----------
 
@@ -102,12 +126,17 @@ class ChatLogic:
         cost more tokens with every new message. The full chat stays in the DB.
         """
         history = self.dal.get_table(
-            "SELECT role, content FROM ("
-            "  SELECT id, role, content FROM messages"
+            "SELECT role, content, cards FROM ("
+            "  SELECT id, role, content, cards FROM messages"
             "  WHERE conversation_id = %s ORDER BY id DESC LIMIT %s"
             ") AS latest ORDER BY id",
             (conversation_id, limit),
         )
+        # The bot must remember what it showed besides text (cards, buttons)
+        for m in history:
+            shown = _describe_cards(_with_cards(m).pop("cards", None))
+            m["content"] = "\n".join(x for x in (m["content"], shown) if x)
+        history = [m for m in history if m["content"]]
         # For the bot, what a person from the business wrote is the business's side of the chat
         for m in history:
             if m["role"] == "owner":
@@ -123,15 +152,16 @@ class ChatLogic:
             "SELECT COUNT(*) AS n FROM messages WHERE conversation_id = %s AND role = 'user'", (conversation_id,)
         )["n"]
 
-    def add_message(self, conversation_id, role, content):
+    def add_message(self, conversation_id, role, content, cards=None):
+        """`cards`: what an assistant message shows besides its text (product cards, answer buttons)."""
         message_id = self.dal.execute(
-            "INSERT INTO messages (conversation_id, role, content) VALUES (%s, %s, %s)",
-            (conversation_id, role, content),
+            "INSERT INTO messages (conversation_id, role, content, cards) VALUES (%s, %s, %s, %s)",
+            (conversation_id, role, content, json.dumps(cards, ensure_ascii=False) if cards else None),
         )
-        return self.dal.get_scalar(
-            "SELECT id, conversation_id, role, content, created_at FROM messages WHERE id = %s",
+        return _with_cards(self.dal.get_scalar(
+            "SELECT id, conversation_id, role, content, cards, created_at FROM messages WHERE id = %s",
             (message_id,),
-        )
+        ))
 
     def set_title_if_new(self, conversation_id, first_message):
         title = first_message.strip().replace("\n", " ")[:60]

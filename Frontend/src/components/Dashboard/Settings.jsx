@@ -29,6 +29,7 @@ export default function Settings() {
     ({
       ...Object.fromEntries(["timezone", ...fields.map((f) => f.name)].map((k) => [k, business[k] ?? ""])),
       opening_hours: business.opening_hours ?? null,
+      bookings_enabled: Boolean(business.bookings_enabled ?? true),
     })
   );
   const [message, setMessage] = useState(null);
@@ -75,8 +76,17 @@ export default function Settings() {
             {f.hint && <small>{t(f.hint)}</small>}
           </label>
           {f.name === "working_hours" && (
-            <OpeningHours value={form.opening_hours}
-                          onChange={(hours) => { setForm({ ...form, opening_hours: hours }); setMessage(null); }} />
+            <>
+              <label className="toggle">
+                <input type="checkbox" checked={form.bookings_enabled}
+                       onChange={(e) => { setForm({ ...form, bookings_enabled: e.target.checked }); setMessage(null); }} />
+                <span>{t("settings.bookings")} <small>{t("settings.bookingsHint")}</small></span>
+              </label>
+              {form.bookings_enabled && (
+                <OpeningHours value={form.opening_hours}
+                              onChange={(hours) => { setForm({ ...form, opening_hours: hours }); setMessage(null); }} />
+              )}
+            </>
           )}
           </Fragment>
         ))}
