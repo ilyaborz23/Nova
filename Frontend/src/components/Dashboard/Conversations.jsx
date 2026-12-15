@@ -244,7 +244,7 @@ function OpenChat({ id, onBack, onChanged }) {
             <div key={m.id} className={`bubble-row ${m.role}`}>
               <div className="bubble" dir="auto">
                 <small>{t(`conv.${{ user: "customer", assistant: "assistant", owner: "team" }[m.role] || "assistant"}`)}</small>
-                {m.role === "user" ? <p>{m.content}</p> : <Markdown>{m.content}</Markdown>}
+                {m.role === "user" ? <p>{m.content}</p> : <Markdown disallowedElements={["img"]}>{m.content}</Markdown>}
                 {m.cards?.map((c, i) => (
                   <p key={i} className="shown-cards">
                     {c.type === "products"

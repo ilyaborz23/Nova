@@ -319,7 +319,7 @@ export default function ChatArea() {
               <div className="bubble" dir="auto">
                 {/* a reply typed by a person from the business, not the bot */}
                 {m.role === "owner" && <span className="from-team">{t.team(business?.name || "")}</span>}
-                {m.role === "user" ? m.content : <Markdown components={MARKDOWN_COMPONENTS}>{m.content}</Markdown>}
+                {m.role === "user" ? m.content : <Markdown components={MARKDOWN_COMPONENTS} disallowedElements={NO_IMAGES}>{m.content}</Markdown>}
               </div>
             )}
             {m.cards?.map((card, i) => card.type === "products" ? (
@@ -381,6 +381,8 @@ function ChatLink({ href = "", children }) {
 }
 
 const MARKDOWN_COMPONENTS = { a: ChatLink };
+// A picture loads by itself: a tricked bot could send the chat's text to a stranger inside its address
+const NO_IMAGES = ["img"];
 
 // The business's main action (e.g. "Book online"), always above the message box.
 // Nova's own pages (/register) take the whole tab; the business's links open a new one.

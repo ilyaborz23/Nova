@@ -13,6 +13,15 @@ BUSINESS_FIELDS = (
     "(SELECT o.is_admin FROM owners o WHERE o.id = businesses.owner_id) AS is_admin, created_at"
 )
 
+# The only columns update_business may write. Column names go into the SQL text itself (a %s cannot hold a name),
+# so they must never come from a request. Not here: plan, is_active, is_free, owner_id.
+UPDATABLE_COLUMNS = frozenset((
+    "name", "slug", "description", "services", "working_hours", "opening_hours", "bookings_enabled", "currency",
+    "display_currency", "tone", "greeting", "timezone", "bot_name", "tagline", "quick_replies", "cta_label",
+    "cta_url", "brand_color", "widget_theme", "widget_language", "notify_email", "notify_whatsapp",
+    "notify_language", "notify_leads", "notify_bookings", "notify_handoff",
+))
+
 
 DEFAULT_THEME = {"chat_bg": "#f6f6fb", "bubble": "#ffffff", "radius": "round", "position": "right",
                  "teaser": True, "teaser_text": ""}
@@ -98,7 +107,10 @@ class BusinessLogic:
         return _parsed(self.dal.get_scalar(f"SELECT {BUSINESS_FIELDS} FROM businesses WHERE slug = %s", (slug,)))
 
     def update_business(self, business_id, fields):
-        """Saves the settings the owner changed. `fields` holds only allowed columns."""
+        """Saves the settings the owner changed. Raises ValueError for a column outside UPDATABLE_COLUMNS."""
+        unknown = set(fields) - UPDATABLE_COLUMNS
+        if unknown:
+            raise ValueError(f"Not a business setting: {', '.join(sorted(unknown))}")
         if "slug" in fields and self._slug_owner(fields["slug"]) not in (None, business_id):
             raise SlugTakenError()
         if "quick_replies" in fields:

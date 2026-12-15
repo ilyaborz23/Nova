@@ -232,7 +232,7 @@ export default function BusinessDrawer({ businessId, onClose, onToggleActive, on
                             messages[c.id].map((m) => (
                               <div key={m.id} className={`msg ${m.role}`} dir="auto">
                                 <small>{ROLE_NAMES[m.role]} · {formatTime(m.created_at, ADMIN_LOCALE)}</small>
-                                {m.role === "user" ? <p>{m.content}</p> : <Markdown>{m.content}</Markdown>}
+                                {m.role === "user" ? <p>{m.content}</p> : <Markdown disallowedElements={["img"]}>{m.content}</Markdown>}
                               </div>
                             ))
                           )}
