@@ -1,7 +1,11 @@
 .Layout {
   height: 100dvh;
   display: grid;
-  grid-template-rows: auto 1fr;
+  /* never wider than the screen, whatever is inside */
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  /* clear of a phone's notch */
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
 }
 
 /* The menu is a floating capsule of its own: no bar behind it */
@@ -12,4 +16,10 @@
 .Layout > main {
   min-height: 0;
   overflow: hidden;
+}
+
+@media (max-width: 520px) {
+  .Layout > header {
+    padding-inline: 10px;
+  }
 }

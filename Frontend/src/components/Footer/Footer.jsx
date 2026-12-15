@@ -10,7 +10,7 @@ const YEAR = new Date().getFullYear();
 
 // The footer of Nova's public pages (home, accessibility, privacy, terms). Only links that lead somewhere.
 export default function Footer() {
-  const { t } = usePreferences();
+  const { t, theme, toggleTheme } = usePreferences();
   const { business } = useAuth();
   const dashboard = business?.is_admin ? "/admin" : "/dashboard";
 
@@ -53,6 +53,10 @@ export default function Footer() {
 
       <div className="footer-bottom">
         <span>© {YEAR} Nova</span>
+        {/* Only on the smallest phones, where the menu has no room for it */}
+        <button type="button" className="link footer-theme" onClick={toggleTheme}>
+          {theme === "dark" ? t("menu.toLight") : t("menu.toDark")}
+        </button>
         <button type="button" className="link" onClick={openAccessibilityMenu}>{t("a11y.title")}</button>
       </div>
     </footer>

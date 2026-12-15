@@ -17,7 +17,8 @@
   max-width: 820px;
   margin: 0 auto;
   display: grid;
-  grid-template-rows: auto 1fr auto;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
   background: var(--chat-bg);
   color: var(--chat-text);
 }
@@ -32,7 +33,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 14px 16px;
+  padding: calc(14px + env(safe-area-inset-top)) 16px 14px;
   color: var(--on-brand);
   background: linear-gradient(135deg, var(--brand), color-mix(in srgb, var(--brand), #000 25%));
 }
@@ -199,7 +200,7 @@
 
 /* ---------- composer ---------- */
 .ChatArea .composer {
-  padding: 10px 14px 8px;
+  padding: 10px 14px calc(8px + env(safe-area-inset-bottom));
   color: var(--bubble-text);
   background: var(--bubble);
   border-top: 1px solid var(--line);
@@ -898,4 +899,34 @@
 
 .ChatArea .choice-answered small {
   color: var(--bubble-muted);
+}
+
+/* Phones: answers and links that are easy to hit with a finger */
+@media (max-width: 760px), (pointer: coarse) {
+  .ChatArea .options button,
+  .ChatArea .product-card .add,
+  .ChatArea .similar {
+    min-height: 40px;
+  }
+
+  .ChatArea .product-card .add {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
+/* A phone held sideways: keep the height for the messages */
+@media (max-height: 500px) {
+  .ChatArea .chat-header {
+    padding-block: calc(6px + env(safe-area-inset-top)) 6px;
+  }
+
+  .ChatArea .welcome-avatar {
+    display: none;
+  }
+
+  .ChatArea .composer {
+    padding-top: 6px;
+  }
 }

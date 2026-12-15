@@ -89,6 +89,10 @@
   color: var(--text);
 }
 
+.Footer .footer-bottom .footer-theme {
+  display: none;
+}
+
 @media (max-width: 760px) {
   .Footer .footer-main {
     grid-template-columns: 1fr 1fr;
@@ -97,10 +101,32 @@
   .Footer .footer-brand {
     grid-column: 1 / -1;
   }
+
+  /* Easy to hit with a finger: the links are taller, with no gaps between them */
+  .Footer nav {
+    gap: 0;
+  }
+
+  .Footer nav a {
+    max-width: 100%;
+    padding: 10px 0;
+    overflow-wrap: anywhere;
+  }
+
+  .Footer .footer-bottom .link {
+    min-height: 40px;
+  }
 }
 
 @media (max-width: 520px) {
   .Footer .footer-bottom {
     flex-direction: column;
+    gap: 4px;
+  }
+}
+
+@media (max-width: 380px) {
+  .Footer .footer-bottom .footer-theme {
+    display: block;
   }
 }

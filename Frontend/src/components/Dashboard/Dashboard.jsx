@@ -55,6 +55,11 @@ export default function Dashboard() {
     return () => clearInterval(every);
   }, [owner, pathname]);
 
+  // On a phone the menu is a strip scrolled sideways: keep the open section in sight
+  useEffect(() => {
+    document.querySelector(".side-menu a.active")?.scrollIntoView({ block: "nearest", inline: "center" });
+  }, [owner, pathname]);
+
   if (isChecking) return <div className="Dashboard loading">{t("dash.loading")}</div>;
   if (!business) return <Navigate to="/login" />;
   if (business.is_admin) return <Navigate to="/admin" />; // admins have the admin panel instead

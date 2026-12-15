@@ -1437,3 +1437,10 @@
   .About .plans,
   .About .everywhere ul { grid-template-columns: 1fr; }
 }
+
+@media (max-width: 760px) {
+  .About .preview-tabs button,
+  .About .period button {
+    min-height: 40px;
+  }
+}

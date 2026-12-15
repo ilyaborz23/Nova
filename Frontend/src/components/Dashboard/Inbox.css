@@ -495,7 +495,8 @@
 }
 
 /* A phone: the list, or the open chat (with a back arrow) and its customer under it */
-@media (max-width: 760px) {
+/* (also a phone held sideways: too low for columns) */
+@media (max-width: 760px), (max-width: 1180px) and (max-height: 500px) {
   .Dashboard .content.inbox-page {
     padding: 6px;
   }
@@ -511,20 +512,42 @@
     display: none;
   }
 
+  /* The chat takes the screen; the customer's panel peeks out under it, scroll down to read it */
   .inbox.has-open {
-    grid-template-rows: minmax(0, 1fr) auto;
+    display: block;
+    overflow-y: auto;
   }
 
-  .inbox-side,
+  .inbox.has-open .inbox-chat {
+    height: calc(100% - 64px);
+    margin-bottom: 6px;
+  }
+
+  /* The back arrow leads to the list, and there the sections are again */
+  .Dashboard:has(.inbox.has-open) .side-menu {
+    display: none;
+  }
+
+  .Dashboard:has(.inbox.has-open) {
+    grid-template-rows: minmax(0, 1fr);
+  }
+
   .inbox-list {
     grid-column: 1;
+    grid-row: auto;
   }
 
   .inbox-side {
-    max-height: 30vh;
+    max-height: none;
   }
 
   .inbox-chat .back {
     display: block;
+    min-width: 40px;
+    min-height: 40px;
+  }
+
+  .inbox-tabs button {
+    min-height: 36px;
   }
 }

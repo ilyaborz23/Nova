@@ -283,6 +283,6 @@
 }
 
 @media (max-width: 520px) {
-  .AccessibilityMenu { left: 12px; bottom: 12px; }
+  .AccessibilityMenu { left: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); }
   .AccessibilityMenu .a11y-button { width: 46px; height: 46px; }
 }

@@ -620,3 +620,29 @@
   font-size: 0.85rem;
   cursor: pointer;
 }
+
+@media (max-width: 520px) {
+  .Dashboard.admin .limit-form select {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .Dashboard.admin .settings-list > div {
+    grid-template-columns: 100px minmax(0, 1fr);
+  }
+
+  .Dashboard.admin .drawer-body {
+    padding-bottom: 80px; /* the accessibility button does not cover the last buttons */
+  }
+
+  .Dashboard.admin .plain-list,
+  .Dashboard.admin .drawer header {
+    overflow-wrap: anywhere;
+  }
+
+  .Dashboard.admin .chat-row {
+    flex-direction: column;
+    gap: 2px;
+    text-align: start;
+  }
+}

@@ -89,8 +89,8 @@
     "transition:opacity .22s ease,transform .22s ease,visibility 0s linear .22s}" +
     "#nova-frame.nova-open{opacity:1;visibility:visible;pointer-events:auto;transform:none;" +
     "transition:opacity .22s ease,transform .22s ease}" +
-    // Phones: the chat takes the whole screen; its own header has the close button
-    "@media (max-width:520px){#nova-frame,#nova-frame.nova-left,#nova-frame.nova-right{inset:0;width:100%;height:100%;max-width:none;max-height:none;border-radius:0}" +
+    // Phones (also held sideways): the chat takes the whole screen; its own header has the close button
+    "@media (max-width:520px),(max-height:500px) and (pointer:coarse){#nova-frame,#nova-frame.nova-left,#nova-frame.nova-right{inset:0;width:100%;height:100%;max-width:none;max-height:none;border-radius:0}" +
     "#nova-launcher.nova-open{display:none !important}#nova-teaser .nova-ask{display:none}" +
     "#nova-teaser{bottom:92px}}";
   document.head.appendChild(css);

@@ -1125,7 +1125,7 @@
 /* Products */
 .Dashboard .product-sources {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
   gap: 16px;
 }
 
@@ -1190,4 +1190,83 @@
   border-color: color-mix(in srgb, #6d4aff, transparent 55%);
   background: color-mix(in srgb, #6d4aff, transparent 92%);
   line-height: 1.5;
+}
+
+/* ---------- phones ---------- */
+/* A long email or address breaks instead of widening the page */
+.Dashboard .integration,
+.Dashboard .billing-trials {
+  overflow-wrap: anywhere;
+}
+
+/* A long option does not widen the form */
+.Dashboard .form select,
+.Dashboard .opening-hours {
+  min-width: 0;
+  max-width: 100%;
+}
+
+@media (max-width: 760px) {
+  .Dashboard .content {
+    padding-bottom: calc(80px + env(safe-area-inset-bottom)); /* the accessibility button does not cover the end */
+  }
+
+  /* Easy to hit with a finger */
+  .Dashboard .side-menu a,
+  .Dashboard .link,
+  .Dashboard .choice button,
+  .Dashboard .secondary,
+  .Dashboard.admin .card button,
+  .Dashboard .name-button,
+  .Dashboard .link-button {
+    min-height: 40px;
+  }
+
+  .Dashboard .side-menu {
+    scrollbar-width: none;
+  }
+
+  .Dashboard .link {
+    min-width: 32px;
+  }
+
+  .Dashboard table.cards td a {
+    display: inline-block;
+    padding-block: 10px;
+  }
+
+  .Dashboard table.cards td[data-label] {
+    align-items: center;
+  }
+
+  /* Opening hours: the times go under the day's name when they do not fit next to it */
+  .Dashboard .opening-hours .day {
+    flex-wrap: wrap;
+    gap: 6px 12px;
+  }
+
+  .Dashboard .opening-hours .day-name {
+    width: 100px;
+  }
+
+  .Dashboard .opening-hours .times {
+    flex: 1 1 190px;
+    min-width: 0;
+  }
+
+  .Dashboard .opening-hours .times input {
+    flex: 1;
+    min-width: 0;
+  }
+
+  /* the phone opens its clock on a tap anyway */
+  .Dashboard .opening-hours .times input::-webkit-calendar-picker-indicator {
+    display: none;
+  }
+}
+
+@media (max-width: 520px) {
+  .Dashboard .stats:not(.tiles) {
+    grid-template-columns: 1fr 1fr;
+  }
 }
