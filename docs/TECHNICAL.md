@@ -229,6 +229,10 @@ Nova is three parts: a MySQL database, the FastAPI backend and the React fronten
    npm install
    npm run build
    ```
+   The build also writes the Hebrew home page into `dist/index.html` (`scripts/prerender.mjs`), so search engines
+   and link previews get its text without JavaScript. The site's address is written in `index.html` (canonical,
+   `og:image`), `public/robots.txt` and `public/sitemap.xml`: change it there if the domain changes.
+
    The host must send every unknown path to `index.html` (single-page app), or links like `/dashboard`
    give 404 on reload. On Netlify: a `_redirects` file with `/* /index.html 200`;
    on Vercel: a rewrite of `/(.*)` to `/index.html`.

@@ -1,10 +1,24 @@
 <!doctype html>
-<html lang="en">
+<html lang="he" dir="rtl">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Nova for Business</title>
+    <title>Nova | עוזר AI שעונה ללקוחות שלכם</title>
+    <meta name="description" content="Nova לומדת את העסק מהאתר שלכם תוך דקה, עונה ללקוחות ביום ובלילה, אוספת לידים וקובעת תורים." />
+    <link rel="canonical" href="https://www.novachat.co.il/" />
+    <!-- The card WhatsApp, Facebook and others show for a link (they do not run JavaScript) -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Nova" />
+    <meta property="og:locale" content="he_IL" />
+    <meta property="og:title" content="Nova | עוזר AI שעונה ללקוחות שלכם" />
+    <meta property="og:description" content="Nova לומדת את העסק מהאתר שלכם תוך דקה, עונה ללקוחות ביום ובלילה, אוספת לידים וקובעת תורים." />
+    <meta property="og:image" content="https://www.novachat.co.il/og-image.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Nova | עוזר AI שעונה ללקוחות שלכם" />
+    <meta name="twitter:card" content="summary_large_image" />
     <!-- Rubik for the Hebrew version: the browser downloads only the letters a page uses -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -21,7 +35,10 @@
           theme = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
         }
         root.dataset.theme = theme;
-        if (lang === "he") { root.lang = "he"; root.dir = "rtl"; }
+        // Hebrew unless English was chosen; a business's chat has its own language and stays left to right
+        if (lang === "en" || (lang !== "he" && location.pathname.indexOf("/chat/") === 0)) { root.lang = "en"; root.dir = "ltr"; }
+        // Every address gets this same file: the canonical link is only true for the home page
+        if (location.pathname !== "/") document.querySelector('link[rel="canonical"]').remove();
         // Accessibility settings (AccessibilityMenu), before the first paint; not in a business's chat
         if (location.pathname.indexOf("/chat/") !== 0) {
           try {
@@ -36,7 +53,18 @@
     </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><!--prerendered--></div>
+    <script>
+      // The build puts the Hebrew home page into #root (scripts/prerender.mjs), for search engines and link
+      // previews. Where React will show something else, remove it before the first paint.
+      (function () {
+        var other = location.pathname !== "/" || window.top !== window.self;
+        try {
+          other = other || localStorage.getItem("nova-lang") === "en" || Boolean(localStorage.getItem("nova-token"));
+        } catch (e) {}
+        if (other) document.getElementById("root").textContent = "";
+      })();
+    </script>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

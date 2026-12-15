@@ -12,7 +12,15 @@ function save(key, value) {
   try { localStorage.setItem(key, value); } catch { /* private mode: only for this visit */ }
 }
 
-// The site's theme (light / dark) and language (English / Hebrew), chosen in the menu.
+// Hebrew, unless the visitor chose English. A business's chat has its own language (widgetStrings):
+// there the page stays left to right as long as nothing was chosen. The same rule is in index.html.
+function firstLang() {
+  const lang = saved("nova-lang");
+  if (lang === "he" || lang === "en") return lang;
+  return globalThis.location?.pathname.startsWith("/chat/") ? "en" : "he";
+}
+
+// The site's theme (light / dark) and language (Hebrew by default / English), chosen in the menu.
 // index.html applies them before React starts, so the page does not flash.
 // Cross-fade from the old page to the new one (where the browser can, and motion is welcome)
 function smoothly(change) {
@@ -23,7 +31,7 @@ function smoothly(change) {
 
 export function PreferencesProvider({ children }) {
   const [theme, setThemeState] = useState(() => document.documentElement.dataset.theme || "light");
-  const [lang, setLangState] = useState(() => (saved("nova-lang") === "he" ? "he" : "en"));
+  const [lang, setLangState] = useState(firstLang);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
