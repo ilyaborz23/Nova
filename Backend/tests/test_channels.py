@@ -10,6 +10,7 @@ from logic.channel_logic import ChannelLogic, ChannelTakenError
 from logic.chat_logic import ChatLogic
 from services import channel_service, meta_service as meta
 from services.channel_service import ChannelService, ChannelWindowError
+from services.notification_service import NotificationService
 from utils.app_config import AppConfig
 
 USER = "972501234567"
@@ -128,7 +129,25 @@ def test_a_failed_answer_goes_to_the_team(dal, business, account, sent, bot, not
     ChannelService(dal).answer([message(account, "Help")])
     row = ChatLogic(dal).get_conversations(business["id"])[0]
     assert row["needs_human"] and row["message_count"] == 2 and len(sent) == 1
-    assert [event for event, _ in notifier.sent] == ["handoff"]
+    assert sent[0][2] == channel_service.TEXTS["failed"]["en"]
+    assert [event for event, _ in notifier.sent] == ["unanswered"]
+
+
+@pytest.mark.parametrize("language", ["en", "he", "ru"])
+def test_the_unanswered_email(business, monkeypatch, language):
+    emails = []
+    monkeypatch.setattr("services.notification_service.email_configured", lambda: True)
+    monkeypatch.setattr("services.notification_service._executor.submit", lambda safe, send, *args: emails.append(args))
+    NotificationService().notify({**business, "notify_language": language}, "unanswered", "abc",
+                                 app="WhatsApp", message="14:00")
+    (_, subject, body, _), = emails
+    assert "WhatsApp" in subject and "14:00" in body and "open=abc" in body and "{" not in subject + body
+
+
+def test_short_texts_follow_the_customers_language():
+    assert channel_service.language_of(["כמה עולה תספורת?", "14:00"], "en") == "he"
+    assert channel_service.language_of(["שלום", "Сколько стоит?"], "en") == "ru"
+    assert channel_service.language_of(["14:00", None], "he") == "he"
 
 
 def test_a_photo_gets_a_fixed_reply(dal, business, account, sent, bot, notifier):

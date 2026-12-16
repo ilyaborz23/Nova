@@ -8,6 +8,8 @@ from utils.app_config import AppConfig
 
 # How many tool calls (save a lead, book) Gemini may make while answering one message
 MAX_TOOL_ROUNDS = 4
+# Gemini is overloaded now and then (503, 429): the pauses before trying again, in seconds
+RETRY_PAUSES = (1, 2, 4)
 
 
 class LLMService:
@@ -15,6 +17,17 @@ class LLMService:
 
     def __init__(self):
         self.client = genai.Client(api_key=AppConfig.gemini_api_key)
+
+    def _generate(self, contents, config):
+        """One call to Gemini, repeated while it is busy. Only this call: tools that already ran do not run again."""
+        for pause in (*RETRY_PAUSES, None):
+            try:
+                return self.client.models.generate_content(
+                    model=AppConfig.gemini_model, contents=contents, config=config)
+            except errors.APIError as err:
+                if err.code not in (429, 500, 503, 504) or pause is None:
+                    raise
+                time.sleep(pause)
 
     def get_reply(self, history, system_prompt, tools=None):
         """The assistant's answer to the conversation `history` ({role, content} list).
@@ -39,9 +52,7 @@ class LLMService:
         )
 
         for _ in range(MAX_TOOL_ROUNDS + 1):
-            response = self.client.models.generate_content(
-                model=AppConfig.gemini_model, contents=contents, config=config
-            )
+            response = self._generate(contents, config)
             calls = response.function_calls or []
             if not calls:
                 return response.text or ""

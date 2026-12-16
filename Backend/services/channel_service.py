@@ -1,5 +1,6 @@
 """Customers' messages from WhatsApp and Instagram: from Meta's webhook to the bot's answer in the same app."""
 import logging
+import re
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -50,8 +51,13 @@ _pending = {}  # (channel, account, user) -> messages not answered yet
 _lock = threading.Lock()
 
 
-def _text(kind, business):
-    return TEXTS[kind].get(business["widget_language"], TEXTS[kind]["en"])
+def language_of(texts, default):
+    """The language of the newest text that has letters ("14:00" has none), else `default`."""
+    for text in reversed(texts):
+        for letters, language in (("[\u0590-\u05ff]", "he"), ("[\u0400-\u04ff]", "ru"), ("[A-Za-z]", "en")):
+            if re.search(letters, text or ""):
+                return language
+    return default if default in LIST_LABELS else "en"
 
 
 class ChannelWindowError(Exception):
@@ -117,18 +123,22 @@ class ChannelService:
         if not business or not business["is_active"]:
             return
         conversation = self._conversation(business, connection, user, first["name"])
+        # Nova's own short texts: in the language the customer writes in
+        before = self.chat.get_history(conversation["id"]) if conversation else []
+        language = language_of([m["content"] for m in before if m["role"] == "user"] + [i["text"] for i in items],
+                               business["widget_language"])
         if not conversation:
             try:
                 _limit_told.check((channel, first["account"], user))
             except HTTPException:
                 return
-            self.send(connection, user, _text("limit", business))
+            self.send(connection, user, TEXTS["limit"][language])
             return
 
         content = "\n".join(i["text"] or f"[{i['media']}]" for i in items)[:4000]
         if not any(i["text"] for i in items) and conversation["mode"] == "bot":
             self.chat.add_message(conversation["id"], "user", content)
-            reply = _text("media", business)
+            reply = TEXTS["media"][language]
             self.chat.add_message(conversation["id"], "assistant", reply)
             self.send(connection, user, reply)
             return
@@ -142,9 +152,9 @@ class ChannelService:
             self.chat.add_message(conversation["id"], "user", content)
             self.chat.set_title_if_new(conversation["id"], content)
             self.chat.mark_waiting(conversation["id"])
-            NotificationService().notify(business, "handoff", conversation["id"],
-                                         reason=f"The assistant could not answer on {APP_NAMES[channel]}")
-            reply = _text("failed", business)
+            NotificationService().notify(business, "unanswered", conversation["id"],
+                                         app=APP_NAMES[channel], message=content)
+            reply = TEXTS["failed"][language]
             self.chat.add_message(conversation["id"], "assistant", reply)
             self.send(connection, user, reply)
             return
@@ -153,7 +163,7 @@ class ChannelService:
             options = meta.tap_options(message["cards"], channel)
             text = "\n\n".join(x for x in (meta.plain_text(message["content"], channel),
                                            meta.cards_text(message["cards"], with_options=not options)) if x)
-            self.send(connection, user, text, options, LIST_LABELS.get(business["widget_language"], "Choose"))
+            self.send(connection, user, text, options, LIST_LABELS[language])
 
     @staticmethod
     def _note(channel, user):

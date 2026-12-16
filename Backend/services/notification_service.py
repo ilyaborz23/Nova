@@ -23,6 +23,8 @@ EVENTS = {
     "lead": {"setting": "notify_leads", "template": "nova_new_lead"},
     "booking": {"setting": "notify_bookings", "template": "nova_new_booking"},
     "handoff": {"setting": "notify_handoff", "template": "nova_human_needed"},
+    # The bot itself failed in WhatsApp / Instagram (Gemini is down): email only
+    "unanswered": {"setting": "notify_handoff", "template": None},
     # The monthly chat limit was reached: always on, email only (there is no WhatsApp template for it)
     "limit": {"setting": None, "template": None},
     "limit_warning": {"setting": None, "template": None},
@@ -41,6 +43,10 @@ TEXTS = {
         "handoff_subject": "A customer is waiting for you in the chat",
         "handoff_body": "A customer in the {business} chat asked to talk to a person.\nReason: {reason}\n\n"
                         "Reply within {minutes} minutes, or the bot answers them again: {link}",
+        "unanswered_subject": "A customer in {app} did not get an answer",
+        "unanswered_body": "The assistant could not answer a customer of {business} in {app} because of a temporary "
+                           "failure. The customer was told that the team will reply soon.\n\nMessage: {message}\n\n"
+                           "Answer them here: {link}\n\nIf they write again, the assistant will try to answer.",
         "limit_warning_subject": "80% of this month's {limit} chat conversations are used",
         "limit_warning_body": "The {business} chat has used 80% of its {limit} new conversations for this month.\n\n"
                               "When all are used, new customers cannot start a chat until the 1st of next month. "
@@ -64,6 +70,10 @@ TEXTS = {
         "handoff_subject": "לקוח מחכה לכם בצ'אט",
         "handoff_body": "לקוח בצ'אט של {business} ביקש לדבר עם נציג.\nסיבה: {reason}\n\n"
                         "ענו תוך {minutes} דקות, אחרת הבוט יחזור לענות לו: {link}",
+        "unanswered_subject": "לקוח ב-{app} לא קיבל תשובה",
+        "unanswered_body": "העוזר לא הצליח לענות ללקוח של {business} ב-{app} בגלל תקלה זמנית. "
+                           "הלקוח קיבל הודעה שהצוות יענה בהקדם.\n\nההודעה: {message}\n\n"
+                           "ענו לו כאן: {link}\n\nאם הלקוח יכתוב שוב, העוזר ינסה לענות.",
         "limit_warning_subject": "נוצלו 80% מ-{limit} השיחות של החודש",
         "limit_warning_body": "הצ'אט של {business} ניצל 80% מ-{limit} השיחות החדשות של החודש.\n\n"
                               "כשכולן ינוצלו, לקוחות חדשים לא יוכלו לפתוח שיחה עד ה-1 בחודש הבא. "
@@ -87,6 +97,10 @@ TEXTS = {
         "handoff_subject": "Клиент ждёт вас в чате",
         "handoff_body": "Клиент в чате {business} просит живого человека.\nПричина: {reason}\n\n"
                         "Ответьте в течение {minutes} мин., иначе бот снова начнёт отвечать сам: {link}",
+        "unanswered_subject": "Клиент в {app} не получил ответ",
+        "unanswered_body": "Из-за временного сбоя ассистент не смог ответить клиенту {business} в {app}. "
+                           "Клиенту написали, что команда скоро ответит.\n\nСообщение: {message}\n\n"
+                           "Ответьте ему здесь: {link}\n\nЕсли клиент напишет снова, ассистент попробует ответить.",
         "limit_warning_subject": "Использовано 80% из {limit} разговоров этого месяца",
         "limit_warning_body": "Чат {business} использовал 80% из {limit} новых разговоров этого месяца.\n\n"
                               "Когда они закончатся, новые клиенты не смогут начать чат до 1-го числа следующего месяца. "
