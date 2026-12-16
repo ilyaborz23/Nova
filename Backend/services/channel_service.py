@@ -40,6 +40,9 @@ TEXTS = {
     },
 }
 
+# WhatsApp's button that opens a list, when there are more than 3 answers
+LIST_LABELS = {"en": "Choose", "he": "בחירה", "ru": "Выбрать"}
+
 _limit_told = RateLimiter(1, window=24 * 3600)  # "not available" at most once a day per customer
 _executor = ThreadPoolExecutor(max_workers=4, thread_name_prefix="channels")
 _echoes = ThreadPoolExecutor(max_workers=2, thread_name_prefix="echoes")
@@ -61,13 +64,15 @@ class ChannelService:
         self.channels = ChannelLogic(dal)
         self.chat = ChatLogic(dal)
 
-    def send(self, connection, user, text):
-        """Sends the text (in parts if it is long). Raises MetaError; the owner sees it on the Integrations page."""
+    def send(self, connection, user, text, options=None, list_label="Choose"):
+        """Sends the text (in parts if it is long), with `options` as buttons under the last part. Raises MetaError; the owner sees it on the Integrations page."""
         channel = connection["channel"]
         try:
             token = self.channels.token(connection)
-            for part in meta.split_text(text, channel):
-                message_id = meta.send_text(channel, connection["external_id"], token, user, part)
+            parts = meta.split_text(text, channel, bool(options))
+            for number, part in enumerate(parts, 1):
+                buttons = options if number == len(parts) else None
+                message_id = meta.send_text(channel, connection["external_id"], token, user, part, buttons, list_label)
                 if message_id:
                     self.channels.claim(message_id)  # so its echo is not taken for the owner's own message
         except (meta.MetaError, RuntimeError) as err:
@@ -145,14 +150,15 @@ class ChannelService:
             return
         message = result["assistant_message"]
         if message:
+            options = meta.tap_options(message["cards"], channel)
             text = "\n\n".join(x for x in (meta.plain_text(message["content"], channel),
-                                           meta.cards_text(message["cards"])) if x)
-            self.send(connection, user, text)
+                                           meta.cards_text(message["cards"], with_options=not options)) if x)
+            self.send(connection, user, text, options, LIST_LABELS.get(business["widget_language"], "Choose"))
 
     @staticmethod
     def _note(channel, user):
         note = (f"The customer writes in {APP_NAMES[channel]}. Keep answers under 500 characters, without tables "
-                "or headings. Answer buttons reach them as a short text list.")
+                "or headings. Offer at most 3 answer buttons, each up to 20 characters long.")
         if channel == "whatsapp" and user.isdigit():
             note += (f" Their WhatsApp number is +{user}: when a phone number is needed, ask whether to use this one "
                      "instead of asking them to type it.")

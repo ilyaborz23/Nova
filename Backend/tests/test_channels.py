@@ -22,11 +22,11 @@ def account():
 
 @pytest.fixture
 def sent(monkeypatch):
-    """What would go to Meta: [(channel, user, text)]"""
+    """What would go to Meta: [(channel, user, text)], or (..., [buttons]) when there are any"""
     out = []
 
-    def send_text(channel, account, token, user, text):
-        out.append((channel, user, text))
+    def send_text(channel, account, token, user, text, options=None, list_label="Choose"):
+        out.append((channel, user, text, *([options] if options else [])))
         return f"out-{uuid.uuid4().hex}"
     monkeypatch.setattr(meta, "send_text", send_text)
     monkeypatch.setattr(meta, "instagram_name", lambda user, token: "dana_l")
@@ -65,7 +65,7 @@ def test_the_bot_answers_in_whatsapp(dal, business, account, sent, bot, notifier
     connect(dal, business, account)
     ChannelService(dal).answer([message(account, "Hi"), message(account, "How much is a haircut?")])
     assert bot[0]["text"] == "Hi\nHow much is a haircut?" and f"+{USER}" in bot[0]["note"]
-    assert sent == [("whatsapp", USER, "*Haircut* costs 80\n\n• Today\n• Tomorrow")]
+    assert sent == [("whatsapp", USER, "*Haircut* costs 80", ["Today", "Tomorrow"])]
     row = ChatLogic(dal).get_conversations(business["id"])[0]
     assert (row["channel"], row["customer_name"], row["customer_phone"]) == ("whatsapp", "Dana", f"+{USER}")
 
@@ -208,6 +208,32 @@ def test_instagram_payload():
     assert [(i["kind"], i["account"], i["user"], i["text"], i["media"]) for i in items] == [
         ("message", "biz", "cust", "Hi", None), ("echo", "biz", "cust", "Yes", None),
         ("message", "biz", "cust", None, "image")]
+
+
+def test_buttons_as_each_app_takes_them(monkeypatch):
+    bodies = []
+    monkeypatch.setattr(meta, "_request", lambda url, token=None, body=None, form=None: bodies.append(body) or {})
+    meta.send_text("whatsapp", "1", "t", USER, "When?", ["Today", "Tomorrow"])
+    meta.send_text("whatsapp", "1", "t", USER, "When?", ["Sun", "Mon", "Tue", "Wed"], "Choose")
+    meta.send_text("instagram", "1", "t", "777", "When?", ["Today", "Tomorrow"])
+    buttons, rows, instagram = bodies
+    assert [b["reply"]["title"] for b in buttons["interactive"]["action"]["buttons"]] == ["Today", "Tomorrow"]
+    assert rows["interactive"]["type"] == "list" and len(rows["interactive"]["action"]["sections"][0]["rows"]) == 4
+    assert [q["title"] for q in instagram["message"]["quick_replies"]] == ["Today", "Tomorrow"]
+
+
+def test_long_answers_stay_text():
+    cards = [{"type": "choices", "question": "", "options": [{"label": "A very long answer that does not fit"}, {"label": "No"}]}]
+    assert meta.tap_options(cards, "whatsapp") == [] and meta.tap_options(cards, "instagram") == []
+    assert meta.cards_text(cards) == "• A very long answer that does not fit\n• No"
+
+
+def test_a_tap_comes_back_as_text(account):
+    payload = whatsapp_payload(account)
+    payload["entry"][0]["changes"][0]["value"]["messages"] = [{
+        "from": USER, "id": "m", "type": "interactive",
+        "interactive": {"type": "button_reply", "button_reply": {"id": "choice-0", "title": "Today"}}}]
+    assert [(i["kind"], i["text"], i["media"]) for i in meta.parse_webhook(payload)] == [("message", "Today", None)]
 
 
 def test_long_hebrew_is_split_for_instagram():

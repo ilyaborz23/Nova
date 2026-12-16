@@ -125,17 +125,42 @@ def parse_webhook(payload):
 
 # ---------- sending ----------
 
-def send_text(channel, account, token, user, text):
-    """Sends one message to the customer. Returns Meta's id of it."""
+def can_tap(options, channel):
+    """True if these answers fit the app's own buttons (Meta refuses longer ones); else they are written as text."""
+    longest = max((len(o) for o in options), default=0)
+    if channel == "whatsapp":  # up to 3 buttons, or a list of up to 10 rows
+        return 0 < longest <= 20 and len(options) <= 3 or 0 < longest <= 24 and len(options) <= 10
+    return 0 < longest <= 20 and len(options) <= 13
+
+
+def _whatsapp_content(text, options, list_label):
+    if not options:
+        return {"type": "text", "text": {"body": text, "preview_url": True}}
+    if len(options) <= 3 and all(len(o) <= 20 for o in options):
+        action = {"buttons": [{"type": "reply", "reply": {"id": f"choice-{i}", "title": o}}
+                              for i, o in enumerate(options)]}
+        return {"type": "interactive", "interactive": {"type": "button", "body": {"text": text}, "action": action}}
+    action = {"button": list_label, "sections": [
+        {"title": list_label, "rows": [{"id": f"choice-{i}", "title": o} for i, o in enumerate(options)]}]}
+    return {"type": "interactive", "interactive": {"type": "list", "body": {"text": text}, "action": action}}
+
+
+def send_text(channel, account, token, user, text, options=None, list_label="Choose"):
+    """Sends one message to the customer, with `options` (labels that can_tap) as buttons under it.
+    A tap comes back as a message with the label. Returns Meta's id of the message."""
     version = AppConfig.meta_api_version
     if channel == "whatsapp":
         to = {"to": user} if user.isdigit() else {"recipient": user}
         answer = _request(f"{WHATSAPP_API}/{version}/{account}/messages", token, {
             "messaging_product": "whatsapp", "recipient_type": "individual", **to,
-            "type": "text", "text": {"body": text, "preview_url": True}})
+            **_whatsapp_content(text, options, list_label)})
         return (answer.get("messages") or [{}])[0].get("id")
+    message = {"text": text}
+    if options:
+        message["quick_replies"] = [{"content_type": "text", "title": o, "payload": f"choice-{i}"}
+                                    for i, o in enumerate(options)]
     answer = _request(f"{INSTAGRAM_API}/{version}/{account}/messages", token,
-                      {"recipient": {"id": user}, "message": {"text": text}})
+                      {"recipient": {"id": user}, "message": message})
     return answer.get("message_id")
 
 
@@ -150,8 +175,14 @@ def plain_text(markdown, channel):
     return re.sub(r"\n{3,}", "\n\n", text).strip()
 
 
-def cards_text(cards):
-    """Product cards and answer buttons, written as text."""
+def tap_options(cards, channel):
+    """The answers to show as the app's own buttons, or []."""
+    options = [o["label"] for c in cards or [] if c["type"] == "choices" for o in c["options"]]
+    return options if can_tap(options, channel) else []
+
+
+def cards_text(cards, with_options=True):
+    """Product cards and answer buttons, written as text. with_options=False: the answers are real buttons."""
     parts = []
     for card in cards or []:
         if card["type"] == "products":
@@ -161,15 +192,15 @@ def cards_text(cards):
             if card.get("reason"):
                 parts.append(card["reason"])
         elif card["type"] == "choices":
-            options = "\n".join(f"• {o['label']}" for o in card["options"])
+            options = "\n".join(f"• {o['label']}" for o in card["options"]) if with_options else None
             parts.append("\n".join(x for x in (card.get("question"), options) if x))
     return "\n\n".join(parts)
 
 
-def split_text(text, channel):
+def split_text(text, channel, with_buttons=False):
     """Parts that fit one message: Instagram takes 1000 bytes (about 500 Hebrew letters), WhatsApp 4096 characters.
-    Cut at a paragraph, a line, a sentence or a word when possible."""
-    limit, size = (4000, len) if channel == "whatsapp" else (1000, lambda s: len(s.encode()))
+    (1024 when the message has buttons). Cut at a paragraph, a line, a sentence or a word when possible."""
+    limit, size = (1000 if with_buttons else 4000, len) if channel == "whatsapp" else (1000, lambda s: len(s.encode()))
     parts, rest = [], text.strip()
     while size(rest) > limit:
         end = min(len(rest), limit)
