@@ -223,68 +223,71 @@ export default function Integrations() {
         )}
       </div>
 
-      <div className="card integration">
-        <h2>{t("integ.crm.title")}</h2>
-        <p className="muted">{t("integ.crm.text")}</p>
+      {/* Few businesses have a CRM: closed, unless something is connected there */}
+      <details className="card crm" open={hook.connected || data.availability.connected || undefined}>
+        <summary>{t("integ.crm.title")}</summary>
+        <div className="integration">
+          <p className="muted">{t("integ.crm.text")}</p>
 
-        <CrmFreeTimes key={data.availability.account || ""} state={data.availability} isBusy={isBusy} run={run} />
+          <CrmFreeTimes key={data.availability.account || ""} state={data.availability} isBusy={isBusy} run={run} />
 
-        <div className="integration-head">
-          <h3>{t("integ.hook.title")}</h3>
-          <span className={`badge ${hook.connected ? "on" : ""}`}>
-            {hook.connected ? t("integ.connected") : t("integ.notConnected")}
-          </span>
-        </div>
-        <p className="muted">{t("integ.hook.text")}</p>
-
-        <form className="form" onSubmit={saveWebhook}>
-          <label>
-            {t("integ.hook.url")}
-            <input type="url" dir="ltr" required maxLength={500} value={url} onChange={(e) => setUrl(e.target.value)}
-                   placeholder="https://hook.eu1.make.com/…" />
-            <small>{t("integ.hook.urlHint")}</small>
-          </label>
-
-          {hook.connected && (
-            <label>
-              {t("integ.hook.secret")}
-              <div className="row">
-                <input readOnly dir="ltr" value={hook.secret} onFocus={(e) => e.target.select()} />
-                <button type="button" className="secondary" onClick={copySecret}>
-                  {copied ? t("dash.copied") : t("integ.copy")}
-                </button>
-              </div>
-              <small>{t("integ.hook.secretHint")}</small>
-            </label>
-          )}
-
-          {hook.last_error && (
-            <div className="error">{t("integ.lastError", formatTime(hook.last_error_at))} {hook.last_error}</div>
-          )}
-
-          <div className="row">
-            <button className="primary" disabled={isBusy || !url.trim() || url.trim() === (hook.account || "")}>
-              {t("dash.save")}
-            </button>
-            {hook.connected && (
-              <>
-                <button type="button" className="secondary" disabled={isBusy}
-                        onClick={() => run(() => businessService.testWebhook(), t("integ.hook.testOk"))}>
-                  {t("integ.hook.test")}
-                </button>
-                <button type="button" className="link danger" disabled={isBusy} onClick={removeWebhook}>
-                  {t("integ.disconnect")}
-                </button>
-              </>
-            )}
+          <div className="integration-head">
+            <h3>{t("integ.hook.title")}</h3>
+            <span className={`badge ${hook.connected ? "on" : ""}`}>
+              {hook.connected ? t("integ.connected") : t("integ.notConnected")}
+            </span>
           </div>
-        </form>
+          <p className="muted">{t("integ.hook.text")}</p>
 
-        <details>
-          <summary>{t("integ.hook.example")}</summary>
-          <pre className="code" dir="ltr">{WEBHOOK_EXAMPLE}</pre>
-        </details>
-      </div>
+          <form className="form" onSubmit={saveWebhook}>
+            <label>
+              {t("integ.hook.url")}
+              <input type="url" dir="ltr" required maxLength={500} value={url} onChange={(e) => setUrl(e.target.value)}
+                     placeholder="https://hook.eu1.make.com/…" />
+              <small>{t("integ.hook.urlHint")}</small>
+            </label>
+
+            {hook.connected && (
+              <label>
+                {t("integ.hook.secret")}
+                <div className="row">
+                  <input readOnly dir="ltr" value={hook.secret} onFocus={(e) => e.target.select()} />
+                  <button type="button" className="secondary" onClick={copySecret}>
+                    {copied ? t("dash.copied") : t("integ.copy")}
+                  </button>
+                </div>
+                <small>{t("integ.hook.secretHint")}</small>
+              </label>
+            )}
+
+            {hook.last_error && (
+              <div className="error">{t("integ.lastError", formatTime(hook.last_error_at))} {hook.last_error}</div>
+            )}
+
+            <div className="row">
+              <button className="primary" disabled={isBusy || !url.trim() || url.trim() === (hook.account || "")}>
+                {t("dash.save")}
+              </button>
+              {hook.connected && (
+                <>
+                  <button type="button" className="secondary" disabled={isBusy}
+                          onClick={() => run(() => businessService.testWebhook(), t("integ.hook.testOk"))}>
+                    {t("integ.hook.test")}
+                  </button>
+                  <button type="button" className="link danger" disabled={isBusy} onClick={removeWebhook}>
+                    {t("integ.disconnect")}
+                  </button>
+                </>
+              )}
+            </div>
+          </form>
+
+          <details>
+            <summary>{t("integ.hook.example")}</summary>
+            <pre className="code" dir="ltr">{WEBHOOK_EXAMPLE}</pre>
+          </details>
+        </div>
+      </details>
     </>
   );
 }

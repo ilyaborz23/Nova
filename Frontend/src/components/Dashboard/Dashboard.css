@@ -577,6 +577,15 @@
   color: var(--text-muted);
 }
 
+.Dashboard .crm > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.Dashboard .crm > .integration {
+  margin-top: 12px;
+}
+
 /* Notifications: one checkbox per event */
 .Dashboard .toggle {
   flex-direction: row;
