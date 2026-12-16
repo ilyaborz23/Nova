@@ -240,6 +240,7 @@ def test_the_owner_connects_instagram(dal, business, instagram_login):
     url = start_instagram(business["id"])["url"]
     query = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(url).query))
     assert url.startswith("https://www.facebook.com/dialog/oauth?") and query["config_id"] == "x-meta_instagram_config_id"
+    assert query["response_type"] == "code" and query["override_default_response_type"] == "true"
     answer = instagram_callback(state=query["state"], code="code", error="", dal=dal)
     assert "instagram=connected" in answer.headers["location"]
     account = accounts[0]["id"]

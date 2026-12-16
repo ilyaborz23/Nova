@@ -289,7 +289,8 @@ def instagram_auth_url(state):
     """Meta's page where the owner logs in with Instagram or Facebook and chooses the account."""
     return "https://www.facebook.com/dialog/oauth?" + urllib.parse.urlencode({
         "client_id": AppConfig.meta_app_id, "config_id": AppConfig.meta_instagram_config_id,
-        "redirect_uri": instagram_redirect_uri(), "response_type": "code", "prompt": "login", "state": state})
+        "redirect_uri": instagram_redirect_uri(), "response_type": "code",
+        "override_default_response_type": "true", "prompt": "login", "state": state})
 
 
 def _expires(answer):
