@@ -5,7 +5,8 @@ import pytest
 from logic.actions_logic import ActionsLogic, SlotTakenError
 from logic.business_logic import BusinessLogic
 from logic.chat_logic import ChatLogic
-from services.assistant_service import AssistantService
+from services.assistant_service import AssistantService, _valid_name
+from services.notification_service import NotificationService
 from services.google_calendar_service import CalendarError
 from utils.dal import DAL
 
@@ -101,6 +102,34 @@ def test_calendar_down_books_nothing_and_saves_a_lead(dal, business, chat, notif
     assert [event for event, _ in notifier.sent] == ["lead"]
 
 
+@pytest.mark.parametrize("name", ["", "לקוח", "Customer", "WhatsApp user", "לא ידוע", "клиент", "+972501234567", "-"])
+def test_a_made_up_name_books_nothing(dal, business, chat, notifier, monkeypatch, start, name):
+    t = tools(dal, business, chat, notifier, monkeypatch)
+    result = t["book_appointment"](name=name, phone="0501234567", service="Haircut",
+                                   date_time=start.isoformat(timespec="minutes"))
+    assert result["ok"] is False and "name" in result["error"]
+    assert t["save_lead"](name=name, phone="0501234567")["ok"] is False
+    assert ActionsLogic(dal).get_bookings(business["id"]) == [] and notifier.sent == []
+
+
+@pytest.mark.parametrize("name", ["דנה", "Илья", "Guest, Dana", "Li", "Ben Guest"])
+def test_real_names_are_accepted(name):
+    assert _valid_name(name)
+
+
+@pytest.mark.parametrize("language", ["en", "he", "ru"])
+def test_the_owners_email_about_a_moved_booking(business, monkeypatch, start, language):
+    emails = []
+    monkeypatch.setattr("services.notification_service.email_configured", lambda: True)
+    monkeypatch.setattr("services.notification_service._executor.submit", lambda safe, send, *args: emails.append(args))
+    # The `notifier` fixture is not used here: this is the real text
+    NotificationService().notify({**business, "notify_language": language}, "booking", "abc", booking_id=1, name="Dana",
+                                 phone="0501234567", service="Haircut", starts_at=start + H, moved_from=start)
+    (_, subject, body, _), = emails
+    assert "Dana" in body and "0501234567" in body and "Haircut" in subject
+    assert f"{start:%H:%M}" in body and f"{start + H:%H:%M}" in body and "{" not in subject + body
+
+
 def set_hours(dal, business, days):
     BusinessLogic(dal).update_business(business["id"], {"opening_hours": {"enabled": True, "days": days}})
 
@@ -133,7 +162,7 @@ def test_a_second_yes_does_not_book_again(dal, business, chat, notifier, monkeyp
     again = book_it(name="Dana", phone="0501234567", service="Haircut", date_time=later)
     assert again["ok"] is False and again["already_booked"]
     rows = dal.get_table("SELECT status FROM bookings WHERE conversation_id = %s", (chat,))
-    assert [r["status"] for r in rows] == ["new"]
+    assert [r["status"] for r in rows] == ["confirmed"]
 
 
 def test_moving_a_booking_cancels_the_old_one(dal, business, chat, notifier, monkeypatch, start):
@@ -144,7 +173,8 @@ def test_moving_a_booking_cancels_the_old_one(dal, business, chat, notifier, mon
                     date_time=(start + H / 2).isoformat(timespec="minutes"), change_existing=True)
     assert moved["ok"] and moved["booking_id"] != old["booking_id"]
     status = {r["id"]: r["status"] for r in dal.get_table("SELECT id, status FROM bookings WHERE conversation_id = %s", (chat,))}
-    assert status == {old["booking_id"]: "cancelled", moved["booking_id"]: "new"}
+    assert status == {old["booking_id"]: "cancelled", moved["booking_id"]: "confirmed"}
+    assert "moved_from" not in notifier.sent[0][1] and notifier.sent[1][1]["moved_from"] == start
 
 
 def test_another_appointment_is_a_second_booking(dal, business, chat, notifier, monkeypatch, start):

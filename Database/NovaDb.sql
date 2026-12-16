@@ -179,7 +179,7 @@ CREATE TABLE `leads` (
   CONSTRAINT `fk_leads_conversation` FOREIGN KEY (`conversation_id`) REFERENCES `conversations` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- A booking request the bot made. The owner confirms or cancels it.
+-- A booking the bot made: saved as 'confirmed', the owner can cancel it ('new' = made before 2026-12-16).
 -- `starts_at` is in the business's own time zone.
 CREATE TABLE `bookings` (
   `id` int NOT NULL AUTO_INCREMENT,

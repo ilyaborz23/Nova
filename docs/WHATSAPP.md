@@ -37,9 +37,9 @@ Meta asks for a sample value of each one when you submit.
 ### `nova_new_booking`
 `{{1}}` business · `{{2}}` service · `{{3}}` date and time · `{{4}}` name · `{{5}}` phone · `{{6}}` link
 
-- **en:** New booking request from the {{1}} chat: {{2}} on {{3}}. Name: {{4}}. Phone: {{5}}. Conversation: {{6}} Confirm or cancel it in your Nova dashboard.
-- **he:** בקשת תור חדשה מהצ'אט של {{1}}: {{2}} ב-{{3}}. שם: {{4}}. טלפון: {{5}}. השיחה: {{6}} אשרו או בטלו אותה בלוח הבקרה של Nova.
-- **ru:** Новая заявка на запись из чата {{1}}: {{2}}, {{3}}. Имя: {{4}}. Телефон: {{5}}. Переписка: {{6}} Подтвердите или отмените её в кабинете Nova.
+- **en:** New booking from the {{1}} chat: {{2}} on {{3}}. Name: {{4}}. Phone: {{5}}. Conversation: {{6}} It is confirmed, you don't need to do anything.
+- **he:** תור חדש מהצ'אט של {{1}}: {{2}} ב-{{3}}. שם: {{4}}. טלפון: {{5}}. השיחה: {{6}} התור מאושר, אין צורך לעשות כלום.
+- **ru:** Новая запись из чата {{1}}: {{2}}, {{3}}. Имя: {{4}}. Телефон: {{5}}. Переписка: {{6}} Запись подтверждена, делать ничего не нужно.
 
 ### `nova_human_needed`
 `{{1}}` business · `{{2}}` reason · `{{3}}` minutes · `{{4}}` link

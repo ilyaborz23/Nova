@@ -17,7 +17,7 @@ collects leads and books appointments. Powered by Google Gemini.
   Without a site, step 3 is a short form. Each owner has one business.
 - Business settings: description, services and prices, working hours, greeting, tone of voice, time zone, chat address.
 - Knowledge base: upload `.pdf`, `.txt`, `.md` files (price list, FAQ, policies). The bot answers from them.
-- Bookings: the requests the bot took, with status *new / confirmed / cancelled*.
+- Bookings the bot made, *confirmed* at once; the owner can cancel them (*new* = made before 2026-12-16).
 - Leads: customers who left a phone number to be called back.
 - Conversations: read every chat between customers and the bot.
 - Integrations page:
@@ -26,7 +26,7 @@ collects leads and books appointments. Powered by Google Gemini.
     If Google fails, the booking is still taken and the error is shown on the page.
   - **Webhook** to any CRM, directly or through Make / Zapier: every new lead, booking and request for a person
     is POSTed as JSON, signed with HMAC-SHA256 (see "Webhooks" below).
-- Notifications by email and WhatsApp about new leads, new booking requests and customers asking for a person,
+- Notifications by email and WhatsApp about new leads, new bookings and customers asking for a person,
   with a link to the conversation. The owner picks the address, the number, the events and the language,
   and can send a test. Sent in the background, so the customer never waits; at most 30 per business per hour.
 - Chat button and window look: assistant name, brand color, own icon/logo, chat language (English, Hebrew with RTL, Russian), with a live preview.

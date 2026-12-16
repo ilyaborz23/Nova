@@ -39,7 +39,7 @@ const DOCS = {
         title: "תשובות של בינה מלאכותית",
         text: [
           "העוזר מנסח תשובות בעזרת בינה מלאכותית, על בסיס המידע של העסק. הוא מונחה לא להמציא מחירים או התחייבויות, " +
-            "אבל הוא עלול לטעות. תורים שנקבעים בצ'אט הם בקשות שבעל העסק מאשר בלוח הבקרה. " +
+            "אבל הוא עלול לטעות. תורים שנקבעים בצ'אט מאושרים מיד, ובעל העסק מקבל הודעה ויכול לבטל אותם בלוח הבקרה. " +
             "בדקו את השיחות מדי פעם ועדכנו את המידע לפי הצורך.",
         ],
       },
@@ -85,7 +85,7 @@ const DOCS = {
         title: "The service",
         text: [
           "Nova learns a business from its website and from what the owner adds, answers customers in the chat, collects leads " +
-            "and records booking requests. The service is currently free. If fees are added, we will announce them in advance " +
+            "and books appointments. The service is currently free. If fees are added, we will announce them in advance " +
             "and won't charge without your consent.",
         ],
       },
@@ -108,7 +108,7 @@ const DOCS = {
         title: "AI answers",
         text: [
           "The assistant writes answers with artificial intelligence, based on the business's information. It is instructed not to " +
-            "invent prices or promises, but it can make mistakes. Bookings made in the chat are requests the owner confirms in the " +
+            "invent prices or promises, but it can make mistakes. Bookings made in the chat are confirmed at once; the owner is notified and can cancel them in the " +
             "dashboard. Check the conversations from time to time and update your information as needed.",
         ],
       },

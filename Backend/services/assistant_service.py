@@ -20,12 +20,14 @@ logger = logging.getLogger("nova.assistant")
 
 BOOKING_SECTION = """## Booking (book_appointment)
 To book, you need: the service, the date and time, the customer's name and phone number.
-Ask for whatever is missing, one or two things at a time.{hours_rule}
+Ask for whatever is missing, one or two things at a time. The name must come from the customer: if they have
+not told it, ask. Never write a word like "customer" instead of it.{hours_rule}
 Turn relative dates ("tomorrow at 5") into an exact date using the current date above.
 Before you suggest or accept a time, call check_availability for that date and offer only free times.
 Pass duration_minutes: the length of the service from "About the business", or 60 if it is not written there.
 Before calling book_appointment, repeat the details and get the customer's "yes".
-After the call, tell the customer the result. A booking is a request: the team confirms it.
+After book_appointment answers ok, the booking is final: tell the customer they are booked, with the service, day
+and time. Never say that the team still has to confirm or approve it. If it did not answer ok, they are not booked.
 If the time is taken, offer to choose another time.
 Book once: after a booking is made, a customer's "yes" or "thanks" is not a new booking.
 If book_appointment says the customer already has a booking, tell them it is already booked. Pass
@@ -162,6 +164,23 @@ BOOK_APPOINTMENT = types.FunctionDeclaration(
         "required": ["name", "phone", "service", "date_time"],
     },
 )
+
+
+# What the model writes when it did not ask for the name: "customer", "unknown", "WhatsApp user"...
+NOT_NAMES = frozenset((
+    "customer", "client", "user", "guest", "visitor", "unknown", "anonymous", "name", "none", "null", "test",
+    "whatsapp", "instagram", "new", "the", "no", "not", "provided", "given", "known",
+    "לקוח", "לקוחה", "הלקוח", "הלקוחה", "משתמש", "משתמשת", "אורח", "אורחת", "אנונימי", "לא", "ידוע", "שם", "חדש",
+    "חדשה", "וואטסאפ", "ווטסאפ", "אינסטגרם",
+    "клиент", "клиентка", "пользователь", "гость", "посетитель", "неизвестно", "неизвестный", "аноним", "имя",
+    "новый", "не", "указано", "ватсап", "инстаграм",
+))
+
+
+def _valid_name(name):
+    """False for an empty or made-up name: no letters, or only words like "customer"."""
+    words = re.findall(r"[^\W\d_]+", (name or "").lower())
+    return any(w not in NOT_NAMES for w in words)
 
 
 def _valid_phone(phone):
@@ -529,8 +548,8 @@ class AssistantService:
             }
 
         def save_lead(name="", phone="", note=None):
-            if not name.strip() or not _valid_phone(phone):
-                return {"ok": False, "error": "Ask the customer for their name and a valid phone number."}
+            if not _valid_name(name) or not _valid_phone(phone):
+                return {"ok": False, "error": "Not saved. Never make up a name. Ask the customer for their name and a valid phone number."}
             name, phone, note = name.strip()[:100], phone.strip()[:40], (note or "").strip()[:500] or None
             _, is_new = self.actions.save_lead(business_id, conversation_id, name, phone, note)
             if is_new:
@@ -539,7 +558,10 @@ class AssistantService:
 
         def book_appointment(name="", phone="", service="", date_time="", note=None, duration_minutes=60,
                              change_existing=False, another_appointment=False):
-            if not name.strip() or not _valid_phone(phone) or not service.strip():
+            if not _valid_name(name):
+                return {"ok": False, "booked": False, "error": "NOT booked: the customer did not tell their name. "
+                                                               "Never make one up. Ask for their name, then call again."}
+            if not _valid_phone(phone) or not service.strip():
                 return {"ok": False, "error": "Name, a valid phone number and the service are required."}
             try:
                 starts_at = datetime.fromisoformat(date_time.strip()).replace(tzinfo=None, second=0, microsecond=0)
@@ -624,8 +646,9 @@ class AssistantService:
                 self.integrations.cancel_calendar_event(business, moving["id"])
             if is_new:
                 emit("booking", booking_id=booking_id, name=name, phone=phone, service=service,
-                     starts_at=starts_at, duration_minutes=duration, note=note)
-            return {"ok": True, "booking_id": booking_id, "status": "request sent, the team will confirm"}
+                     starts_at=starts_at, duration_minutes=duration, note=note,
+                     **({"moved_from": moving["starts_at"]} if moving else {}))
+            return {"ok": True, "booking_id": booking_id, "status": "booked and confirmed"}
 
         def request_human(reason=None):
             # Notify once: not again while the chat is already waiting for the team

@@ -45,7 +45,7 @@ and books appointments. You set it up in a few minutes, without a programmer.
 4. **Add the chat to your site** with one line of code, or share a direct chat link
    (for example on Instagram or WhatsApp).
 
-Then follow everything in your dashboard: new bookings to confirm, leads to call back, and all conversations.
+Then follow everything in your dashboard: new bookings, leads to call back, and all conversations.
 
 ## Example
 
@@ -63,7 +63,7 @@ Then follow everything in your dashboard: new bookings to confirm, leads to call
 >
 > **Customer:** Yes
 >
-> **Assistant:** Done! Your booking request was sent, and the salon will confirm it soon.
+> **Assistant:** Done! You are booked for a men's haircut tomorrow at 17:00. See you!
 
 ## Who it's for
 

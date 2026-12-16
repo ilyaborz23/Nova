@@ -41,7 +41,7 @@ No website? The owner types the details in a short form, or picks the רשתות
 The free trial needs no credit card.
 
 ## What the owner gets in the dashboard
-- New bookings to confirm or cancel, leads to call back, and every conversation, word for word.
+- New bookings (confirmed at once, the owner only gets a message), leads to call back, and every conversation, word for word.
 - Email notifications about new leads, bookings and customers who ask for a person.
 - Integrations: Google Calendar, and any CRM through a webhook (directly or with Make / Zapier).
 - The chat's look: the business's logo, colors, assistant name, greeting, quick-reply buttons and a

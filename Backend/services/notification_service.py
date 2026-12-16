@@ -36,10 +36,11 @@ TEXTS = {
         "lead_subject": "New lead: {name}, {phone}",
         "lead_body": "New lead from the {business} chat.\n\nName: {name}\nPhone: {phone}\nRequest: {note}\n\n"
                      "Call them back soon. The conversation: {link}",
-        "booking_subject": "New booking request: {service}, {when}",
-        "booking_body": "New booking request from the {business} chat.\n\nService: {service}\nWhen: {when}\n"
+        "booking_subject": "New booking: {service}, {when}",
+        "booking_body": "A customer booked in the {business} chat.\n\nService: {service}\nWhen: {when}\n"
                         "Name: {name}\nPhone: {phone}\nNote: {note}\n\n"
-                        "Confirm or cancel it in the dashboard (Bookings). The conversation: {link}",
+                        "The booking is confirmed, you don't need to do anything. The conversation: {link}",
+        "booking_moved": "The customer moved it from {moved_from}: that time is free again.",
         "handoff_subject": "A customer is waiting for you in the chat",
         "handoff_body": "A customer in the {business} chat asked to talk to a person.\nReason: {reason}\n\n"
                         "Reply within {minutes} minutes, or the bot answers them again: {link}",
@@ -63,10 +64,11 @@ TEXTS = {
         "lead_subject": "ליד חדש: {name}, {phone}",
         "lead_body": "ליד חדש מהצ'אט של {business}.\n\nשם: {name}\nטלפון: {phone}\nבקשה: {note}\n\n"
                      "כדאי לחזור אליו בהקדם. השיחה: {link}",
-        "booking_subject": "בקשת תור חדשה: {service}, {when}",
-        "booking_body": "בקשת תור חדשה מהצ'אט של {business}.\n\nשירות: {service}\nמתי: {when}\n"
+        "booking_subject": "תור חדש: {service}, {when}",
+        "booking_body": "נקבע תור בצ'אט של {business}.\n\nשירות: {service}\nמתי: {when}\n"
                         "שם: {name}\nטלפון: {phone}\nהערה: {note}\n\n"
-                        "אשרו או בטלו אותה בלוח הבקרה (תורים). השיחה: {link}",
+                        "התור מאושר, אין צורך לעשות כלום. השיחה: {link}",
+        "booking_moved": "הלקוח העביר את התור מ-{moved_from}: השעה הקודמת התפנתה.",
         "handoff_subject": "לקוח מחכה לכם בצ'אט",
         "handoff_body": "לקוח בצ'אט של {business} ביקש לדבר עם נציג.\nסיבה: {reason}\n\n"
                         "ענו תוך {minutes} דקות, אחרת הבוט יחזור לענות לו: {link}",
@@ -91,9 +93,10 @@ TEXTS = {
         "lead_body": "Новый лид из чата {business}.\n\nИмя: {name}\nТелефон: {phone}\nЗапрос: {note}\n\n"
                      "Перезвоните поскорее. Переписка: {link}",
         "booking_subject": "Новая запись: {service}, {when}",
-        "booking_body": "Новая заявка на запись из чата {business}.\n\nУслуга: {service}\nКогда: {when}\n"
+        "booking_body": "Клиент записался в чате {business}.\n\nУслуга: {service}\nКогда: {when}\n"
                         "Имя: {name}\nТелефон: {phone}\nКомментарий: {note}\n\n"
-                        "Подтвердите или отмените её в кабинете (Записи). Переписка: {link}",
+                        "Запись подтверждена, делать ничего не нужно. Переписка: {link}",
+        "booking_moved": "Клиент перенёс запись с {moved_from}: прежнее время снова свободно.",
         "handoff_subject": "Клиент ждёт вас в чате",
         "handoff_body": "Клиент в чате {business} просит живого человека.\nПричина: {reason}\n\n"
                         "Ответьте в течение {minutes} мин., иначе бот снова начнёт отвечать сам: {link}",
@@ -168,11 +171,15 @@ class NotificationService:
             language = business.get("notify_language") or "en"
             if "starts_at" in data:
                 data["when"] = _format_when(data.pop("starts_at"), language)
+            if "moved_from" in data:
+                data["moved_from"] = _format_when(data["moved_from"], language)
             values = self._values(business, language, conversation_id, data)
             texts = TEXTS[language]
             if email:
                 subject = _one_line(texts[f"{event}_subject"].format(**values), 150)
                 body = texts[f"{event}_body"].format(**values)
+                if "moved_from" in data:
+                    body += "\n\n" + texts["booking_moved"].format(**values)
                 _executor.submit(self._safe, self.send_email, email, subject, body, language)
             if phone:
                 params = self._template_params(event, values)

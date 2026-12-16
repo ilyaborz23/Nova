@@ -51,7 +51,7 @@ export default function Bookings() {
                 <td data-label={t("bookings.status")}>
                   <select value={b.status} onChange={(e) => setStatus(b, e.target.value)}
                           className={`status ${b.status}`}>
-                    <option value="new">{t("bookings.new")}</option>
+                    {b.status === "new" && <option value="new">{t("bookings.new")}</option>}
                     <option value="confirmed">{t("bookings.confirmed")}</option>
                     <option value="cancelled">{t("bookings.cancelled")}</option>
                   </select>

@@ -3,7 +3,7 @@ class SlotTakenError(Exception):
 
 
 class ActionsLogic:
-    """What the bot does for customers: collected contacts (leads) and booking requests."""
+    """What the bot does for customers: collected contacts (leads) and bookings."""
 
     def __init__(self, dal):
         self.dal = dal
@@ -50,7 +50,7 @@ class ActionsLogic:
 
     def book(self, business_id, conversation_id, name, phone, service, starts_at, ends_at, note=None,
              busy_elsewhere=None, moving_booking_id=None):
-        """Saves a booking request: (booking id, True if it is new).
+        """Saves a booking, confirmed at once: (booking id, True if it is new).
         Raises SlotTakenError if the time overlaps a booking that is not cancelled, or if
         `busy_elsewhere()` (the owner's calendar) says it is busy.
 
@@ -76,8 +76,8 @@ class ActionsLogic:
             if busy_elsewhere and busy_elsewhere():
                 raise SlotTakenError()
             booking_id = self.dal.execute(
-                "INSERT INTO bookings (business_id, conversation_id, name, phone, service, starts_at, ends_at, note) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
+                "INSERT INTO bookings (business_id, conversation_id, name, phone, service, starts_at, ends_at, note, status) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 'confirmed')",
                 (business_id, conversation_id, name, phone, service, starts_at, ends_at, note),
             )
             self._mark_interested(conversation_id)
