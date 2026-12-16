@@ -223,6 +223,16 @@
   background: #d96570;
 }
 
+.inbox .chip.app-whatsapp {
+  color: #fff;
+  background: #128c4b;
+}
+
+.inbox .chip.app-instagram {
+  color: #fff;
+  background: #c13584;
+}
+
 .inbox .load-more {
   width: 100%;
 }

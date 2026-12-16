@@ -5,9 +5,9 @@ from logic.chat_logic import ChatLogic
 from logic.product_logic import ProductLogic
 from logic.usage_logic import ChatLimitError, UsageLogic
 from models.message_model import NewMessageModel
-from services.assistant_service import AssistantService
 from services.notification_service import NotificationService
 from services.rates_service import price_display
+from services.reply_service import reply_to_customer
 from utils.app_config import AppConfig
 from utils.dal import get_dal
 from utils.rate_limit import limit_chat
@@ -134,69 +134,16 @@ def similar_products(slug: str, product_id: int, dal=Depends(get_dal)):
             "display": price_display(business)}
 
 
-NOBODY_ANSWERED = (
-    "The customer asked for a person, but nobody from the team has replied yet. Apologize briefly, "
-    "help them yourself as well as you can, and offer to take their name and phone so the team calls back. "
-    "Do not call request_human again in this answer."
-)
-
-
-# The bot's answer once a chat reached CHAT_MESSAGE_LIMIT customer messages, in the widget's language
-LONG_CHAT_REPLY = {
-    "en": "This chat has become very long. Please tap “New chat” at the top to continue, "
-          "or leave your request with the team directly.",
-    "he": "השיחה הזו התארכה מאוד. כדי להמשיך, לחצו על “שיחה חדשה” למעלה, "
-          "או פנו ישירות לצוות.",
-    "ru": "Этот чат стал слишком длинным. Чтобы продолжить, нажмите «Новый чат» вверху "
-          "или свяжитесь с командой напрямую.",
-}
-
-
 # POST /api/public/{slug}/conversations/{id}/messages - send a message, get the bot's reply.
 # While a person from the business handles the chat, the bot is silent: assistant_message is null.
 @router.post("/{slug}/conversations/{conversation_id}/messages", status_code=201,
              dependencies=[Depends(limit_chat)])
 def send_message(slug: str, conversation_id: str, message: NewMessageModel, dal=Depends(get_dal)):
     business = get_existing_business(slug, dal)
-    logic = ChatLogic(dal)
-    conversation = get_existing_conversation(business, conversation_id, logic)
-
-    note = None
-    if conversation["mode"] == "human":
-        waited = logic.customer_waiting_seconds(conversation_id)
-        if waited is None or waited < AppConfig.handoff_timeout_minutes * 60:
-            # A person answers: just save the message, the owner sees it in the dashboard
-            user_message = logic.add_message(conversation_id, "user", message.content)
-            logic.mark_waiting(conversation_id)
-            logic.set_title_if_new(conversation_id, message.content)
-            return {"user_message": user_message, "assistant_message": None, "mode": "human"}
-        # The customer waited too long: the bot answers again
-        logic.resume_bot_after_timeout(conversation_id)
-        note = NOBODY_ANSWERED
-
-    # A very long chat: the bot stops answering (every answer resends the history to Gemini)
-    if logic.count_customer_messages(conversation_id) >= AppConfig.chat_message_limit:
-        user_message = logic.add_message(conversation_id, "user", message.content)
-        reply = LONG_CHAT_REPLY.get(business["widget_language"], LONG_CHAT_REPLY["en"])
-        assistant_message = logic.add_message(conversation_id, "assistant", reply)
-        return {"user_message": user_message, "assistant_message": assistant_message, "mode": "bot"}
-
-    history = logic.get_history(conversation_id)
-    history.append({"role": "user", "content": message.content})
-
+    conversation = get_existing_conversation(business, conversation_id, ChatLogic(dal))
     try:
-        reply, cards = AssistantService(dal).answer(business, conversation_id, history, note, message.timezone)
+        return reply_to_customer(dal, business, conversation, message.content, message.timezone)
     except Exception:
         # The details go to the server log only: the customer sees a short "try again in a minute"
         logger.exception("The assistant could not answer (business %s)", business["id"])
         raise HTTPException(status_code=502, detail="The assistant is busy right now. Please try again in a minute.")
-
-    # Both messages are saved only after the bot answered,
-    # so a failed call leaves no unanswered message in the database.
-    user_message = logic.add_message(conversation_id, "user", message.content)
-    assistant_message = logic.add_message(conversation_id, "assistant", reply, cards)
-    logic.set_title_if_new(conversation_id, message.content)
-
-    # The bot may have passed the chat to a person (request_human) while answering
-    mode = logic.get_conversation(business["id"], conversation_id)["mode"]
-    return {"user_message": user_message, "assistant_message": assistant_message, "mode": mode}

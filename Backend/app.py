@@ -9,6 +9,7 @@ from logic.retention_logic import start_retention_job
 from routes.admin_routes import router as admin_router
 from routes.auth_routes import router as auth_router
 from routes.business_routes import router as business_router
+from routes.channel_routes import router as channel_router
 from routes.integrations_routes import public_router as integrations_public_router
 from routes.integrations_routes import router as integrations_router
 from routes.public_routes import router as public_router
@@ -37,6 +38,7 @@ app.include_router(integrations_router)
 app.include_router(integrations_public_router)
 app.include_router(public_router)
 app.include_router(admin_router)
+app.include_router(channel_router)
 
 
 @app.exception_handler(MySQLError)

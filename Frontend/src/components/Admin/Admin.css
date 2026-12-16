@@ -541,6 +541,19 @@
   width: 200px;
 }
 
+.Dashboard.admin .whatsapp-form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 8px 0 4px;
+}
+
+.Dashboard.admin .whatsapp-form input {
+  width: 100%;
+  max-width: 360px;
+}
+
 /* ---------- money: the plans a month, trials that end soon ---------- */
 .Dashboard.admin .billing {
   display: grid;

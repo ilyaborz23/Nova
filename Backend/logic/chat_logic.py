@@ -3,6 +3,10 @@ import uuid
 from utils.app_config import AppConfig
 
 
+# A WhatsApp customer's id is their number (unless they hide it behind a username)
+CHANNEL_PHONE = "IF(channel = 'whatsapp' AND channel_user REGEXP '^[0-9]+$', CONCAT('+', channel_user), NULL)"
+
+
 def _with_cards(message):
     """`cards` is stored as JSON text: the API gives a list (or null)."""
     if message and message.get("cards"):
@@ -32,10 +36,12 @@ class ChatLogic:
     def __init__(self, dal):
         self.dal = dal
 
-    def create_conversation(self, business_id):
+    def create_conversation(self, business_id, channel="site", channel_user=None, channel_name=None):
+        """`channel_user`: the customer's id there (a WhatsApp number, an Instagram id); empty on the site."""
         conversation_id = str(uuid.uuid4())
         self.dal.execute(
-            "INSERT INTO conversations (id, business_id) VALUES (%s, %s)", (conversation_id, business_id)
+            "INSERT INTO conversations (id, business_id, channel, channel_user, channel_name) VALUES (%s, %s, %s, %s, %s)",
+            (conversation_id, business_id, channel, channel_user, (channel_name or "").strip()[:100] or None),
         )
         return self.get_conversation(business_id, conversation_id)
 
@@ -55,10 +61,10 @@ class ChatLogic:
         query = (query or "").strip()
         if query:
             like = f"%{query}%"
-            sql += (" AND (c.title LIKE %s"
+            sql += (" AND (c.title LIKE %s OR c.channel_name LIKE %s OR c.channel_user LIKE %s"
                     " OR EXISTS (SELECT 1 FROM leads l WHERE l.conversation_id = c.id AND (l.name LIKE %s OR l.phone LIKE %s))"
                     " OR EXISTS (SELECT 1 FROM bookings b WHERE b.conversation_id = c.id AND (b.name LIKE %s OR b.phone LIKE %s)))")
-            params += [like] * 5
+            params += [like] * 7
         return sql, params
 
     def get_conversations(self, business_id, offset=0, limit=50, view="all", query=""):
@@ -66,14 +72,14 @@ class ChatLogic:
         or a booking), the last message and its time. Chats waiting for a person come first, then the newest."""
         where, params = self._filter(view, query)
         return self.dal.get_table(
-            "SELECT c.id, c.title, c.mode, c.needs_human, c.status, c.created_at, "
+            "SELECT c.id, c.title, c.channel, c.mode, c.needs_human, c.status, c.created_at, "
             "  (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id) AS message_count, "
             "  (SELECT MAX(m.created_at) FROM messages m WHERE m.conversation_id = c.id) AS last_message_at, "
             "  (SELECT m.content FROM messages m WHERE m.conversation_id = c.id ORDER BY m.id DESC LIMIT 1) AS last_message, "
             "  COALESCE((SELECT l.name FROM leads l WHERE l.conversation_id = c.id ORDER BY l.id DESC LIMIT 1), "
-            "           (SELECT b.name FROM bookings b WHERE b.conversation_id = c.id ORDER BY b.id DESC LIMIT 1)) AS customer_name, "
+            "           (SELECT b.name FROM bookings b WHERE b.conversation_id = c.id ORDER BY b.id DESC LIMIT 1), c.channel_name) AS customer_name, "
             "  COALESCE((SELECT l.phone FROM leads l WHERE l.conversation_id = c.id ORDER BY l.id DESC LIMIT 1), "
-            "           (SELECT b.phone FROM bookings b WHERE b.conversation_id = c.id ORDER BY b.id DESC LIMIT 1)) AS customer_phone, "
+            "           (SELECT b.phone FROM bookings b WHERE b.conversation_id = c.id ORDER BY b.id DESC LIMIT 1), " + CHANNEL_PHONE + ") AS customer_phone, "
             "  EXISTS (SELECT 1 FROM bookings b WHERE b.conversation_id = c.id AND b.status <> 'cancelled') AS has_booking "
             "FROM conversations c WHERE c.business_id = %s" + where + " "
             "ORDER BY c.needs_human DESC, COALESCE(last_message_at, c.created_at) DESC, c.id LIMIT %s OFFSET %s",
@@ -94,7 +100,8 @@ class ChatLogic:
     def get_details(self, business_id, conversation_id):
         """The inbox's side panel: the chat, the customer's leads and bookings from it, and the team's notes."""
         conversation = self.dal.get_scalar(
-            "SELECT id, title, mode, needs_human, status, notes, created_at, "
+            "SELECT id, title, channel, channel_name, " + CHANNEL_PHONE + " AS channel_phone, "
+            "mode, needs_human, status, notes, created_at, "
             "(SELECT COUNT(*) FROM messages m WHERE m.conversation_id = conversations.id) AS message_count "
             "FROM conversations WHERE id = %s AND business_id = %s",
             (conversation_id, business_id),
@@ -129,7 +136,8 @@ class ChatLogic:
 
     def get_conversation(self, business_id, conversation_id):
         return self.dal.get_scalar(
-            "SELECT id, title, mode, needs_human, status, created_at FROM conversations WHERE id = %s AND business_id = %s",
+            "SELECT id, title, channel, channel_user, mode, needs_human, status, created_at "
+            "FROM conversations WHERE id = %s AND business_id = %s",
             (conversation_id, business_id),
         )
 

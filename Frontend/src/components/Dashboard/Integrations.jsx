@@ -16,18 +16,20 @@ const WEBHOOK_EXAMPLE = `{
   "conversation_url": "https://…/dashboard/conversations?open=…"
 }`;
 
-// Connections to the owner's other systems: Google Calendar (free times + events) and a webhook (any CRM)
+// Connections to the owner's other systems: Instagram and WhatsApp (the bot answers customers there),
+// Google Calendar (free times + events) and a webhook (any CRM)
 export default function Integrations() {
   const { t } = usePreferences();
   const [searchParams, setSearchParams] = useSearchParams();
   const [data, setData] = useState(null);
   const [url, setUrl] = useState("");
-  // Back from Google's page: ?google=connected | cancelled | error&detail=...
+  // Back from Google's or Instagram's page: ?google=connected | cancelled | error&detail=...
   const [message, setMessage] = useState(() => {
-    const google = searchParams.get("google");
-    if (!google) return null;
+    const service = ["google", "instagram"].find((s) => searchParams.get(s));
+    const result = service && searchParams.get(service);
+    if (!["connected", "cancelled", "error"].includes(result)) return null;
     const detail = searchParams.get("detail");
-    return { ok: google === "connected", text: t(`integ.google.${google}`) + (detail ? ` ${detail}` : "") };
+    return { ok: result === "connected", text: t(`integ.${service}.${result}`) + (detail ? ` ${detail}` : "") };
   });
   const [isBusy, setIsBusy] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -41,7 +43,7 @@ export default function Integrations() {
 
   useEffect(() => {
     load().catch((err) => setMessage({ ok: false, text: getErrorMessage(err) }));
-    if (searchParams.get("google")) setSearchParams({}, { replace: true }); // a reload must not show it again
+    if (searchParams.get("google") || searchParams.get("instagram")) setSearchParams({}, { replace: true }); // a reload must not show it again
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -60,15 +62,24 @@ export default function Integrations() {
     }
   }
 
-  async function connectGoogle() {
+  // `start` gives the address of Google's / Instagram's page; from there the owner comes back here
+  async function connect(start) {
     setIsBusy(true);
     setMessage(null);
     try {
-      window.location.href = await businessService.startGoogleCalendar(); // Google's page, then back here
+      window.location.href = await start();
     } catch (err) {
       setMessage({ ok: false, text: getErrorMessage(err) });
       setIsBusy(false);
     }
+  }
+
+  const connectGoogle = () => connect(() => businessService.startGoogleCalendar());
+  const connectInstagram = () => connect(() => businessService.startInstagram());
+
+  function disconnectChannel(channel) {
+    if (!confirm(t("integ.channel.confirmDisconnect"))) return;
+    run(() => businessService.disconnectChannel(channel), t("integ.channel.disconnected"));
   }
 
   function disconnectGoogle() {
@@ -101,6 +112,7 @@ export default function Integrations() {
     );
   }
 
+  const { instagram, whatsapp } = data;
   const google = data.google_calendar;
   const hook = data.webhook;
 
@@ -109,6 +121,61 @@ export default function Integrations() {
       <h1>{t("integ.title")}</h1>
       <p className="muted">{t("integ.intro")}</p>
       {message && <div className={message.ok ? "success" : "error"}>{message.text}</div>}
+
+      <div className="card integration">
+        <div className="integration-head">
+          <h2>Instagram</h2>
+          <span className={`badge ${instagram.connected ? "on" : ""}`}>
+            {instagram.connected ? t("integ.connected") : t("integ.notConnected")}
+          </span>
+        </div>
+        <p className="muted">{t("integ.instagram.text")}</p>
+        {instagram.connected ? (
+          <>
+            <p>{t("integ.google.account")} <strong dir="ltr">{instagram.account}</strong></p>
+            {instagram.last_error && (
+              <div className="error">{t("integ.lastError", formatTime(instagram.last_error_at))} {instagram.last_error}</div>
+            )}
+            <div className="row">
+              <button className="secondary" disabled={isBusy || !instagram.available} onClick={connectInstagram}>
+                {t("integ.google.reconnect")}
+              </button>
+              <button className="link danger" disabled={isBusy} onClick={() => disconnectChannel("instagram")}>
+                {t("integ.disconnect")}
+              </button>
+            </div>
+          </>
+        ) : instagram.available ? (
+          <button className="primary" disabled={isBusy} onClick={connectInstagram}>{t("integ.instagram.connect")}</button>
+        ) : (
+          <p className="muted"><small>{t("integ.serverOff")}</small></p>
+        )}
+      </div>
+
+      <div className="card integration">
+        <div className="integration-head">
+          <h2>WhatsApp</h2>
+          <span className={`badge ${whatsapp.connected ? "on" : ""}`}>
+            {whatsapp.connected ? t("integ.connected") : t("integ.notConnected")}
+          </span>
+        </div>
+        <p className="muted">{t("integ.whatsapp.text")}</p>
+        {whatsapp.connected ? (
+          <>
+            <p>{t("integ.whatsapp.number")} <strong dir="ltr">{whatsapp.account}</strong></p>
+            {whatsapp.last_error && (
+              <div className="error">{t("integ.lastError", formatTime(whatsapp.last_error_at))} {whatsapp.last_error}</div>
+            )}
+            <div className="row">
+              <button className="link danger" disabled={isBusy} onClick={() => disconnectChannel("whatsapp")}>
+                {t("integ.disconnect")}
+              </button>
+            </div>
+          </>
+        ) : (
+          <p className="muted"><small>{t(whatsapp.available ? "integ.whatsapp.ask" : "integ.serverOff")}</small></p>
+        )}
+      </div>
 
       <div className="card integration">
         <div className="integration-head">

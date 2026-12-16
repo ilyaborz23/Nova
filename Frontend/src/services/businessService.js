@@ -52,7 +52,7 @@ class BusinessService {
     return (await api.post("/business/notifications/test")).data;
   }
 
-  // Integrations: { google_calendar: {...}, webhook: {...} }
+  // Integrations: { google_calendar: {...}, webhook: {...}, instagram: {...}, whatsapp: {...} }
   async getIntegrations() {
     return (await api.get("/business/integrations")).data;
   }
@@ -64,6 +64,16 @@ class BusinessService {
 
   async disconnectGoogleCalendar() {
     await api.delete("/business/integrations/google");
+  }
+
+  // The Instagram page where the owner lets Nova answer their messages
+  async startInstagram() {
+    return (await api.post("/business/integrations/instagram/start")).data.url;
+  }
+
+  // "instagram" or "whatsapp"
+  async disconnectChannel(channel) {
+    await api.delete(`/business/integrations/${channel}`);
   }
 
   async saveWebhook(url) {

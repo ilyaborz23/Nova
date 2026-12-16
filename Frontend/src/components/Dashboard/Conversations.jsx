@@ -23,8 +23,11 @@ function timeAgo(value, lang) {
   return format.format(0, "minute");
 }
 
-// The customer's name, else "Website visitor"; the first letter for the round picture
-const nameOf = (c, t) => c?.customer_name || c?.leads?.[0]?.name || c?.bookings?.[0]?.name || t("inbox.visitor");
+const APPS = { whatsapp: "WhatsApp", instagram: "Instagram" }; // the chats that are not on the site
+
+// The customer's name, else their number or "Website visitor"; the first letter for the round picture
+const nameOf = (c, t) => c?.customer_name || c?.leads?.[0]?.name || c?.bookings?.[0]?.name || c?.channel_name
+  || c?.channel_phone || (APPS[c?.channel] ? t("inbox.appCustomer", APPS[c.channel]) : t("inbox.visitor"));
 const initial = (name) => (name || "?").trim().charAt(0).toUpperCase();
 
 // The inbox: the chats (tabs, search), the open chat (with the owner's reply), and the customer's panel
@@ -108,6 +111,7 @@ export default function Conversations() {
                   <span className="row-last" dir="auto">{c.last_message || c.title}</span>
                   <span className="row-tags">
                     {c.needs_human ? <span className="chip waiting">{t("inbox.view.waiting")}</span> : null}
+                    {APPS[c.channel] ? <span className={`chip app-${c.channel}`}>{APPS[c.channel]}</span> : null}
                     <span className={`chip s-${c.status}`}>{t(`inbox.view.${c.status}`)}</span>
                     {c.has_booking ? <span className="chip">📅 {t("inbox.booking")}</span> : null}
                   </span>
@@ -174,6 +178,7 @@ function OpenChat({ id, onBack, onChanged }) {
     const text = reply.trim();
     if (!text) return;
     setSending(true);
+    setError("");
     try {
       const message = await businessService.sendOwnerMessage(id, text);
       lastId.current = Math.max(lastId.current, message.id);
@@ -219,7 +224,7 @@ function OpenChat({ id, onBack, onChanged }) {
   }
 
   const name = nameOf(details, t);
-  const phone = details?.leads?.[0]?.phone || details?.bookings?.[0]?.phone;
+  const phone = details?.leads?.[0]?.phone || details?.bookings?.[0]?.phone || details?.channel_phone;
   const whatsapp = phone && `https://wa.me/${phone.replace(/\D/g, "").replace(/^0/, "972")}`;
 
   return (
@@ -232,7 +237,7 @@ function OpenChat({ id, onBack, onChanged }) {
           <span className={`avatar s-${details?.status}`}>{initial(name)}</span>
           <span className="who">
             <b>{name}</b>
-            <small>{t("inbox.siteChat")}</small>
+            <small>{APPS[details?.channel] || t("inbox.siteChat")}</small>
           </span>
           {details?.mode === "human" && (
             <button type="button" className="secondary small" onClick={backToBot}>{t("inbox.backToBot")}</button>
@@ -274,7 +279,7 @@ function OpenChat({ id, onBack, onChanged }) {
         <div className="side-who">
           <span className={`avatar big s-${details?.status}`}>{initial(name)}</span>
           <b>{name}</b>
-          <small>{t("inbox.siteChat")}</small>
+          <small>{APPS[details?.channel] || t("inbox.siteChat")}</small>
         </div>
 
         <label className="side-block">

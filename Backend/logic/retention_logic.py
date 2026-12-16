@@ -2,6 +2,7 @@ import logging
 import threading
 import time
 from utils.app_config import AppConfig
+from services.channel_service import daily_upkeep
 from utils.dal import DAL
 
 logger = logging.getLogger("nova")
@@ -47,6 +48,10 @@ def start_retention_job(every_hours=24):
                     logger.info("Deleted %s chats older than %s days", count, AppConfig.chat_retention_days)
             except Exception:
                 logger.exception("Could not delete old chats")
+            try:
+                daily_upkeep(dal)
+            except Exception:
+                logger.exception("Could not do the daily work of the channels")
             finally:
                 dal.close()
             time.sleep(every_hours * 3600)

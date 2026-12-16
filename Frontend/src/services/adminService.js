@@ -50,6 +50,19 @@ class AdminService {
     return (await api.put(`/admin/businesses/${id}/plan`, { plan, trial_days: trialDays })).data;
   }
 
+  // WhatsApp, connected by hand with the values of Meta's "Try it out" page
+  async getWhatsApp(id) {
+    return (await api.get(`/admin/businesses/${id}/whatsapp`)).data;
+  }
+
+  async setWhatsApp(id, values) {
+    return (await api.put(`/admin/businesses/${id}/whatsapp`, values)).data;
+  }
+
+  async deleteWhatsApp(id) {
+    await api.delete(`/admin/businesses/${id}/whatsapp`);
+  }
+
   async deleteBusiness(id) {
     await api.delete(`/admin/businesses/${id}`);
   }

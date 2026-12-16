@@ -6,8 +6,10 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 from logic.business_logic import BusinessLogic
+from logic.channel_logic import ChannelLogic, ChannelTakenError
 from logic.integrations_logic import IntegrationsLogic
 from services import google_calendar_service as google
+from services import meta_service as meta
 from services import webhook_service as webhook
 from utils.app_config import AppConfig
 from utils.auth import _secret, get_business_id
@@ -33,7 +35,28 @@ class WebhookModel(BaseModel):
 # GET /api/business/integrations - every integration: connected or not, account, the latest error
 @router.get("")
 def get_integrations(business_id=Depends(get_business_id), dal=Depends(get_dal)):
-    return IntegrationsLogic(dal).overview(business_id)
+    channels = ChannelLogic(dal).overview(business_id)
+    channels["instagram"]["available"] = meta.instagram_configured()
+    channels["whatsapp"]["available"] = meta.whatsapp_configured()
+    return {**IntegrationsLogic(dal).overview(business_id), **channels}
+
+
+def signed_state(business_id, purpose):
+    """Who goes to Google's / Instagram's page: it comes back with them, signed."""
+    return jwt.encode({
+        "business_id": business_id,
+        "purpose": purpose,
+        "exp": datetime.now(timezone.utc) + timedelta(minutes=STATE_MINUTES),
+    }, _secret(), algorithm="HS256")
+
+
+def state_business(state, purpose):
+    """The business id of a `state` we signed, or None if it is wrong or too old."""
+    try:
+        payload = jwt.decode(state, _secret(), algorithms=["HS256"])
+        return int(payload["business_id"]) if payload.get("purpose") == purpose else None
+    except (jwt.PyJWTError, KeyError, ValueError):
+        return None
 
 
 # ---------- Google Calendar ----------
@@ -43,16 +66,11 @@ def get_integrations(business_id=Depends(get_business_id), dal=Depends(get_dal))
 def start_google(business_id=Depends(get_business_id)):
     if not google.configured():
         raise HTTPException(status_code=503, detail="Google Calendar is not set up on this Nova server yet")
-    state = jwt.encode({
-        "business_id": business_id,
-        "purpose": "google-calendar",
-        "exp": datetime.now(timezone.utc) + timedelta(minutes=STATE_MINUTES),
-    }, _secret(), algorithm="HS256")
-    return {"url": google.auth_url(state)}
+    return {"url": google.auth_url(signed_state(business_id, "google-calendar"))}
 
 
-def back_to_dashboard(result, detail=None):
-    params = {"google": result}
+def back_to_dashboard(result, detail=None, service="google"):
+    params = {service: result}
     if detail:
         params["detail"] = detail[:200]
     return RedirectResponse(f"{AppConfig.frontend_url}/dashboard/integrations?{urlencode(params)}", status_code=303)
@@ -61,12 +79,8 @@ def back_to_dashboard(result, detail=None):
 # GET /api/integrations/google/callback?code=...&state=... - Google sends the owner here
 @public_router.get("/google/callback", include_in_schema=False)
 def google_callback(state: str = "", code: str = "", error: str = Query("", max_length=100), dal=Depends(get_dal)):
-    try:
-        payload = jwt.decode(state, _secret(), algorithms=["HS256"])
-        if payload.get("purpose") != "google-calendar":
-            raise jwt.PyJWTError()
-        business_id = int(payload["business_id"])
-    except (jwt.PyJWTError, KeyError, ValueError):
+    business_id = state_business(state, "google-calendar")
+    if not business_id:
         return back_to_dashboard("error", "The link is too old. Press Connect again.")
     if error or not code:
         return back_to_dashboard("cancelled")
@@ -91,6 +105,53 @@ def disconnect_google(business_id=Depends(get_business_id), dal=Depends(get_dal)
     token = IntegrationsLogic(dal).delete(business_id, "google_calendar")
     if token:
         google.revoke(token)
+
+
+# ---------- Instagram, WhatsApp ----------
+
+# POST /api/business/integrations/instagram/start - the Instagram page to open (the browser goes there)
+@router.post("/instagram/start")
+def start_instagram(business_id=Depends(get_business_id)):
+    if not meta.instagram_configured():
+        raise HTTPException(status_code=503, detail="Instagram is not set up on this Nova server yet")
+    return {"url": meta.instagram_auth_url(signed_state(business_id, "instagram"))}
+
+
+# GET /api/integrations/instagram/callback?code=...&state=... - Instagram sends the owner here
+@public_router.get("/instagram/callback", include_in_schema=False)
+def instagram_callback(state: str = "", code: str = "", error: str = Query("", max_length=100), dal=Depends(get_dal)):
+    business_id = state_business(state, "instagram")
+    if not business_id:
+        return back_to_dashboard("error", "The link is too old. Press Connect again.", "instagram")
+    if error or not code:
+        return back_to_dashboard("cancelled", None, "instagram")
+    business = BusinessLogic(dal).get_business(business_id)
+    if not business or not business["is_active"]:
+        return back_to_dashboard("error", "This business is not active", "instagram")
+    channels = ChannelLogic(dal)
+    try:
+        account, username, token, expires_at = meta.instagram_connect(code)
+        if channels.taken(business_id, "instagram", account):
+            raise ChannelTakenError()
+        meta.instagram_subscribe(account, token)
+        channels.save(business_id, "instagram", account, username, token, expires_at)
+    except ChannelTakenError:
+        return back_to_dashboard("error", "This account is already connected to another Nova business.", "instagram")
+    except meta.MetaError as err:
+        logger.error("Instagram connect of business %s failed: %s", business_id, err)
+        return back_to_dashboard("error", str(err), "instagram")
+    return back_to_dashboard("connected", None, "instagram")
+
+
+# DELETE /api/business/integrations/instagram, /whatsapp - the bot stops answering there
+@router.delete("/instagram", status_code=204)
+def disconnect_instagram(business_id=Depends(get_business_id), dal=Depends(get_dal)):
+    ChannelLogic(dal).delete(business_id, "instagram")
+
+
+@router.delete("/whatsapp", status_code=204)
+def disconnect_whatsapp(business_id=Depends(get_business_id), dal=Depends(get_dal)):
+    ChannelLogic(dal).delete(business_id, "whatsapp")
 
 
 # ---------- webhook (Make, Zapier, a CRM) ----------

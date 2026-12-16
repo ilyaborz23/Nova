@@ -70,6 +70,13 @@ class AppConfig:
     whatsapp_phone_number_id = os.getenv("WHATSAPP_PHONE_NUMBER_ID")
     whatsapp_api_version = os.getenv("WHATSAPP_API_VERSION", "v23.0")
 
+    # Customers' chats in WhatsApp and Instagram (a Meta app, see docs/CHANNELS.md). Without them the channels are off.
+    meta_app_secret = os.getenv("META_APP_SECRET")  # signs what Meta sends us
+    meta_verify_token = os.getenv("META_VERIFY_TOKEN")  # any random string, the same one is typed into Meta's webhook form
+    meta_api_version = os.getenv("META_API_VERSION", "v25.0")
+    instagram_app_id = os.getenv("INSTAGRAM_APP_ID")  # Instagram has its own id and secret inside the Meta app
+    instagram_app_secret = os.getenv("INSTAGRAM_APP_SECRET")
+
     # Google Calendar integration (an OAuth client from Google Cloud, see docs/GOOGLE_CALENDAR.md).
     # Without both, the "Connect Google Calendar" button is off.
     google_client_id = os.getenv("GOOGLE_CLIENT_ID")

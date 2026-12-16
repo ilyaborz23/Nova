@@ -15,6 +15,8 @@ from models.message_model import NewMessageModel
 from services.store_service import StoreError, fetch_catalog
 from services.notification_service import NotificationService, email_configured, whatsapp_configured
 from services.site_reader import SiteReadError
+from services.channel_service import ChannelService, ChannelWindowError
+from services.meta_service import MetaError
 from utils.app_config import AppConfig
 from utils.auth import get_business_id
 from utils.dal import get_dal
@@ -348,5 +350,15 @@ def release(conversation_id: str, business_id=Depends(get_business_id), dal=Depe
 def send_owner_message(conversation_id: str, message: NewMessageModel,
                        business_id=Depends(get_business_id), dal=Depends(get_dal)):
     logic = ChatLogic(dal)
-    get_own_conversation(business_id, conversation_id, logic)
-    return logic.add_owner_message(conversation_id, message.content.strip())
+    conversation = get_own_conversation(business_id, conversation_id, logic)
+    text = message.content.strip()
+    if conversation["channel"] != "site":
+        # Sent first: a message that did not reach the customer must not look sent
+        try:
+            ChannelService(dal).send_owner_message(business_id, conversation, text)
+        except ChannelWindowError:
+            raise HTTPException(status_code=409, detail="More than 24 hours passed since the customer's last message. "
+                                                        "Meta lets you answer only after they write again.")
+        except MetaError as err:
+            raise HTTPException(status_code=502, detail=str(err))
+    return logic.add_owner_message(conversation_id, text)

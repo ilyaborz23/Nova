@@ -4,6 +4,7 @@ from logic.business_logic import BusinessLogic
 from logic.chat_logic import ChatLogic
 from models.message_model import NewMessageModel
 from routes import public_routes
+from services.reply_service import LONG_CHAT_REPLY
 from services.notification_service import _html
 from utils.app_config import AppConfig
 
@@ -43,7 +44,7 @@ def test_long_chat_gets_a_fixed_reply_without_gemini(dal, business, chat, monkey
         ChatLogic(dal).add_message(chat, "user", f"message {i}")
     business = BusinessLogic(dal).get_business(business["id"])
     result = public_routes.send_message(business["slug"], chat, NewMessageModel(content="hello"), dal)
-    assert result["assistant_message"]["content"] == public_routes.LONG_CHAT_REPLY[business["widget_language"]]
+    assert result["assistant_message"]["content"] == LONG_CHAT_REPLY[business["widget_language"]]
 
 
 def test_conversations_come_in_pages(dal, business):

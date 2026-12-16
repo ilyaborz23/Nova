@@ -131,6 +131,10 @@ CREATE TABLE `document_chunks` (
 CREATE TABLE `conversations` (
   `id` char(36) NOT NULL,
   `business_id` int NOT NULL,
+  -- Where the customer writes, their id there (a WhatsApp number, an Instagram id) and their name there
+  `channel` enum('site','whatsapp','instagram') NOT NULL DEFAULT 'site',
+  `channel_user` varchar(100) DEFAULT NULL,
+  `channel_name` varchar(100) DEFAULT NULL,
   `title` varchar(100) NOT NULL DEFAULT 'New chat',
   `mode` enum('bot','human') NOT NULL DEFAULT 'bot',
   `needs_human` tinyint(1) NOT NULL DEFAULT 0,
@@ -142,6 +146,7 @@ CREATE TABLE `conversations` (
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   KEY `idx_conversations_business` (`business_id`, `created_at`),
+  KEY `idx_conversations_channel` (`business_id`, `channel`, `channel_user`),
   CONSTRAINT `fk_conversations_business` FOREIGN KEY (`business_id`) REFERENCES `businesses` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -245,6 +250,32 @@ CREATE TABLE `integrations` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_integrations_business_provider` (`business_id`, `provider`),
   CONSTRAINT `fk_integrations_business` FOREIGN KEY (`business_id`) REFERENCES `businesses` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- A business's WhatsApp number (external_id = phone number id) or Instagram account. `secret` = the token (encrypted).
+CREATE TABLE `channels` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `business_id` int NOT NULL,
+  `channel` enum('whatsapp','instagram') NOT NULL,
+  `external_id` varchar(64) NOT NULL,
+  `account` varchar(150) DEFAULT NULL,
+  `secret` text NOT NULL,
+  `token_expires_at` datetime DEFAULT NULL,
+  `last_error` varchar(500) DEFAULT NULL,
+  `last_error_at` datetime DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_channels_business` (`business_id`, `channel`),
+  UNIQUE KEY `uq_channels_external` (`channel`, `external_id`),
+  CONSTRAINT `fk_channels_business` FOREIGN KEY (`business_id`) REFERENCES `businesses` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Ids of messages already handled: Meta may send the same one twice
+CREATE TABLE `channel_messages` (
+  `message_id` varchar(255) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`message_id`),
+  KEY `idx_channel_messages_created` (`created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- "Learn from your website": Nova reads the business's site and fills in its settings and knowledge base.

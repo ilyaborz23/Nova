@@ -7,6 +7,7 @@ import { formatTime } from "../../services/businessService";
 const ADMIN_LOCALE = "en-GB"; // the admin panel is in English
 import { ActivityChart } from "./charts";
 import { METRICS } from "./metrics";
+import WhatsAppForm from "./WhatsAppForm";
 
 const LANGUAGES = { en: "English", he: "Hebrew", ru: "Russian" };
 const ROLE_NAMES = { user: "Customer", assistant: "Bot", owner: "Team" };
@@ -178,6 +179,8 @@ export default function BusinessDrawer({ businessId, onClose, onToggleActive, on
               </form>
               <small className="muted">Empty = the plan's limit. Saving also lets the owner be emailed again this month.</small>
             </section>
+
+            <WhatsAppForm businessId={businessId} />
 
             <section>
               <h3>Settings</h3>

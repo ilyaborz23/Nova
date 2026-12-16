@@ -2,6 +2,8 @@ from typing import Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from logic.admin_logic import AdminLogic
+from logic.channel_logic import ChannelLogic, ChannelTakenError
+from services import meta_service as meta
 from utils.auth import get_admin_id
 from utils.dal import get_dal
 
@@ -28,6 +30,13 @@ class PlanModel(BaseModel):
     """Body of PUT /api/admin/businesses/{id}/plan. trial_days: omit = keep the trial, 0 = end it, N = N days."""
     plan: Literal["social", "start", "business", "shop"]
     trial_days: Optional[int] = Field(default=None, ge=0, le=365)
+
+
+class WhatsAppModel(BaseModel):
+    """Body of PUT /api/admin/businesses/{id}/whatsapp: the values of Meta's "Try it out" page."""
+    phone_number_id: str = Field(pattern=r"^[0-9]{5,30}$")
+    account_id: str = Field(pattern=r"^[0-9]{5,30}$")
+    token: str = Field(min_length=20, max_length=1000, pattern=r"^[A-Za-z0-9_|.-]+$")
 
 
 def get_other_business(business_id, logic):
@@ -131,6 +140,35 @@ def set_free(business_id: int, body: FreeModel, admin_id=Depends(get_admin_id), 
         raise HTTPException(status_code=404, detail="Business not found")
     logic.set_free(business_id, body.is_free)
     return logic.get_business_details(business_id)
+
+
+# GET /api/admin/businesses/{id}/whatsapp - connected or not, the number, the latest error
+@router.get("/businesses/{business_id}/whatsapp")
+def get_whatsapp(business_id: int, admin_id=Depends(get_admin_id), dal=Depends(get_dal)):
+    return ChannelLogic(dal).overview(business_id)["whatsapp"]
+
+
+# PUT /api/admin/businesses/{id}/whatsapp - connects a number by hand (until owners can do it in Meta's own window)
+@router.put("/businesses/{business_id}/whatsapp")
+def set_whatsapp(business_id: int, body: WhatsAppModel, admin_id=Depends(get_admin_id), dal=Depends(get_dal)):
+    if not AdminLogic(dal).get_business(business_id):
+        raise HTTPException(status_code=404, detail="Business not found")
+    logic = ChannelLogic(dal)
+    try:
+        if logic.taken(business_id, "whatsapp", body.phone_number_id):
+            raise ChannelTakenError()
+        number = meta.whatsapp_connect(body.phone_number_id, body.account_id, body.token)
+        logic.save(business_id, "whatsapp", body.phone_number_id, number, body.token)
+    except ChannelTakenError:
+        raise HTTPException(status_code=409, detail="This number is already connected to another business")
+    except meta.MetaError as err:
+        raise HTTPException(status_code=400, detail=str(err))
+    return logic.overview(business_id)["whatsapp"]
+
+
+@router.delete("/businesses/{business_id}/whatsapp", status_code=204)
+def delete_whatsapp(business_id: int, admin_id=Depends(get_admin_id), dal=Depends(get_dal)):
+    ChannelLogic(dal).delete(business_id, "whatsapp")
 
 
 # DELETE /api/admin/businesses/{id} - the owner, the business and all its data
