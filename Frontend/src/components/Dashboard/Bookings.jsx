@@ -13,16 +13,6 @@ export default function Bookings() {
     businessService.getBookings().then(setBookings).catch((err) => setError(getErrorMessage(err)));
   }, []);
 
-  async function setStatus(booking, status) {
-    setError("");
-    try {
-      await businessService.setBookingStatus(booking.id, status);
-      setBookings((prev) => prev.map((b) => (b.id === booking.id ? { ...b, status } : b)));
-    } catch (err) {
-      setError(getErrorMessage(err));
-    }
-  }
-
   return (
     <>
       <h1>{t("bookings.title")}</h1>
@@ -49,12 +39,7 @@ export default function Bookings() {
                 <td data-label={t("bookings.customer")}><span>{b.name}<br /><a href={`tel:${b.phone}`} dir="ltr">{b.phone}</a></span></td>
                 <td data-label={t("bookings.note")}>{b.note}</td>
                 <td data-label={t("bookings.status")}>
-                  <select value={b.status} onChange={(e) => setStatus(b, e.target.value)}
-                          className={`status ${b.status}`}>
-                    {b.status === "new" && <option value="new">{t("bookings.new")}</option>}
-                    <option value="confirmed">{t("bookings.confirmed")}</option>
-                    <option value="cancelled">{t("bookings.cancelled")}</option>
-                  </select>
+                  <span className={`badge ${b.status === "confirmed" ? "on" : ""}`}>{t(`bookings.${b.status}`)}</span>
                 </td>
                 <td className="actions">
                   {b.conversation_id && <Link to={`/dashboard/conversations?open=${b.conversation_id}`}>{t("dash.chat")}</Link>}

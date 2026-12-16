@@ -7,7 +7,10 @@ don't get the business dashboard). The script sets the name, texts, quick-reply 
 address "nova", the Nova logo as the chat icon (examples/nova/nova-avatar.png), and uploads
 examples/nova/nova-knowledge.md to its knowledge base.
 Leads from Nova's site then arrive at that account (dashboard + its notification email).
-Run it again after editing the knowledge file: the old document is replaced.
+After editing the knowledge file, replace only that document (the name, texts and look stay as they are):
+
+    python setup_nova_chat.py --knowledge
+
 Then set VITE_NOVA_CHAT_SLUG=<the printed address> in Frontend/.env and restart the frontend.
 """
 import sys
@@ -45,10 +48,35 @@ SETTINGS = {
 }
 
 
+def replace_knowledge(dal, business_id):
+    knowledge = KnowledgeLogic(dal)
+    old = dal.get_table("SELECT id FROM documents WHERE business_id = %s AND filename = %s",
+                        (business_id, DOCUMENT_NAME))
+    knowledge.add_document(business_id, DOCUMENT_NAME, KNOWLEDGE_FILE.read_bytes())
+    for row in old:
+        knowledge.delete_document(business_id, row["id"])
+    return len(old)
+
+
+def only_knowledge():
+    dal = DAL()
+    try:
+        business = BusinessLogic(dal).get_by_slug("nova")
+        if not business:
+            sys.exit('There is no business with the address "nova".')
+        replaced = replace_knowledge(dal, business["id"])
+        print(f"Done. {DOCUMENT_NAME} is uploaded, old copies removed: {replaced}.")
+    finally:
+        dal.close()
+
+
 def main():
     if len(sys.argv) != 2:
         print(__doc__)
         sys.exit(1)
+    if sys.argv[1] == "--knowledge":
+        only_knowledge()
+        return
     email = sys.argv[1].lower()
     dal = DAL()
     try:
@@ -71,12 +99,7 @@ def main():
 
         logic.set_avatar(business_id, AVATAR_FILE.read_bytes(), "image/png")
 
-        knowledge = KnowledgeLogic(dal)
-        old = dal.get_table("SELECT id FROM documents WHERE business_id = %s AND filename = %s",
-                            (business_id, DOCUMENT_NAME))
-        knowledge.add_document(business_id, DOCUMENT_NAME, KNOWLEDGE_FILE.read_bytes())
-        for row in old:
-            knowledge.delete_document(business_id, row["id"])
+        replace_knowledge(dal, business_id)
 
         print(f'Done. The Nova chat: /chat/{business["slug"]}')
         print(f'Now set in Frontend/.env:  VITE_NOVA_CHAT_SLUG={business["slug"]}   and restart the frontend.')

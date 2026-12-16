@@ -18,7 +18,10 @@ export default function Overview() {
       businessService.getDocuments(),
       businessService.getUsage(),
     ])
-      .then(([bookings, leads, documents, usage]) => setData({ bookings, leads, documents, usage }))
+      .then(([bookings, leads, documents, usage]) => setData({
+        upcoming: bookings.filter((b) => b.status !== "cancelled" && new Date(b.starts_at) > new Date()).length,
+        leads, documents, usage,
+      }))
       .catch((err) => setError(getErrorMessage(err)));
   }, []);
 
@@ -26,7 +29,7 @@ export default function Overview() {
   if (!data) return <p className="muted">{t("dash.loading")}</p>;
 
   const stats = [
-    { label: t("overview.newBookings"), value: data.bookings.filter((b) => b.status === "new").length, to: "bookings" },
+    { label: t("overview.bookings"), value: data.upcoming, to: "bookings" },
     { label: t("overview.leads"), value: data.leads.length, to: "leads" },
     { label: t("overview.conversations"), value: data.usage.total_conversations, to: "conversations" },
     { label: t("overview.documents"), value: data.documents.length, to: "knowledge" },

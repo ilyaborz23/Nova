@@ -27,6 +27,14 @@ def whatsapp_configured():
     return bool(AppConfig.meta_app_secret and AppConfig.meta_verify_token)
 
 
+def whatsapp_signup():
+    """What the dashboard needs to open Meta's window, or None: then only a Nova admin connects numbers."""
+    if not whatsapp_configured() or not AppConfig.meta_app_id or not AppConfig.meta_signup_config_id:
+        return None
+    return {"app_id": AppConfig.meta_app_id, "config_id": AppConfig.meta_signup_config_id,
+            "version": AppConfig.meta_api_version}
+
+
 def _request(url, token=None, body=None, form=None):
     """GET, or POST when there is a JSON `body` or a `form`. Returns the JSON answer, raises MetaError."""
     headers = {"Accept": "application/json"}
@@ -72,6 +80,15 @@ def _whatsapp_items(entry):
     for change in entry.get("changes") or []:
         value = change.get("value") or {}
         account = (value.get("metadata") or {}).get("phone_number_id")
+        if change.get("field") == "smb_message_echoes" and account:
+            # The owner answered in the WhatsApp Business app on their phone
+            for m in value.get("message_echoes") or []:
+                user, kind = m.get("to") or m.get("to_user_id"), m.get("type")
+                if user and m.get("id") and kind not in ("reaction", "system", "unsupported", "revoke", "edit"):
+                    content = m.get(kind) if isinstance(m.get(kind), dict) else {}
+                    text = content.get("body") or content.get("caption")
+                    yield _item("echo", "whatsapp", account, user, m["id"], text, None if text else kind)
+            continue
         if change.get("field") != "messages" or not account:
             continue
         names = {}
@@ -224,6 +241,43 @@ def whatsapp_connect(phone_number_id, account_id, token):
     number = _request(f"{WHATSAPP_API}/{version}/{phone_number_id}?fields=display_phone_number", token)
     _request(f"{WHATSAPP_API}/{version}/{account_id}/subscribed_apps", token, {})
     return number.get("display_phone_number") or phone_number_id
+
+
+def _signup_pin(phone_number_id):
+    """The number's two-step PIN at Meta. Always the same for a number, so it can be connected again later."""
+    digest = hmac.new((AppConfig.totp_encryption_key or "").encode(), f"whatsapp-pin-{phone_number_id}".encode(),
+                      hashlib.sha256).hexdigest()
+    return f"{int(digest, 16) % 1_000_000:06d}"
+
+
+def whatsapp_signup_token(code):
+    """The code from Meta's window (good for 5 minutes) -> (the business's token, when it ends or None)."""
+    answer = _request(f"{WHATSAPP_API}/{AppConfig.meta_api_version}/oauth/access_token?" + urllib.parse.urlencode({
+        "client_id": AppConfig.meta_app_id, "client_secret": AppConfig.meta_app_secret, "code": code}))
+    if not answer.get("access_token"):
+        raise MetaError("Meta gave no access. Connect again.")
+    return answer["access_token"], _expires(answer) if answer.get("expires_in") else None
+
+
+def whatsapp_signup_number(account_id, phone_number_id, token):
+    """(phone number id, the number as people write it). Asked with the owner's own token, so nobody can
+    connect a number that is not theirs. `phone_number_id` may be missing: then the account's only number."""
+    numbers = _request(f"{WHATSAPP_API}/{AppConfig.meta_api_version}/{account_id}/phone_numbers"
+                       "?fields=id,display_phone_number&limit=100", token).get("data") or []
+    found = [n for n in numbers if n["id"] == phone_number_id] if phone_number_id else numbers
+    if len(found) != 1:
+        raise MetaError("Meta did not say which number to connect. Connect again and choose one number.")
+    return found[0]["id"], found[0].get("display_phone_number") or found[0]["id"]
+
+
+def whatsapp_signup_finish(account_id, phone_number_id, token, in_phone_app):
+    """Meta sends the number's messages to Nova from now on. A number that stays in the WhatsApp Business app
+    is registered already."""
+    version = AppConfig.meta_api_version
+    if not in_phone_app:
+        _request(f"{WHATSAPP_API}/{version}/{phone_number_id}/register", token,
+                 {"messaging_product": "whatsapp", "pin": _signup_pin(phone_number_id)})
+    _request(f"{WHATSAPP_API}/{version}/{account_id}/subscribed_apps", token, {})
 
 
 def instagram_redirect_uri():

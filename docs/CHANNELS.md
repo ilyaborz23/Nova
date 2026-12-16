@@ -25,6 +25,25 @@ paste the Phone Number ID, the Messaging account ID and the token. The test numb
 recipients added on Meta's page, and the token of that page is temporary. For a real number create a permanent token:
 Business settings → System users → Generate token, with `whatsapp_business_messaging` and `whatsapp_business_management`.
 
+### Owners connect their own number (Embedded Signup)
+
+With `META_APP_ID` (App settings → Basic → App ID) and `META_SIGNUP_CONFIG_ID` set, Dashboard → Integrations shows
+**Connect WhatsApp**: Meta's window opens, the owner logs in and chooses the number, Nova does the rest. Set it up once:
+
+1. **Facebook Login for Business → Settings → Client OAuth settings**: Client OAuth login, Web OAuth login, Enforce
+   HTTPS, Embedded Browser OAuth login, Strict Mode and **Login with the JavaScript SDK** = Yes. Add
+   `https://www.novachat.co.il/` to **Allowed domains** and to **Valid OAuth redirect URIs**.
+2. **Facebook Login for Business → Configurations → Create configuration**: login variation *WhatsApp Embedded Signup*,
+   permissions `whatsapp_business_management` and `whatsapp_business_messaging`. If it offers a token that never
+   expires, take it: a 60-day one means owners must connect again (the page warns them 14 days before).
+   The configuration's ID is `META_SIGNUP_CONFIG_ID`.
+3. Webhook fields: **messages**, **account_update** and **smb_message_echoes** (the owner's answers from the
+   WhatsApp Business app on the phone: the assistant then stays silent in that chat).
+4. Before App Review only people with a role in the Meta app can use the window. Clients need Business
+   verification and Advanced access to both permissions.
+
+Each client pays Meta for their own number (WhatsApp Manager → Overview → Add payment method).
+
 ## Instagram
 
 Add the redirect address `https://<your API address>/api/integrations/instagram/callback` in the Instagram login

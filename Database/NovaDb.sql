@@ -237,11 +237,12 @@ CREATE TABLE `products` (
 -- A business's connections to other systems.
 -- google_calendar: `account` = the Google email, `secret` = the refresh token (encrypted with TOTP_ENCRYPTION_KEY).
 -- webhook: `account` = the URL that gets new leads and bookings, `secret` = the signing key (encrypted).
+-- availability: `account` = the URL Nova asks for the CRM's busy times, `secret` = the signing key (encrypted).
 -- `last_error`: the latest failure, shown to the owner on the Integrations page.
 CREATE TABLE `integrations` (
   `id` int NOT NULL AUTO_INCREMENT,
   `business_id` int NOT NULL,
-  `provider` enum('google_calendar','webhook') NOT NULL,
+  `provider` enum('google_calendar','webhook','availability') NOT NULL,
   `account` varchar(500) DEFAULT NULL,
   `secret` text,
   `last_error` varchar(500) DEFAULT NULL,

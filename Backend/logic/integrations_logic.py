@@ -1,6 +1,7 @@
 import logging
 from services import google_calendar_service as google
 from services import webhook_service as webhook
+from services.crm_slots_service import CrmSlots
 from services.google_calendar_service import CalendarError, GoogleCalendar
 from utils.secret_box import decrypt, encrypt
 
@@ -24,7 +25,7 @@ class IntegrationsLogic:
     def overview(self, business_id):
         """What the Integrations page shows."""
         result = {}
-        for provider in ("google_calendar", "webhook"):
+        for provider in ("google_calendar", "webhook", "availability"):
             row = self._row(business_id, provider)
             result[provider] = {
                 "connected": bool(row),
@@ -34,10 +35,11 @@ class IntegrationsLogic:
                 "connected_at": row["created_at"] if row else None,
             }
         result["google_calendar"]["available"] = google.configured()
-        result["webhook"]["available"] = True
-        hook = result["webhook"]
-        if hook["connected"]:
-            hook["secret"] = self.webhook(business_id)[1]  # the owner pastes it into their receiver to check signatures
+        for provider in ("webhook", "availability"):
+            hook = result[provider]
+            hook["available"] = True
+            if hook["connected"]:  # the owner pastes the key into their receiver to check signatures
+                hook["secret"] = self.webhook(business_id, provider)[1]
         return result
 
     def save(self, business_id, provider, account, secret):
@@ -88,11 +90,39 @@ class IntegrationsLogic:
             self.record_result(business["id"], "google_calendar", err)
             return None
 
-    def calendar_failed(self, business_id, err):
-        """Google did not answer: the bot books nothing (the customer is saved as a lead), the owner sees the error.
+    def crm_slots(self, business):
+        """The busy times of the owner's CRM, or None if it is not connected."""
+        try:
+            hook = self.webhook(business["id"], "availability")
+        except RuntimeError as err:
+            self.record_result(business["id"], "availability", err)
+            return None
+        return CrmSlots(business, *hook) if hook else None
+
+    def busy_sources(self, business):
+        """Everything outside Nova that knows the owner's busy times: [(provider, source with .busy(start, end))]"""
+        sources = [("google_calendar", self.calendar(business)), ("availability", self.crm_slots(business))]
+        return [(provider, source) for provider, source in sources if source]
+
+    def busy_periods(self, business, sources, start, end):
+        """The busy periods of all `sources` together. If one does not answer, the owner sees why on the Integrations
+        page and CalendarError goes on: nothing may be booked blind."""
+        periods = []
+        for provider, source in sources:
+            try:
+                periods += source.busy(start, end)
+            except CalendarError as err:
+                self.calendar_failed(business["id"], err, provider)
+                raise
+            if provider == "availability":
+                self.record_result(business["id"], provider)
+        return periods
+
+    def calendar_failed(self, business_id, err, provider="google_calendar"):
+        """Google (or the CRM) did not answer: the bot books nothing (the customer is saved as a lead), the owner sees the error.
         (CalendarDisconnected: the owner took the access away in Google and must connect again.)"""
-        logger.error("Google Calendar of business %s: %s", business_id, err)
-        self.record_result(business_id, "google_calendar", err)
+        logger.error("%s of business %s: %s", provider, business_id, err)
+        self.record_result(business_id, provider, err)
 
     def cancel_calendar_event(self, business, booking_id):
         """The owner cancelled a booking: remove its event from Google Calendar too."""
@@ -113,9 +143,9 @@ class IntegrationsLogic:
 
     # ---------- webhook ----------
 
-    def webhook(self, business_id):
-        """(url, signing secret) or None."""
-        row = self._row(business_id, "webhook")
+    def webhook(self, business_id, provider="webhook"):
+        """(url, signing secret) or None. provider="availability": the address that tells the CRM's busy times."""
+        row = self._row(business_id, provider)
         if not row:
             return None
         return row["account"], decrypt(row["secret"])
@@ -126,6 +156,10 @@ class IntegrationsLogic:
         """A new lead / booking / request for a person: email the owner and send it to the webhook.
         Never raises: the customer's chat must go on whatever happens here."""
         notifier.notify(business, event, conversation_id, **data)
+        self.send_webhook(business, event, conversation_id, **data)
+
+    def send_webhook(self, business, event, conversation_id, **data):
+        """Only to the CRM, without an email to the owner. Never raises."""
         try:
             hook = self.webhook(business["id"])
             if hook:

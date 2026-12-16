@@ -4,10 +4,12 @@ import hmac
 import json
 import uuid
 import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from app import app
 from logic.channel_logic import ChannelLogic, ChannelTakenError
 from logic.chat_logic import ChatLogic
+from routes.integrations_routes import WhatsAppSignupModel, connect_whatsapp
 from services import channel_service, meta_service as meta
 from services.channel_service import ChannelService, ChannelWindowError
 from services.notification_service import NotificationService
@@ -239,6 +241,57 @@ def test_buttons_as_each_app_takes_them(monkeypatch):
     assert [b["reply"]["title"] for b in buttons["interactive"]["action"]["buttons"]] == ["Today", "Tomorrow"]
     assert rows["interactive"]["type"] == "list" and len(rows["interactive"]["action"]["sections"][0]["rows"]) == 4
     assert [q["title"] for q in instagram["message"]["quick_replies"]] == ["Today", "Tomorrow"]
+
+
+@pytest.fixture
+def signup(monkeypatch):
+    """Meta's side of Embedded Signup: records the requests. The owner's account has one number, "555"."""
+    for name in ("meta_app_id", "meta_app_secret", "meta_verify_token", "meta_signup_config_id"):
+        monkeypatch.setattr(AppConfig, name, "x")
+    calls = []
+
+    def request(url, token=None, body=None, form=None):
+        calls.append((url.split("/v25.0/")[1].split("?")[0], token, body))
+        if "oauth/access_token" in url:
+            return {"access_token": "owner-token"}
+        return {"data": [{"id": signup_number, "display_phone_number": "+972 50-123"}]} if "/phone_numbers" in url else {}
+    signup_number = str(uuid.uuid4().int)[:15]
+    monkeypatch.setattr(AppConfig, "meta_api_version", "v25.0")
+    monkeypatch.setattr(meta, "_request", request)
+    calls.append(signup_number)
+    return calls
+
+
+def signup_body(**values):
+    return WhatsAppSignupModel(code="code-from-meta", account_id="99999", **values)
+
+
+def test_the_owner_connects_their_own_number(dal, business, signup):
+    number = signup.pop(0)
+    assert connect_whatsapp(signup_body(phone_number_id=number), business["id"], dal) == {"account": "+972 50-123"}
+    assert [c[0] for c in signup] == ["oauth/access_token", "99999/phone_numbers", f"{number}/register", "99999/subscribed_apps"]
+    assert all(c[1] == "owner-token" for c in signup[1:]) and len(signup[2][2]["pin"]) == 6
+    assert ChannelLogic(dal).find("whatsapp", number)["business_id"] == business["id"]
+
+
+def test_a_number_of_the_phone_app_is_not_registered_again(dal, business, signup):
+    number = signup.pop(0)
+    connect_whatsapp(signup_body(in_phone_app=True), business["id"], dal)
+    assert not any("register" in c[0] for c in signup) and ChannelLogic(dal).find("whatsapp", number)
+
+
+def test_a_number_of_someone_else_is_refused(dal, business, signup):
+    signup.pop(0)
+    with pytest.raises(HTTPException) as err:
+        connect_whatsapp(signup_body(phone_number_id="1234567"), business["id"], dal)
+    assert err.value.status_code == 400 and not ChannelLogic(dal).overview(business["id"])["whatsapp"]["connected"]
+
+
+def test_an_answer_from_the_whatsapp_business_app(account):
+    items = meta.parse_webhook({"object": "whatsapp_business_account", "entry": [{"id": "1", "changes": [{
+        "field": "smb_message_echoes", "value": {"metadata": {"phone_number_id": account}, "message_echoes": [
+            {"from": "1", "to": USER, "id": "m1", "type": "text", "text": {"body": "I am here"}}]}}]}]})
+    assert [(i["kind"], i["account"], i["user"], i["text"]) for i in items] == [("echo", account, USER, "I am here")]
 
 
 def test_long_answers_stay_text():

@@ -74,6 +74,10 @@ class AppConfig:
     meta_app_secret = os.getenv("META_APP_SECRET")  # signs what Meta sends us
     meta_verify_token = os.getenv("META_VERIFY_TOKEN")  # any random string, the same one is typed into Meta's webhook form
     meta_api_version = os.getenv("META_API_VERSION", "v25.0")
+    # Owners connect their own WhatsApp number in Meta's window (Embedded Signup): the app's id and the id of a
+    # "Facebook Login for Business" configuration. Without both, only a Nova admin can connect a number.
+    meta_app_id = os.getenv("META_APP_ID")
+    meta_signup_config_id = os.getenv("META_SIGNUP_CONFIG_ID")
     instagram_app_id = os.getenv("INSTAGRAM_APP_ID")  # Instagram has its own id and secret inside the Meta app
     instagram_app_secret = os.getenv("INSTAGRAM_APP_SECRET")
 

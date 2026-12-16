@@ -500,11 +500,15 @@ class AssistantService:
         link = f"{AppConfig.frontend_url}/dashboard/conversations?open={conversation_id}"
         calendar_cache = []
 
-        def calendar():
-            """The owner's Google calendar (looked up once, only when a tool needs it), or None."""
+        def busy_sources():
+            """The owner's Google calendar and CRM, those connected (looked up once, only when a tool needs them)."""
             if not calendar_cache:
-                calendar_cache.append(self.integrations.calendar(business))
+                calendar_cache.append(self.integrations.busy_sources(business))
             return calendar_cache[0]
+
+        def calendar():
+            """The owner's Google calendar, or None."""
+            return dict(busy_sources()).get("google_calendar")
 
         def emit(event, **data):
             self.integrations.emit(business, event, conversation_id, self.notifier, **data)
@@ -517,17 +521,14 @@ class AssistantService:
             if day < now.date():
                 return {"ok": False, "error": "That day has already passed."}
             start = datetime.combine(day, datetime.min.time())
-            # Nova's own bookings, plus the owner's calendar when it is connected. Both count:
+            # Nova's own bookings, plus the owner's calendar and CRM when they are connected. All count:
             # a booking whose calendar event could not be created is still taken.
             periods = set(self.actions.bookings_on(business_id, day))
             calendar_down = False
-            cal = calendar()
-            if cal:
-                try:
-                    periods.update(cal.busy(start, start + timedelta(days=1)))
-                except CalendarError as err:
-                    self.integrations.calendar_failed(business_id, err)
-                    calendar_down = True
+            try:
+                periods.update(self.integrations.busy_periods(business, busy_sources(), start, start + timedelta(days=1)))
+            except CalendarError:
+                calendar_down = True
             busy = [f"{s:%H:%M}-{e:%H:%M}" for s, e in sorted(periods)]
             days = booking_hours(business)
             if days and not hours_on(days, day):
@@ -602,26 +603,26 @@ class AssistantService:
                             "Only if they asked to move it, call again with change_existing=true; only if they asked "
                             "for one more appointment, call again with another_appointment=true."}
 
-            # Free means: no Nova booking overlaps it, and the owner's calendar (if connected) is free.
-            # The calendar is asked inside ActionsLogic.book's lock. If Google does not answer, Nova does not
+            # Free means: no Nova booking overlaps it, and the owner's calendar and CRM (if connected) are free.
+            # They are asked inside ActionsLogic.book's lock. If one does not answer, Nova does not
             # book blind (the time may be taken there): the customer becomes a lead and the team calls back.
             cal = calendar()
 
             def busy_in_calendar():
                 # The event of the booking being moved is the customer's own: it does not make the time busy
                 own = (moving["starts_at"], moving["ends_at"]) if moving else None
-                return any(s < ends_at and e > starts_at and (s, e) != own for s, e in cal.busy(starts_at, ends_at))
+                return any(s < ends_at and e > starts_at and (s, e) != own
+                           for s, e in self.integrations.busy_periods(business, busy_sources(), starts_at, ends_at))
 
             try:
                 booking_id, is_new = self.actions.book(business_id, conversation_id, name, phone, service,
                                                        starts_at, ends_at, note,
-                                                       busy_elsewhere=busy_in_calendar if cal else None,
+                                                       busy_elsewhere=busy_in_calendar if busy_sources() else None,
                                                        moving_booking_id=moving["id"] if moving else None)
             except SlotTakenError:
                 return {"ok": False, "error": "This time is already booked. "
                                               "Call check_availability and offer the customer a free time."}
-            except CalendarError as err:
-                self.integrations.calendar_failed(business_id, err)
+            except CalendarError:
                 wanted = f"Wanted to book: {service}, {starts_at:%Y-%m-%d %H:%M}" + (f". {note}" if note else "")
                 _, lead_is_new = self.actions.save_lead(business_id, conversation_id, name, phone, wanted[:500])
                 if lead_is_new:
@@ -644,6 +645,9 @@ class AssistantService:
             if is_new and moving:  # moved: the old time is free again, in Nova and in the calendar
                 self.actions.set_booking_status(business_id, moving["id"], "cancelled")
                 self.integrations.cancel_calendar_event(business, moving["id"])
+                self.integrations.send_webhook(business, "booking_cancelled", conversation_id, booking_id=moving["id"],
+                                               name=name, phone=phone, service=moving["service"],
+                                               starts_at=moving["starts_at"], reason="moved")
             if is_new:
                 emit("booking", booking_id=booking_id, name=name, phone=phone, service=service,
                      starts_at=starts_at, duration_minutes=duration, note=note,

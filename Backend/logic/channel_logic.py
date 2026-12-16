@@ -21,7 +21,7 @@ class ChannelLogic:
     def overview(self, business_id):
         """{"whatsapp": {"connected", "account", "last_error", ...}, "instagram": {...}}"""
         rows = {r["channel"]: r for r in self.dal.get_table(
-            "SELECT channel, account, last_error, last_error_at, created_at FROM channels WHERE business_id = %s",
+            "SELECT channel, account, token_expires_at, last_error, last_error_at, created_at FROM channels WHERE business_id = %s",
             (business_id,))}
         return {c: {
             "connected": c in rows,
@@ -29,6 +29,8 @@ class ChannelLogic:
             "last_error": rows.get(c, {}).get("last_error"),
             "last_error_at": rows.get(c, {}).get("last_error_at"),
             "connected_at": rows.get(c, {}).get("created_at"),
+            # Instagram's is renewed by itself; a WhatsApp one that ends must be connected again
+            "expires_at": rows.get(c, {}).get("token_expires_at"),
         } for c in self.CHANNELS}
 
     def taken(self, business_id, channel, external_id):

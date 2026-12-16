@@ -43,7 +43,9 @@ The free trial needs no credit card.
 ## What the owner gets in the dashboard
 - New bookings (confirmed at once, the owner only gets a message), leads to call back, and every conversation, word for word.
 - Email notifications about new leads, bookings and customers who ask for a person.
-- Integrations: Google Calendar, and any CRM through a webhook (directly or with Make / Zapier).
+- Integrations: Google Calendar, and any CRM through a webhook (directly or with Make / Zapier). The assistant can
+  also check the free times in the CRM before it books (through Make, or the CRM's developer).
+- Cancelling a booking in its chat in the dashboard: the customer gets a message about it in the same chat.
 - The chat's look: the business's logo, colors, assistant name, greeting, quick-reply buttons and a
   main button (for example "Book now"), light or dark.
 - A knowledge base: upload a price list, FAQ or rules (PDF or text), or read the website again.

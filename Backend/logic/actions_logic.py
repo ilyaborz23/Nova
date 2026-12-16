@@ -101,6 +101,16 @@ class ActionsLogic:
             (business_id,),
         )
 
+    def get_booking(self, business_id, booking_id):
+        return self.dal.get_scalar(
+            "SELECT id, conversation_id, name, phone, service, starts_at, status FROM bookings "
+            "WHERE id = %s AND business_id = %s", (booking_id, business_id))
+
+    def cancel_booking(self, business_id, booking_id):
+        """True only for the call that cancelled it: the customer must not be told twice."""
+        return self.dal.execute("UPDATE bookings SET status = 'cancelled' WHERE id = %s AND business_id = %s "
+                                "AND status != 'cancelled'", (booking_id, business_id)) > 0
+
     def set_booking_status(self, business_id, booking_id, status):
         """True if the booking exists in this business."""
         exists = self.dal.get_scalar(

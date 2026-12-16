@@ -18,7 +18,8 @@ logger = logging.getLogger("nova.webhook")
 _executor = ThreadPoolExecutor(max_workers=4, thread_name_prefix="webhook")
 _hourly = RateLimiter(120, window=3600)
 
-EVENT_NAMES = {"lead": "lead.created", "booking": "booking.created", "handoff": "handoff.requested"}
+EVENT_NAMES = {"lead": "lead.created", "booking": "booking.created", "handoff": "handoff.requested",
+               "booking_cancelled": "booking.cancelled", "availability": "availability.check"}
 
 
 class WebhookError(Exception):
@@ -63,8 +64,9 @@ def signature(secret, body):
     return "sha256=" + hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
 
 
-def send(url, secret, event, payload):
-    """POSTs the JSON payload, signed. Raises WebhookError if the receiver did not answer 2xx."""
+def send(url, secret, event, payload, max_answer=1024):
+    """POSTs the JSON payload, signed. Returns the answer's first `max_answer` bytes.
+    Raises WebhookError if the receiver did not answer 2xx."""
     url = check_url(url)
     _check_public_host(urllib.parse.urlsplit(url).hostname)
     body = json.dumps(payload, ensure_ascii=False, default=str).encode()
@@ -76,7 +78,7 @@ def send(url, secret, event, payload):
     })
     try:
         with _opener.open(request, timeout=10) as response:
-            response.read(1024)
+            return response.read(max_answer)
     except urllib.error.HTTPError as err:
         raise WebhookError(f"The address answered HTTP {err.code}") from None
     except (urllib.error.URLError, TimeoutError, OSError) as err:

@@ -41,6 +41,15 @@ TEXTS = {
     },
 }
 
+# The owner cancelled the booking in the dashboard
+CANCELLED = {
+    "en": "Hello {name}, unfortunately your appointment ({service}, {when}) was cancelled. "
+          "Write to me here to choose another time.",
+    "he": "שלום {name}, לצערנו התור שלך ({service}, {when}) בוטל. אפשר לכתוב לי כאן ולבחור מועד אחר.",
+    "ru": "Здравствуйте, {name}! К сожалению, ваша запись ({service}, {when}) отменена. "
+          "Напишите мне здесь, чтобы выбрать другое время.",
+}
+
 # WhatsApp's button that opens a list, when there are more than 3 answers
 LIST_LABELS = {"en": "Choose", "he": "בחירה", "ru": "Выбрать"}
 
@@ -95,6 +104,25 @@ class ChannelService:
         if not self.channels.can_write(business_id, channel, user):
             raise ChannelWindowError()
         self.send(connection, user, text)
+
+    def tell_cancelled(self, business, booking):
+        """Writes to the customer, in the chat they booked in, that the owner cancelled. Returns "sent" (WhatsApp /
+        Instagram), "chat" (left in the site's chat: seen only if they open it again) or "none" (not possible)."""
+        conversation = booking["conversation_id"] and self.chat.get_conversation(business["id"], booking["conversation_id"])
+        if not conversation:
+            return "none"
+        written = [m["content"] for m in self.chat.get_messages(conversation["id"]) if m["role"] == "user"]
+        text = CANCELLED[language_of(written, business["widget_language"])].format(
+            name=booking["name"], service=booking["service"], when=booking["starts_at"].strftime("%d.%m.%Y %H:%M"))
+        if conversation["channel"] != "site":
+            try:
+                self.send_owner_message(business["id"], conversation, text)
+            except (ChannelWindowError, meta.MetaError) as err:
+                logger.warning("A cancellation did not reach the customer (business %s): %s", business["id"],
+                               err or "more than 24 hours passed")
+                return "none"
+        self.chat.add_message(conversation["id"], "assistant", text)
+        return "sent" if conversation["channel"] != "site" else "chat"
 
     def _conversation(self, business, connection, user, name):
         """The customer's chat, a new one if needed. None when the month's chats are used up."""
@@ -175,7 +203,7 @@ class ChannelService:
         return note
 
     def owner_wrote_in_app(self, item):
-        """The owner answered in the Instagram app itself: it is their chat now, the bot stays silent."""
+        """The owner answered in the Instagram or WhatsApp Business app itself: it is their chat now, the bot stays silent."""
         if not self.channels.claim(item["id"]):
             return  # Nova sent it
         connection = self.channels.find(item["channel"], item["account"])

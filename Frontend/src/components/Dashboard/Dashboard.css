@@ -357,18 +357,6 @@
   text-decoration: none;
 }
 
-.Dashboard select.status {
-  padding: 4px 8px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-}
-
-.Dashboard select.status.new { border-color: #f79009; }
-.Dashboard select.status.confirmed { border-color: #12b76a; }
-
 /* Conversations */
 .Dashboard .conversations {
   display: grid;

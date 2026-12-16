@@ -1,5 +1,6 @@
 import logging
 from datetime import datetime, timedelta, timezone
+from typing import Optional
 from urllib.parse import urlencode
 import jwt
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -11,6 +12,7 @@ from logic.integrations_logic import IntegrationsLogic
 from services import google_calendar_service as google
 from services import meta_service as meta
 from services import webhook_service as webhook
+from services.crm_slots_service import CrmSlots
 from utils.app_config import AppConfig
 from utils.auth import _secret, get_business_id
 from utils.dal import get_dal
@@ -27,6 +29,14 @@ test_limiter = RateLimiter(5, window=600)
 STATE_MINUTES = 10
 
 
+class WhatsAppSignupModel(BaseModel):
+    """Body of POST /api/business/integrations/whatsapp/connect: what Meta's window gave the owner's browser"""
+    code: str = Field(min_length=10, max_length=2000)
+    account_id: str = Field(pattern=r"^[0-9]{5,30}$")
+    phone_number_id: Optional[str] = Field(default=None, pattern=r"^[0-9]{5,30}$")
+    in_phone_app: bool = False  # the number stays in the WhatsApp Business app too
+
+
 class WebhookModel(BaseModel):
     """Body of PUT /api/business/integrations/webhook"""
     url: str = Field(max_length=500)
@@ -38,6 +48,7 @@ def get_integrations(business_id=Depends(get_business_id), dal=Depends(get_dal))
     channels = ChannelLogic(dal).overview(business_id)
     channels["instagram"]["available"] = meta.instagram_configured()
     channels["whatsapp"]["available"] = meta.whatsapp_configured()
+    channels["whatsapp"]["signup"] = meta.whatsapp_signup()  # null: only a Nova admin connects numbers
     return {**IntegrationsLogic(dal).overview(business_id), **channels}
 
 
@@ -143,6 +154,28 @@ def instagram_callback(state: str = "", code: str = "", error: str = Query("", m
     return back_to_dashboard("connected", None, "instagram")
 
 
+# POST /api/business/integrations/whatsapp/connect - the owner finished Meta's window (Embedded Signup)
+@router.post("/whatsapp/connect")
+def connect_whatsapp(body: WhatsAppSignupModel, business_id=Depends(get_business_id), dal=Depends(get_dal)):
+    if not meta.whatsapp_signup():
+        raise HTTPException(status_code=503, detail="WhatsApp is not set up on this Nova server yet")
+    test_limiter.check(f"whatsapp-{business_id}", "Too many tries. Please wait a few minutes.")
+    channels = ChannelLogic(dal)
+    try:
+        token, expires_at = meta.whatsapp_signup_token(body.code)
+        phone_number_id, number = meta.whatsapp_signup_number(body.account_id, body.phone_number_id, token)
+        if channels.taken(business_id, "whatsapp", phone_number_id):
+            raise ChannelTakenError()
+        meta.whatsapp_signup_finish(body.account_id, phone_number_id, token, body.in_phone_app)
+        channels.save(business_id, "whatsapp", phone_number_id, number, token, expires_at)
+    except ChannelTakenError:
+        raise HTTPException(status_code=409, detail="This number is already connected to another Nova business.")
+    except meta.MetaError as err:
+        logger.error("WhatsApp connect of business %s failed: %s", business_id, err)
+        raise HTTPException(status_code=400, detail=str(err))
+    return {"account": number}
+
+
 # DELETE /api/business/integrations/instagram, /whatsapp - the bot stops answering there
 @router.delete("/instagram", status_code=204)
 def disconnect_instagram(business_id=Depends(get_business_id), dal=Depends(get_dal)):
@@ -173,6 +206,31 @@ def save_webhook(body: WebhookModel, business_id=Depends(get_business_id), dal=D
 @router.delete("/webhook", status_code=204)
 def delete_webhook(business_id=Depends(get_business_id), dal=Depends(get_dal)):
     IntegrationsLogic(dal).delete(business_id, "webhook")
+
+
+# ---------- free times from a CRM ----------
+
+# PUT /api/business/integrations/availability - { url }: Nova asks this address for the busy times before it books.
+# Saved only if it answers correctly now: with a broken address the bot could not book at all.
+@router.put("/availability")
+def save_availability(body: WebhookModel, business_id=Depends(get_business_id), dal=Depends(get_dal)):
+    test_limiter.check(f"availability-{business_id}", "Too many tries. Please wait a few minutes.")
+    logic = IntegrationsLogic(dal)
+    current = logic.webhook(business_id, "availability")
+    secret = current[1] if current else webhook.new_secret()
+    try:
+        url = webhook.check_url(body.url)
+        busy = CrmSlots(BusinessLogic(dal).get_business(business_id), url, secret).check()
+    except (webhook.WebhookError, google.CalendarError) as err:
+        raise HTTPException(status_code=400, detail=f"Not saved. {err}")
+    logic.save(business_id, "availability", url, secret)
+    return {"busy_tomorrow": busy}
+
+
+# DELETE /api/business/integrations/availability
+@router.delete("/availability", status_code=204)
+def delete_availability(business_id=Depends(get_business_id), dal=Depends(get_dal)):
+    IntegrationsLogic(dal).delete(business_id, "availability")
 
 
 # POST /api/business/integrations/webhook/test - sends an example booking now, answers whether it arrived

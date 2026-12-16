@@ -71,6 +71,11 @@ class BusinessService {
     return (await api.post("/business/integrations/instagram/start")).data.url;
   }
 
+  // What Meta's window gave: { code, account_id, phone_number_id, in_phone_app }
+  async connectWhatsApp(values) {
+    return (await api.post("/business/integrations/whatsapp/connect", values)).data;
+  }
+
   // "instagram" or "whatsapp"
   async disconnectChannel(channel) {
     await api.delete(`/business/integrations/${channel}`);
@@ -82,6 +87,15 @@ class BusinessService {
 
   async deleteWebhook() {
     await api.delete("/business/integrations/webhook");
+  }
+
+  // The address Nova asks for the CRM's busy times: { busy_tomorrow: 3 } if it answers correctly
+  async saveAvailability(url) {
+    return (await api.put("/business/integrations/availability", { url })).data;
+  }
+
+  async deleteAvailability() {
+    await api.delete("/business/integrations/availability");
   }
 
   async testWebhook() {

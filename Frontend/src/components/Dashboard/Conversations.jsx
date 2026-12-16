@@ -148,6 +148,7 @@ function OpenChat({ id, onBack, onChanged }) {
   const [notes, setNotes] = useState("");
   const [savedNotes, setSavedNotes] = useState(false);
   const [error, setError] = useState("");
+  const [cancelled, setCancelled] = useState(null); // after a cancellation: was the customer told?
   const bottom = useRef(null);
   const lastId = useRef(0);
 
@@ -206,6 +207,21 @@ function OpenChat({ id, onBack, onChanged }) {
   async function setStatus(status) {
     try {
       setDetails(await businessService.updateConversation(id, { status }));
+      onChanged();
+    } catch (err) {
+      setError(getErrorMessage(err));
+    }
+  }
+
+  // The time becomes free again here, in Google Calendar and in the CRM, and the customer is told
+  async function cancelBooking(booking) {
+    if (!confirm(t("bookings.confirmCancel", booking.name))) return;
+    setError("");
+    setCancelled(null);
+    try {
+      const { customer } = await businessService.setBookingStatus(booking.id, "cancelled");
+      if (customer) setCancelled({ ok: customer === "sent", text: t(`bookings.told.${customer}`, booking.phone) });
+      await loadDetails();
       onChanged();
     } catch (err) {
       setError(getErrorMessage(err));
@@ -315,8 +331,12 @@ function OpenChat({ id, onBack, onChanged }) {
               <p key={b.id} className={`side-item booking-${b.status}`}>
                 📅 {b.service}
                 <small>{formatDate(b.starts_at)} · {t(`inbox.bookingStatus.${b.status}`)}</small>
+                {b.status !== "cancelled" && (
+                  <button type="button" className="link danger" onClick={() => cancelBooking(b)}>{t("bookings.cancel")}</button>
+                )}
               </p>
             ))}
+            {cancelled && <div className={cancelled.ok ? "success" : "error"}>{cancelled.text}</div>}
           </div>
         )}
 

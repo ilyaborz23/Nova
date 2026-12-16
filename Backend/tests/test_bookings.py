@@ -83,8 +83,9 @@ class DownCalendar:
         raise CalendarError("Google is down")
 
 
-def tools(dal, business, chat, notifier, monkeypatch, calendar=None):
+def tools(dal, business, chat, notifier, monkeypatch, calendar=None, crm=None):
     monkeypatch.setattr("logic.integrations_logic.IntegrationsLogic.calendar", lambda self, b: calendar)
+    monkeypatch.setattr("logic.integrations_logic.IntegrationsLogic.crm_slots", lambda self, b: crm)
     monkeypatch.setattr("logic.integrations_logic.IntegrationsLogic.calendar_failed", lambda self, *a: None)
     business = BusinessLogic(dal).get_business(business["id"])
     service = AssistantService(dal, llm=object(), notifier=notifier)

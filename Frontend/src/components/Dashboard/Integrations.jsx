@@ -3,6 +3,10 @@ import { useSearchParams } from "react-router-dom";
 import { usePreferences } from "../../context/PreferencesContext";
 import { getErrorMessage } from "../../services/api";
 import { businessService, formatTime } from "../../services/businessService";
+import CrmFreeTimes from "./CrmFreeTimes";
+import WhatsAppConnect from "./WhatsAppConnect";
+
+const DAYS_BEFORE_END = 14; // from then on the owner is asked to connect WhatsApp again
 
 const WEBHOOK_EXAMPLE = `{
   "event": "booking.created",
@@ -22,6 +26,7 @@ export default function Integrations() {
   const { t } = usePreferences();
   const [searchParams, setSearchParams] = useSearchParams();
   const [data, setData] = useState(null);
+  const [whatsappEnds, setWhatsappEnds] = useState(false);
   const [url, setUrl] = useState("");
   // Back from Google's or Instagram's page: ?google=connected | cancelled | error&detail=...
   const [message, setMessage] = useState(() => {
@@ -37,6 +42,8 @@ export default function Integrations() {
   function load() {
     return businessService.getIntegrations().then((d) => {
       setData(d);
+      const ends = d.whatsapp.expires_at;
+      setWhatsappEnds(Boolean(ends) && new Date(`${ends}Z`) - Date.now() < DAYS_BEFORE_END * 86400000);
       setUrl(d.webhook.account || "");
     });
   }
@@ -51,9 +58,9 @@ export default function Integrations() {
     setIsBusy(true);
     setMessage(null);
     try {
-      await action();
+      const result = await action();
       await load();
-      if (successText) setMessage({ ok: true, text: successText });
+      if (successText) setMessage({ ok: true, text: typeof successText === "function" ? successText(result) : successText });
     } catch (err) {
       setMessage({ ok: false, text: getErrorMessage(err) });
       load().catch(() => {});
@@ -113,6 +120,7 @@ export default function Integrations() {
   }
 
   const { instagram, whatsapp } = data;
+  const showError = (text) => setMessage({ ok: false, text });
   const google = data.google_calendar;
   const hook = data.webhook;
 
@@ -166,11 +174,22 @@ export default function Integrations() {
             {whatsapp.last_error && (
               <div className="error">{t("integ.lastError", formatTime(whatsapp.last_error_at))} {whatsapp.last_error}</div>
             )}
+            {whatsappEnds && <div className="error">{t("integ.whatsapp.ends")}</div>}
             <div className="row">
+              {whatsapp.signup && (
+                <WhatsAppConnect signup={whatsapp.signup} label={t("integ.google.reconnect")} isBusy={isBusy} run={run}
+                                 onError={showError} />
+              )}
               <button className="link danger" disabled={isBusy} onClick={() => disconnectChannel("whatsapp")}>
                 {t("integ.disconnect")}
               </button>
             </div>
+          </>
+        ) : whatsapp.signup ? (
+          <>
+            <p className="muted"><small>{t("integ.whatsapp.how")}</small></p>
+            <WhatsAppConnect signup={whatsapp.signup} label={t("integ.whatsapp.connect")} isBusy={isBusy} run={run}
+                             onError={showError} />
           </>
         ) : (
           <p className="muted"><small>{t(whatsapp.available ? "integ.whatsapp.ask" : "integ.serverOff")}</small></p>
@@ -261,6 +280,8 @@ export default function Integrations() {
           <pre className="code" dir="ltr">{WEBHOOK_EXAMPLE}</pre>
         </details>
       </div>
+
+      <CrmFreeTimes key={data.availability.account || ""} state={data.availability} isBusy={isBusy} run={run} />
     </>
   );
 }

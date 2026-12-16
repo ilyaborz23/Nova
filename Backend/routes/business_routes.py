@@ -1,4 +1,6 @@
+from datetime import datetime
 from typing import Literal, Optional
+from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile
 from pydantic import BaseModel, Field
 from logic.actions_logic import ActionsLogic
@@ -257,15 +259,32 @@ def get_bookings(business_id=Depends(get_business_id), dal=Depends(get_dal)):
     return ActionsLogic(dal).get_bookings(business_id)
 
 
-# PATCH /api/business/bookings/{id} - confirm or cancel
+# PATCH /api/business/bookings/{id} - confirm or cancel. After a cancellation, `customer` says whether the customer
+# was told: "sent" (WhatsApp / Instagram), "chat" (left in the site's chat), "none" (the owner should call), or null.
 @router.patch("/bookings/{booking_id}")
 def set_booking_status(booking_id: int, body: BookingStatusModel,
                        business_id=Depends(get_business_id), dal=Depends(get_dal)):
-    if not ActionsLogic(dal).set_booking_status(business_id, booking_id, body.status):
+    actions = ActionsLogic(dal)
+    booking = actions.get_booking(business_id, booking_id)
+    if not booking:
         raise HTTPException(status_code=404, detail="Booking not found")
-    if body.status == "cancelled":  # free the time in the owner's Google Calendar too
-        IntegrationsLogic(dal).cancel_calendar_event(BusinessLogic(dal).get_business(business_id), booking_id)
-    return {"id": booking_id, "status": body.status}
+    customer = None
+    if body.status == "cancelled":
+        if actions.cancel_booking(business_id, booking_id):
+            business = BusinessLogic(dal).get_business(business_id)
+            integrations = IntegrationsLogic(dal)
+            integrations.cancel_calendar_event(business, booking_id)  # the time is free in Google Calendar and the CRM too
+            integrations.send_webhook(business, "booking_cancelled", booking["conversation_id"], booking_id=booking_id,
+                                      name=booking["name"], phone=booking["phone"], service=booking["service"],
+                                      starts_at=booking["starts_at"], reason="cancelled by the business")
+            if booking["starts_at"] > datetime.now(ZoneInfo(business["timezone"])).replace(tzinfo=None):
+                customer = ChannelService(dal).tell_cancelled(business, booking)
+    elif booking["status"] == "cancelled":
+        # The customer was told it is cancelled, and the time may be taken by now
+        raise HTTPException(status_code=409, detail="A cancelled booking cannot be restored. Make a new one with the customer.")
+    else:
+        actions.set_booking_status(business_id, booking_id, body.status)
+    return {"id": booking_id, "status": body.status, "customer": customer}
 
 
 # ---------- customers' conversations ----------
