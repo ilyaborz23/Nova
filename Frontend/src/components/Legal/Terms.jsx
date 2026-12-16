@@ -1,8 +1,8 @@
+import { LEGAL_NAME } from "../Footer/contact";
 import LegalDoc from "./LegalDoc";
 
-// Terms of use (/terms). A DRAFT: have a lawyer check it before launch, and add the legal name and
-// company number of whoever runs Nova once there is one.
-const UPDATED = "2026-12-08";
+// Terms of use (/terms). A DRAFT: have a lawyer check it before launch.
+const UPDATED = "2026-12-16";
 
 const DOCS = {
   he: {
@@ -16,6 +16,7 @@ const DOCS = {
       {
         title: "השירות",
         text: [
+          `השירות Nova (Novachat Israel) מופעל על ידי ${LEGAL_NAME}, עוסק פטור.`,
           "Nova לומדת את העסק מהאתר שלו ומהמידע שבעל העסק מוסיף, עונה ללקוחות בצ'אט, אוספת לידים ורושמת בקשות לתורים. " +
             "השירות ניתן כרגע ללא תשלום. אם יתווספו תשלומים, נודיע על כך מראש ולא נחייב בלי הסכמה.",
         ],
@@ -84,6 +85,7 @@ const DOCS = {
       {
         title: "The service",
         text: [
+          `Nova (Novachat Israel) is run by ${LEGAL_NAME}, a registered sole proprietor in Israel.`,
           "Nova learns a business from its website and from what the owner adds, answers customers in the chat, collects leads " +
             "and books appointments. The service is currently free. If fees are added, we will announce them in advance " +
             "and won't charge without your consent.",

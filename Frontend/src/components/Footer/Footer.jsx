@@ -3,7 +3,7 @@ import { useAuth } from "../../context/AuthContext";
 import { usePreferences } from "../../context/PreferencesContext";
 import { openAccessibilityMenu } from "../Accessibility/openMenu";
 import Logo from "../Logo/Logo";
-import { CONTACT_EMAIL } from "./contact";
+import { CONTACT_EMAIL, LEGAL_NAME } from "./contact";
 import "./Footer.css";
 
 const YEAR = new Date().getFullYear();
@@ -52,7 +52,7 @@ export default function Footer() {
       </div>
 
       <div className="footer-bottom">
-        <span>© {YEAR} Nova</span>
+        <span>© {YEAR} Nova (Novachat Israel) · {t("footer.runBy")} <bdi>{LEGAL_NAME}</bdi></span>
         {/* Only on the smallest phones, where the menu has no room for it */}
         <button type="button" className="link footer-theme" onClick={toggleTheme}>
           {theme === "dark" ? t("menu.toLight") : t("menu.toDark")}
