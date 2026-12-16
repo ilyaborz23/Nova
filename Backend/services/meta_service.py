@@ -1,4 +1,4 @@
-"""Meta's APIs for customers' chats: WhatsApp Cloud API and Instagram API with Instagram Login.
+"""Meta's APIs for customers' chats: WhatsApp Cloud API and Instagram API with Unified Login.
 Only HTTP and formats are here; who gets which message is decided in ChannelService."""
 import hashlib
 import hmac
@@ -11,8 +11,7 @@ from datetime import datetime, timedelta, timezone
 from utils.app_config import AppConfig
 
 WHATSAPP_API = "https://graph.facebook.com"
-INSTAGRAM_API = "https://graph.instagram.com"
-INSTAGRAM_SCOPES = "instagram_business_basic,instagram_business_manage_messages"
+INSTAGRAM_API = "https://graph.facebook.com/v27.0"  # Unified Login is documented from this version on
 
 
 class MetaError(Exception):
@@ -20,7 +19,8 @@ class MetaError(Exception):
 
 
 def instagram_configured():
-    return bool(AppConfig.instagram_app_id and AppConfig.instagram_app_secret and AppConfig.meta_verify_token)
+    return bool(AppConfig.meta_app_id and AppConfig.meta_app_secret and AppConfig.meta_verify_token
+                and AppConfig.meta_instagram_config_id)
 
 
 def whatsapp_configured():
@@ -64,11 +64,12 @@ def _request(url, token=None, body=None, form=None):
 # ---------- webhook ----------
 
 def valid_signature(body, header):
-    """True if Meta signed this request. Instagram has its own app secret, so either of the two may sign."""
+    """True if Meta signed this request with the app's secret."""
+    if not AppConfig.meta_app_secret:
+        return False
     given = (header or "").removeprefix("sha256=")
-    secrets = [s for s in (AppConfig.meta_app_secret, AppConfig.instagram_app_secret) if s]
-    return any(hmac.compare_digest(hmac.new(s.encode(), body, hashlib.sha256).hexdigest().encode(), given.encode())
-               for s in secrets)
+    expected = hmac.new(AppConfig.meta_app_secret.encode(), body, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected.encode(), given.encode())
 
 
 def _item(kind, channel, account, user, message_id, text=None, media=None, name=None):
@@ -176,7 +177,7 @@ def send_text(channel, account, token, user, text, options=None, list_label="Cho
     if options:
         message["quick_replies"] = [{"content_type": "text", "title": o, "payload": f"choice-{i}"}
                                     for i, o in enumerate(options)]
-    answer = _request(f"{INSTAGRAM_API}/{version}/{account}/messages", token,
+    answer = _request(f"{INSTAGRAM_API}/{account}/messages", token,
                       {"recipient": {"id": user}, "message": message})
     return answer.get("message_id")
 
@@ -256,7 +257,7 @@ def whatsapp_signup_token(code):
         "client_id": AppConfig.meta_app_id, "client_secret": AppConfig.meta_app_secret, "code": code}))
     if not answer.get("access_token"):
         raise MetaError("Meta gave no access. Connect again.")
-    return answer["access_token"], _expires(answer) if answer.get("expires_in") else None
+    return answer["access_token"], _expires(answer)
 
 
 def whatsapp_signup_number(account_id, phone_number_id, token):
@@ -285,56 +286,45 @@ def instagram_redirect_uri():
 
 
 def instagram_auth_url(state):
-    return "https://www.instagram.com/oauth/authorize?" + urllib.parse.urlencode({
-        "client_id": AppConfig.instagram_app_id, "redirect_uri": instagram_redirect_uri(),
-        "response_type": "code", "scope": INSTAGRAM_SCOPES, "state": state})
+    """Meta's page where the owner logs in with Instagram or Facebook and chooses the account."""
+    return "https://www.facebook.com/dialog/oauth?" + urllib.parse.urlencode({
+        "client_id": AppConfig.meta_app_id, "config_id": AppConfig.meta_instagram_config_id,
+        "redirect_uri": instagram_redirect_uri(), "response_type": "code", "prompt": "login", "state": state})
 
 
 def _expires(answer):
-    """When the token ends, in UTC without a time zone (as the DB keeps it)."""
-    end = datetime.now(timezone.utc) + timedelta(seconds=int(answer.get("expires_in") or 5_184_000))
-    return end.replace(tzinfo=None)
+    """When the token ends, in UTC without a time zone (as the DB keeps it), or None: it does not end."""
+    if not answer.get("expires_in"):
+        return None
+    return (datetime.now(timezone.utc) + timedelta(seconds=int(answer["expires_in"]))).replace(tzinfo=None)
 
 
 def instagram_connect(code):
-    """The code from Instagram's page -> (account id, @username, token for 60 days, when it ends)."""
-    short = _request("https://api.instagram.com/oauth/access_token", form={
-        "client_id": AppConfig.instagram_app_id, "client_secret": AppConfig.instagram_app_secret,
-        "grant_type": "authorization_code", "redirect_uri": instagram_redirect_uri(), "code": code})
-    short = (short.get("data") or [short])[0]
-    if not short.get("access_token"):
-        raise MetaError("Instagram gave no access. Connect again.")
-    long = _request(f"{INSTAGRAM_API}/access_token?" + urllib.parse.urlencode({
-        "grant_type": "ig_exchange_token", "client_secret": AppConfig.instagram_app_secret,
-        "access_token": short["access_token"]}))
-    token = long.get("access_token")
+    """The code from Meta's page -> (account id, @username, token, when it ends or None)."""
+    answer = _request(f"{INSTAGRAM_API}/oauth/access_token?" + urllib.parse.urlencode({
+        "client_id": AppConfig.meta_app_id, "client_secret": AppConfig.meta_app_secret,
+        "redirect_uri": instagram_redirect_uri(), "code": code}))
+    token = answer.get("access_token")
     if not token:
         raise MetaError("Instagram gave no access. Connect again.")
-    me = _request(f"{INSTAGRAM_API}/{AppConfig.meta_api_version}/me?fields=user_id,username", token)
-    if not me.get("user_id"):
-        raise MetaError("Instagram did not say which account this is. Is it a professional account?")
-    return str(me["user_id"]), f"@{me.get('username') or me['user_id']}", token, _expires(long)
+    accounts = _request(f"{INSTAGRAM_API}/me/assigned_instagram_accounts?fields=id,username", token).get("data") or []
+    if not accounts:
+        raise MetaError("No Instagram account was chosen. It must be a professional account (Business or Creator).")
+    if len(accounts) > 1:
+        raise MetaError("Several Instagram accounts were chosen. Connect again and choose one.")
+    account = accounts[0]
+    return str(account["id"]), f"@{account.get('username') or account['id']}", token, _expires(answer)
 
 
 def instagram_subscribe(account, token):
     """From now on Instagram sends this account's messages to Nova."""
-    _request(f"{INSTAGRAM_API}/{AppConfig.meta_api_version}/{account}/subscribed_apps", token,
-             form={"subscribed_fields": "messages"})
-
-
-def instagram_refresh(token):
-    """(the token for 60 more days, when it ends)"""
-    answer = _request(f"{INSTAGRAM_API}/refresh_access_token?" + urllib.parse.urlencode({
-        "grant_type": "ig_refresh_token", "access_token": token}))
-    if not answer.get("access_token"):
-        raise MetaError("Instagram did not renew the access. Connect again.")
-    return answer["access_token"], _expires(answer)
+    _request(f"{INSTAGRAM_API}/{account}/subscribed_apps", token, form={"subscribed_fields": "messages"})
 
 
 def instagram_name(user, token):
     """The customer's name or @username, or None."""
     try:
-        profile = _request(f"{INSTAGRAM_API}/{AppConfig.meta_api_version}/{user}?fields=name,username", token)
+        profile = _request(f"{INSTAGRAM_API}/{user}?fields=name,username", token)
         return profile.get("name") or profile.get("username")
     except MetaError:
         return None

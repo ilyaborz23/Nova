@@ -78,8 +78,8 @@ class AppConfig:
     # "Facebook Login for Business" configuration. Without both, only a Nova admin can connect a number.
     meta_app_id = os.getenv("META_APP_ID")
     meta_signup_config_id = os.getenv("META_SIGNUP_CONFIG_ID")
-    instagram_app_id = os.getenv("INSTAGRAM_APP_ID")  # Instagram has its own id and secret inside the Meta app
-    instagram_app_secret = os.getenv("INSTAGRAM_APP_SECRET")
+    # "Connect Instagram": a second configuration, with an Instagram account and its messages (Unified Login)
+    meta_instagram_config_id = os.getenv("META_INSTAGRAM_CONFIG_ID")
 
     # Google Calendar integration (an OAuth client from Google Cloud, see docs/GOOGLE_CALENDAR.md).
     # Without both, the "Connect Google Calendar" button is off.

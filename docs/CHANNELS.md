@@ -9,7 +9,8 @@ One Meta app serves the whole platform. Its keys go into the backend's variables
 |---|---|
 | `META_APP_SECRET` | App settings → Basic → App secret |
 | `META_VERIFY_TOKEN` | your own long random string |
-| `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET` | the Instagram use case → API setup with Instagram login |
+| `META_APP_ID` | App settings → Basic → App ID |
+| `META_INSTAGRAM_CONFIG_ID` | the Instagram use case → API setup with Unified login → the configuration's ID |
 
 Run `Database/migrations/018_channels.sql` once before deploying this version.
 
@@ -46,10 +47,19 @@ Each client pays Meta for their own number (WhatsApp Manager → Overview → Ad
 
 ## Instagram
 
-Add the redirect address `https://<your API address>/api/integrations/instagram/callback` in the Instagram login
-settings. The owner then presses Dashboard → Integrations → **Connect Instagram**. The account must be professional
-(Business or Creator). Until App Review, only accounts added to the app as testers can connect.
-Tokens live 60 days; Nova renews them by itself.
+Meta apps made since October 2026 have only "API setup with **Unified login**" (the older "Instagram login" is closed to
+them). The owner logs in with Instagram or Facebook; a Facebook Page is not needed, a business portfolio is.
+
+1. The Instagram use case → **API setup with Unified login** → **Create new configuration** → Edit permissions: keep
+   `instagram_basic` and `instagram_manage_messages` only. The token must never expire: Nova does not renew it.
+   The configuration's ID is `META_INSTAGRAM_CONFIG_ID`.
+2. **Register a new redirect URL**: `https://<your API address>/api/integrations/instagram/callback`.
+3. **Configure webhooks** on the same page: the address and token above, the field **messages**.
+
+The owner then presses Dashboard → Integrations → **Connect Instagram**. The account must be professional (Business or
+Creator). Until App Review, only people with a role in the app can connect, and Meta sends webhooks only when
+the app is Live. Meta's pages do not show the address for sending a message with this login: Nova uses
+`graph.facebook.com/<account id>/messages`, not yet tried on a real account.
 
 ## Rules and limits
 
@@ -62,4 +72,4 @@ Tokens live 60 days; Nova renews them by itself.
 ## Before selling it to clients
 
 Business verification and App Review (`whatsapp_business_messaging`, `whatsapp_business_management`,
-`instagram_business_basic`, `instagram_business_manage_messages`), and the privacy policy must mention Meta.
+`instagram_basic`, `instagram_manage_messages`), and the privacy policy must mention Meta.

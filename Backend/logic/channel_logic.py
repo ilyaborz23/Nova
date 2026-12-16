@@ -29,7 +29,7 @@ class ChannelLogic:
             "last_error": rows.get(c, {}).get("last_error"),
             "last_error_at": rows.get(c, {}).get("last_error_at"),
             "connected_at": rows.get(c, {}).get("created_at"),
-            # Instagram's is renewed by itself; a WhatsApp one that ends must be connected again
+            # A token that ends is not renewed: the owner must connect again
             "expires_at": rows.get(c, {}).get("token_expires_at"),
         } for c in self.CHANNELS}
 
@@ -77,15 +77,6 @@ class ChannelLogic:
         else:
             self.dal.execute("UPDATE channels SET last_error = NULL, last_error_at = NULL "
                              "WHERE id = %s AND last_error IS NOT NULL", (connection_id,))
-
-    def expiring(self, days=30):
-        return self.dal.get_table(
-            "SELECT id, business_id, channel, external_id, secret FROM channels "
-            "WHERE channel = 'instagram' AND token_expires_at < UTC_TIMESTAMP() + INTERVAL %s DAY", (days,))
-
-    def set_token(self, connection_id, token, expires_at):
-        self.dal.execute("UPDATE channels SET secret = %s, token_expires_at = %s WHERE id = %s",
-                         (encrypt(token), expires_at, connection_id))
 
     # ---------- messages ----------
 

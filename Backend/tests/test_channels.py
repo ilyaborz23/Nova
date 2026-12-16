@@ -2,6 +2,7 @@
 import hashlib
 import hmac
 import json
+import urllib.parse
 import uuid
 import pytest
 from fastapi import HTTPException
@@ -9,7 +10,7 @@ from fastapi.testclient import TestClient
 from app import app
 from logic.channel_logic import ChannelLogic, ChannelTakenError
 from logic.chat_logic import ChatLogic
-from routes.integrations_routes import WhatsAppSignupModel, connect_whatsapp
+from routes.integrations_routes import WhatsAppSignupModel, connect_whatsapp, instagram_callback, start_instagram
 from services import channel_service, meta_service as meta
 from services.channel_service import ChannelService, ChannelWindowError
 from services.notification_service import NotificationService
@@ -215,8 +216,45 @@ def test_webhook_signature_and_repeats(dal, business, account, monkeypatch):
 
 def test_no_secret_means_nothing_is_accepted(monkeypatch):
     monkeypatch.setattr(AppConfig, "meta_app_secret", None)
-    monkeypatch.setattr(AppConfig, "instagram_app_secret", None)
     assert not meta.valid_signature(b"{}", "sha256=" + hmac.new(b"", b"{}", hashlib.sha256).hexdigest())
+
+
+@pytest.fixture
+def instagram_login(monkeypatch):
+    """Meta's side of Unified Login: `accounts` are the ones the owner chose."""
+    for name in ("meta_app_id", "meta_app_secret", "meta_verify_token", "meta_instagram_config_id"):
+        monkeypatch.setattr(AppConfig, name, f"x-{name}")
+    accounts, calls = [{"id": str(uuid.uuid4().int)[:17], "username": "bella"}], []
+
+    def request(url, token=None, body=None, form=None):
+        calls.append((url, token, form))
+        if "oauth/access_token" in url:
+            return {"access_token": "owner-token"}
+        return {"data": accounts} if "assigned_instagram_accounts" in url else {"success": True}
+    monkeypatch.setattr(meta, "_request", request)
+    return accounts, calls
+
+
+def test_the_owner_connects_instagram(dal, business, instagram_login):
+    accounts, calls = instagram_login
+    url = start_instagram(business["id"])["url"]
+    query = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(url).query))
+    assert url.startswith("https://www.facebook.com/dialog/oauth?") and query["config_id"] == "x-meta_instagram_config_id"
+    answer = instagram_callback(state=query["state"], code="code", error="", dal=dal)
+    assert "instagram=connected" in answer.headers["location"]
+    account = accounts[0]["id"]
+    assert calls[-1] == (f"https://graph.facebook.com/v27.0/{account}/subscribed_apps", "owner-token", {"subscribed_fields": "messages"})
+    assert ChannelLogic(dal).find("instagram", account)["business_id"] == business["id"]
+    assert ChannelLogic(dal).overview(business["id"])["instagram"]["expires_at"] is None
+
+
+@pytest.mark.parametrize("chosen", [[], [{"id": "1", "username": "a"}, {"id": "2", "username": "b"}]])
+def test_exactly_one_instagram_account(dal, business, instagram_login, chosen):
+    instagram_login[0][:] = chosen
+    state = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(start_instagram(business["id"])["url"]).query))["state"]
+    answer = instagram_callback(state=state, code="code", error="", dal=dal)
+    assert "instagram=error" in answer.headers["location"]
+    assert not ChannelLogic(dal).overview(business["id"])["instagram"]["connected"]
 
 
 def test_instagram_payload():

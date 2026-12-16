@@ -56,7 +56,9 @@ export default function WhatsAppForm({ businessId }) {
       {state?.last_error && <div className="error">Last error: {state.last_error}</div>}
       <form className="whatsapp-form" onSubmit={save}>
         {FIELDS.map(([key, label]) => (
-          <input key={key} type={key === "token" ? "password" : "text"} autoComplete="off" required
+          // Not type="password": the browser would take the form for a login and fill in the admin's email and password
+          <input key={key} type="text" name={`meta-${key}`} className={key === "token" ? "masked" : undefined}
+                 autoComplete="off" spellCheck={false} data-1p-ignore data-lpignore="true" required
                  inputMode={key === "token" ? undefined : "numeric"} placeholder={label} aria-label={label}
                  value={values[key]} onChange={(e) => setValues((v) => ({ ...v, [key]: e.target.value }))} />
         ))}

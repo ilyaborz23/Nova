@@ -554,6 +554,10 @@
   max-width: 360px;
 }
 
+.Dashboard.admin .whatsapp-form input.masked:not(:placeholder-shown) {
+  -webkit-text-security: disc;
+}
+
 /* ---------- money: the plans a month, trials that end soon ---------- */
 .Dashboard.admin .billing {
   display: grid;

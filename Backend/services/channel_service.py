@@ -12,7 +12,6 @@ from logic.usage_logic import ChatLimitError, UsageLogic
 from services import meta_service as meta
 from services.notification_service import NotificationService
 from services.reply_service import reply_to_customer
-from utils.app_config import AppConfig
 from utils.dal import DAL
 from utils.rate_limit import RateLimiter, chat_limiter
 
@@ -282,14 +281,5 @@ def receive(dal, payload):
 
 
 def daily_upkeep(dal):
-    """Once a day: Instagram tokens live 60 days and are renewed in time; old message ids are deleted."""
-    channels = ChannelLogic(dal)
-    channels.forget_old_ids()
-    if not AppConfig.instagram_app_secret:
-        return
-    for connection in channels.expiring():
-        try:
-            channels.set_token(connection["id"], *meta.instagram_refresh(channels.token(connection)))
-        except (meta.MetaError, RuntimeError) as err:
-            logger.error("Instagram token of business %s was not renewed: %s", connection["business_id"], err)
-            channels.record_result(connection["id"], err)
+    """Once a day: old message ids are deleted."""
+    ChannelLogic(dal).forget_old_ids()
