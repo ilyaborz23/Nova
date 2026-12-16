@@ -2,14 +2,14 @@ import LegalDoc from "./LegalDoc";
 
 // Privacy policy (/privacy). A DRAFT written from what Nova really does: have a lawyer check it before launch,
 // and keep it true when Nova changes (new data, new services that receive data).
-const UPDATED = "2026-12-14";
+const UPDATED = "2026-12-16";
 
 const DOCS = {
   he: {
     title: "מדיניות פרטיות",
     updatedLabel: "עדכון אחרון",
     intro: [
-      "Nova מספקת לעסקים עוזר AI לאתר: צ'אט שעונה ללקוחות, אוסף פרטי התקשרות וקובע תורים. " +
+      "Nova מספקת לעסקים עוזר AI לאתר, לוואטסאפ ולאינסטגרם: צ'אט שעונה ללקוחות, אוסף פרטי התקשרות וקובע תורים. " +
         "מדיניות זו מסבירה איזה מידע נאסף בשירות, למה, עם מי הוא משותף ומה הזכויות שלכם.",
       "לעניין המידע של לקוחות העסק (מי שכותב בצ'אט באתר של עסק), העסק הוא האחראי על המידע ו-Nova " +
         "מעבדת אותו עבורו ולפי הוראותיו. פניות לגבי מידע כזה כדאי להפנות קודם לעסק עצמו.",
@@ -20,6 +20,7 @@ const DOCS = {
         list: [
           "בעלי עסקים: כתובת דוא\"ל, סיסמה (נשמרת מוצפנת ב-bcrypt, לא ניתן לקרוא אותה), פרטי העסק (שם, שירותים, מחירים, שעות, לוגו), הטקסט של קבצים שהועלו (הקובץ עצמו לא נשמר, רק הטקסט שלו), כתובת האתר שנקרא, קטלוג המוצרים (בחנות), פרטי ההתראות (דוא\"ל), חיבורים שהוגדרו (Google Calendar, Webhook) ומפתח האימות הדו-שלבי (נשמר מוצפן).",
           "לקוחות של עסקים שכותבים בצ'אט: תוכן ההודעות, ואם בחרו למסור – שם, טלפון ופרטי תור. Nova לא מבקשת מהם מידע נוסף.",
+          "לקוחות שכותבים לעסק בוואטסאפ או באינסטגרם (אם העסק חיבר אותם): תוכן ההודעות, מספר הטלפון בוואטסאפ או מזהה החשבון באינסטגרם, והשם שמופיע בפרופיל.",
           "מידע טכני: אזור הזמן של הדפדפן (כדי לציין שעות נכון), וכתובת IP שנרשמת ביומני השרת לצורכי אבטחה.",
         ],
       },
@@ -38,6 +39,7 @@ const DOCS = {
         list: [
           "Google (Gemini) – ניתוח ההודעות ומסמכי העסק כדי לנסח תשובות.",
           "Google Calendar – אם בעל העסק חיבר את היומן: בדיקת זמנים פנויים ורישום תורים.",
+          "Meta (WhatsApp ו-Instagram) – אם בעל העסק חיבר אותם: קבלת ההודעות של הלקוחות ושליחת התשובות.",
           "Brevo – שליחת ההתראות בדוא\"ל לבעל העסק.",
           "מערכת שבעל העסק חיבר בעצמו (Webhook, למשל CRM) – פרטי הלידים והתורים נשלחים אליה לפי בחירתו.",
           "Railway – האחסון שבו פועלים השרת ומסד הנתונים.",
@@ -55,6 +57,15 @@ const DOCS = {
           "השימוש של Nova במידע שמתקבל מ-Google APIs והעברתו לכל אפליקציה אחרת יעמדו במדיניות " +
             "Google API Services User Data Policy, כולל דרישות ה-Limited Use. " +
             "אפשר לנתק את היומן בכל רגע בדף החיבורים בלוח הבקרה, או בהגדרות חשבון Google.",
+        ],
+      },
+      {
+        title: "מידע מ-WhatsApp ומ-Instagram",
+        text: [
+          "בעל עסק יכול לחבר את מספר ה-WhatsApp העסקי או את חשבון ה-Instagram המקצועי שלו. Nova שומרת את מזהה החשבון, " +
+            "המספר או שם המשתמש, ומפתח גישה (מוצפן), ומשתמשת בהם רק כדי לקבל את ההודעות שלקוחות שולחים לעסק ולענות עליהן. " +
+            "ההודעות נמסרות לעוזר (Gemini) כדי לנסח תשובה ומוצגות לבעל העסק. המידע לא נמכר ולא משמש לפרסום. " +
+            "אפשר לנתק את החיבור בכל רגע בדף החיבורים בלוח הבקרה, ואז המפתח נמחק מ-Nova.",
         ],
       },
       {
@@ -95,6 +106,13 @@ const DOCS = {
         ],
       },
       {
+        title: "איך מבקשים למחוק מידע",
+        text: [
+          "כתבו לנו אל {email} וציינו את מספר הטלפון, שם המשתמש או הדוא\"ל שאיתם כתבתם, ואת שם העסק. " +
+            "נמחק את המידע תוך זמן סביר, למעט מה שהחוק מחייב לשמור.",
+        ],
+      },
+      {
         title: "שינויים במדיניות",
         text: ["אם נשנה את המדיניות, נעדכן את התאריך בדף הזה, ועל שינוי מהותי נודיע לבעלי העסקים בדוא\"ל."],
       },
@@ -104,7 +122,7 @@ const DOCS = {
     title: "Privacy policy",
     updatedLabel: "Last updated",
     intro: [
-      "Nova gives businesses an AI assistant for their website: a chat that answers customers, collects contact details " +
+      "Nova gives businesses an AI assistant for their website, WhatsApp and Instagram: a chat that answers customers, collects contact details " +
         "and books appointments. This policy explains what information the service collects, why, who it is shared with, " +
         "and your rights.",
       "For the information of a business's customers (people who write in the chat on a business's site), the business is " +
@@ -117,6 +135,7 @@ const DOCS = {
         list: [
           "Business owners: email, password (stored hashed with bcrypt; it cannot be read), the business details (name, services, prices, hours, logo), the text of uploaded files (the file itself is not kept, only its text), the website address that was read, the product catalog (for shops), notification settings (email), connections that were set up (Google Calendar, webhook), and the two-step sign-in key (stored encrypted).",
           "Customers of businesses who write in the chat: the messages, and, if they choose to give them, name, phone and booking details. Nova does not ask them for anything else.",
+          "Customers who write to the business in WhatsApp or Instagram (if the business connected them): the messages, the WhatsApp phone number or the Instagram account id, and the name shown in the profile.",
           "Technical information: the browser's time zone (to give times correctly), and the IP address recorded in server logs for security.",
         ],
       },
@@ -135,6 +154,7 @@ const DOCS = {
         list: [
           "Google (Gemini): reads the messages and the business's documents to write answers.",
           "Google Calendar: if the owner connected a calendar, to check free times and add bookings.",
+          "Meta (WhatsApp and Instagram): if the owner connected them, to receive the customers' messages and send the answers.",
           "Brevo: sends the owner's email notifications.",
           "A system the owner connected (webhook, for example a CRM): leads and bookings are sent to it by the owner's choice.",
           "Railway: the hosting that runs the server and the database.",
@@ -152,6 +172,16 @@ const DOCS = {
           "Nova's use and transfer to any other app of information received from Google APIs will adhere to the " +
             "Google API Services User Data Policy, including the Limited Use requirements. " +
             "The calendar can be disconnected anytime on the Integrations page of the dashboard, or in the Google account's settings.",
+        ],
+      },
+      {
+        title: "Information from WhatsApp and Instagram",
+        text: [
+          "A business owner can connect their WhatsApp business number or professional Instagram account. Nova stores the account's " +
+            "id, its number or username, and an access key (encrypted), and uses them only to receive the messages customers send " +
+            "to the business and to answer them. The messages are given to the assistant (Gemini) to write the answer and are shown to the " +
+            "business owner. The information is not sold and not used for advertising. The connection can be removed anytime on the " +
+            "Integrations page of the dashboard; the key is then deleted from Nova.",
         ],
       },
       {
@@ -191,6 +221,13 @@ const DOCS = {
           "Under the Israeli Privacy Protection Law, 1981, you may ask to see the information about you, correct it or delete " +
             "it. Customers of a business: please contact the business first; you can also write to us and we will pass the " +
             "request on. Contact: {email}",
+        ],
+      },
+      {
+        title: "How to ask for deletion",
+        text: [
+          "Write to {email} with the phone number, username or email you wrote from, and the name of the business. " +
+            "We will delete the information within a reasonable time, except what the law requires us to keep.",
         ],
       },
       {
