@@ -2,7 +2,7 @@
 
 Before it books, the assistant checks the busy times in Nova, in Google Calendar and in the business's CRM,
 whichever are connected. CRMs have different APIs, so Nova asks **one address** that the owner sets on
-Dashboard → Integrations → **Free times from your CRM**.
+Dashboard → Integrations → **Your CRM**, step 1.
 
 Nova sends (POST, signed like the webhook with `X-Nova-Signature`):
 

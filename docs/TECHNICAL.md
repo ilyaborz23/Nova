@@ -24,7 +24,7 @@ collects leads and books appointments. Powered by Google Gemini.
   - **Google Calendar** (one-button Google login): the bot offers only times that are free in the owner's calendar,
     checks again before booking and adds each booking as an event; cancelling in Nova deletes the event.
     If Google fails, the booking is still taken and the error is shown on the page.
-  - **Webhook** to any CRM, directly or through Make / Zapier: every new lead, booking and request for a person
+  - **Webhook** to any CRM, directly or through Make: every new or cancelled booking
     is POSTed as JSON, signed with HMAC-SHA256 (see "Webhooks" below).
 - Notifications by email and WhatsApp about new leads, new bookings and customers asking for a person,
   with a link to the conversation. The owner picks the address, the number, the events and the language,
@@ -270,7 +270,7 @@ The `mfa_token` lasts 10 minutes and opens only the `/2fa` routes; the dashboard
 | GET | `/api/business/integrations` | Google Calendar and webhook: connected, account, the latest error (and the webhook signing key) |
 | POST | `/api/business/integrations/google/start` | → `{ url }`: the Google page where the owner allows access; Google then redirects to `/api/integrations/google/callback` and back to the dashboard |
 | DELETE | `/api/business/integrations/google` | Disconnect (Nova's access is also revoked in Google) |
-| PUT | `/api/business/integrations/webhook` | `{ url }` (https only, no private addresses): new leads, bookings and requests for a person are POSTed there |
+| PUT | `/api/business/integrations/webhook` | `{ url }` (https only, no private addresses): new and cancelled bookings are POSTed there |
 | DELETE | `/api/business/integrations/webhook` | Stop sending |
 | POST | `/api/business/integrations/webhook/test` | Sends an example booking now; 400 with the reason if it was not delivered |
 | GET | `/api/business/notifications/channels` | `{ email, whatsapp }`: which notification channels this server is set up for |
@@ -306,7 +306,7 @@ set the widget look and icon, upload a document, a customer asks a question and 
 
 ## Webhooks
 
-Events: `lead.created`, `booking.created`, `handoff.requested`. Body:
+Events: `booking.created`, `booking.cancelled`. The question about busy times: docs/CRM_FREE_TIMES.md. Body:
 ```json
 {
   "event": "booking.created",

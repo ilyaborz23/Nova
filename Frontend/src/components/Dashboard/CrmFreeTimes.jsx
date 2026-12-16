@@ -31,9 +31,9 @@ export default function CrmFreeTimes({ state, isBusy, run }) {
   }
 
   return (
-    <div className="card integration">
+    <section className="integration">
       <div className="integration-head">
-        <h2>{t("integ.slots.title")}</h2>
+        <h3>{t("integ.slots.title")}</h3>
         <span className={`badge ${state.connected ? "on" : ""}`}>
           {state.connected ? t("integ.connected") : t("integ.notConnected")}
         </span>
@@ -66,6 +66,6 @@ export default function CrmFreeTimes({ state, isBusy, run }) {
         <summary>{t("integ.slots.example")}</summary>
         <pre className="code" dir="ltr">{EXAMPLE}</pre>
       </details>
-    </div>
+    </section>
   );
 }

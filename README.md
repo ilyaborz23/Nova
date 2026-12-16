@@ -33,7 +33,7 @@ and books appointments. You set it up in a few minutes, without a programmer.
 - **You hear about it right away.** New leads, bookings and customers asking for a person arrive by email
   or WhatsApp, with a link to the conversation.
 - **It works with your tools.** Bookings go straight into your Google Calendar (only free times are offered),
-  and every lead can be sent to your CRM through a webhook, Make or Zapier.
+  or into your CRM through Make.
 
 ## How it works
 

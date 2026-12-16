@@ -129,7 +129,7 @@ function Integrations() {
             <small>{t("home.int.crmText")}</small>
           </div>
           <div className="chips" dir="ltr">
-            {["Monday", "HubSpot", "Salesforce", "Make", "Zapier"].map((name) => <span key={name}>{name}</span>)}
+            {["Monday", "HubSpot", "Salesforce", "Make"].map((name) => <span key={name}>{name}</span>)}
           </div>
         </div>
         <div className="tile wide code-tile">

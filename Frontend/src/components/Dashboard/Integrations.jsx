@@ -21,7 +21,7 @@ const WEBHOOK_EXAMPLE = `{
 }`;
 
 // Connections to the owner's other systems: Instagram and WhatsApp (the bot answers customers there),
-// Google Calendar (free times + events) and a webhook (any CRM)
+// Google Calendar and any CRM (both: free times, then the booking is written there)
 export default function Integrations() {
   const { t } = usePreferences();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -224,8 +224,13 @@ export default function Integrations() {
       </div>
 
       <div className="card integration">
+        <h2>{t("integ.crm.title")}</h2>
+        <p className="muted">{t("integ.crm.text")}</p>
+
+        <CrmFreeTimes key={data.availability.account || ""} state={data.availability} isBusy={isBusy} run={run} />
+
         <div className="integration-head">
-          <h2>{t("integ.hook.title")}</h2>
+          <h3>{t("integ.hook.title")}</h3>
           <span className={`badge ${hook.connected ? "on" : ""}`}>
             {hook.connected ? t("integ.connected") : t("integ.notConnected")}
           </span>
@@ -280,8 +285,6 @@ export default function Integrations() {
           <pre className="code" dir="ltr">{WEBHOOK_EXAMPLE}</pre>
         </details>
       </div>
-
-      <CrmFreeTimes key={data.availability.account || ""} state={data.availability} isBusy={isBusy} run={run} />
     </>
   );
 }

@@ -86,6 +86,13 @@ def hooks(monkeypatch):
     return out
 
 
+def test_only_bookings_go_to_the_crm(dal, business, notifier, hooks):  # noqa: F811
+    for event in ("lead", "handoff", "booking"):
+        IntegrationsLogic(dal).emit(business, event, None, notifier, name="Dana")
+    assert [event for event, _ in hooks] == ["booking"]
+    assert [event for event, _ in notifier.sent] == ["lead", "handoff", "booking"]
+
+
 def booked(dal, business, conversation_id, start):  # noqa: F811
     return ActionsLogic(dal).book(business["id"], conversation_id, "Dana", "0501234567", "Haircut", start, start + H)[0]
 

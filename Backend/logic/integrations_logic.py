@@ -153,10 +153,11 @@ class IntegrationsLogic:
     # ---------- events ----------
 
     def emit(self, business, event, conversation_id, notifier, **data):
-        """A new lead / booking / request for a person: email the owner and send it to the webhook.
+        """A new lead / booking / request for a person: email the owner. Only bookings also go to the CRM.
         Never raises: the customer's chat must go on whatever happens here."""
         notifier.notify(business, event, conversation_id, **data)
-        self.send_webhook(business, event, conversation_id, **data)
+        if event == "booking":
+            self.send_webhook(business, event, conversation_id, **data)
 
     def send_webhook(self, business, event, conversation_id, **data):
         """Only to the CRM, without an email to the owner. Never raises."""

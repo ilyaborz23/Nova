@@ -43,8 +43,8 @@ The free trial needs no credit card.
 ## What the owner gets in the dashboard
 - New bookings (confirmed at once, the owner only gets a message), leads to call back, and every conversation, word for word.
 - Email notifications about new leads, bookings and customers who ask for a person.
-- Integrations: Google Calendar, and any CRM through a webhook (directly or with Make / Zapier). The assistant can
-  also check the free times in the CRM before it books (through Make, or the CRM's developer).
+- Integrations: Google Calendar, and any CRM (through Make, or the CRM's developer). With a CRM the assistant does two
+  things: checks the free times before it books, and writes the booking there. Leads stay in Nova and in the owner's email.
 - Cancelling a booking in its chat in the dashboard: the customer gets a message about it in the same chat.
 - The chat's look: the business's logo, colors, assistant name, greeting, quick-reply buttons and a
   main button (for example "Book now"), light or dark.
@@ -68,7 +68,7 @@ All prices are in ILS (₪) a month, without VAT (מע״מ is added). Paying for
   WooCommerce or a CSV file, and prices shown in the customer's currency.
 
 In every plan: answers from the business's website and documents, leads with an email to the owner,
-bookings with Google Calendar, a webhook to any CRM (directly or through Zapier / Make), Hebrew, English,
+bookings with Google Calendar, bookings in any CRM (free times and writing, through Make), Hebrew, English,
 Russian and more, and handing the chat to a person from the team. WhatsApp, Instagram and Messenger
 will be in every plan (coming soon).
 

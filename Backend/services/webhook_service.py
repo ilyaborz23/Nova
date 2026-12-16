@@ -18,8 +18,8 @@ logger = logging.getLogger("nova.webhook")
 _executor = ThreadPoolExecutor(max_workers=4, thread_name_prefix="webhook")
 _hourly = RateLimiter(120, window=3600)
 
-EVENT_NAMES = {"lead": "lead.created", "booking": "booking.created", "handoff": "handoff.requested",
-               "booking_cancelled": "booking.cancelled", "availability": "availability.check"}
+# A CRM is used for two things only: its busy times, and writing the bookings into it
+EVENT_NAMES = {"booking": "booking.created", "booking_cancelled": "booking.cancelled", "availability": "availability.check"}
 
 
 class WebhookError(Exception):
