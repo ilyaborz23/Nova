@@ -352,7 +352,7 @@ Ilya Borzyh
 
 ## Gemini usage accounting
 
-For existing databases run `Database/migrations/022_ai_usage.sql` once before deploying.
+Railway runs `python migrate.py` from /Backend before starting Nova. Existing databases must be at version 020.
 Fresh imports of `Database/NovaDb.sql` already include the table. Migration 021 is independent.
 No backfill is possible from message counts. Refresh the admin AI Usage screen after the first request.
 Only the admin endpoint `GET /api/admin/ai-usage?days=30` (or `days=1`) exposes aggregate counts.
@@ -365,3 +365,14 @@ when adding models or changing standard rates. USD estimates are frozen per call
 at the available USD/ILS rate and include the current UTC date. Credits, tool fees and taxes are
 excluded. Missing metadata, unknown model prices, failed requests without responses and lost writes
 can make totals incomplete. Reconcile actual charges against the Google bill.
+
+## Production migrations
+
+Railway service Nova uses /Backend as its root, pre-deploy command `python migrate.py`,
+health check `/`. The existing app database is selected by MYSQL_DATABASE.
+Legacy migrations 001–020 in Database/migrations are manual only. For new installations
+import Database/NovaDb.sql before starting the service. From 021 onward, add one
+retry-safe SQL statement per numbered file in Backend/migrations and update the fresh schema.
+Never edit applied files. The runner serializes deploys with GET_LOCK and tracks checksums
+in schema_migrations. If a step fails, check the pre-deploy logs and the table state
+before retrying. MySQL DDL may already have committed.

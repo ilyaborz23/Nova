@@ -118,7 +118,7 @@ export default function AiUsage({ page, businesses, onOpen }) {
 
   if (error) return <p className="error">{error}</p>;
   if (!report || (!report.missing_table && report.days !== days)) return <p>Loading usage…</p>;
-  if (report.missing_table) return <p className="error">Apply Database/migrations/022_ai_usage.sql to start tracking.</p>;
+  if (report.missing_table) return <p className="error">Run python migrate.py from Backend to start tracking.</p>;
   if (page === "Settings") return <Pricing prices={report.prices} />;
 
   const { rows, answers, rate } = report;
