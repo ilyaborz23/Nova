@@ -15,9 +15,16 @@
   display: grid;
   place-items: center;
   color: #fff;
-  background: #1f6feb;
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28);
+  /* Keep the white icon distinct across the full brand gradient. */
+  background: linear-gradient(#21144426, #21144426), var(--gemini-gradient);
+  box-shadow: 0 6px 18px #6945ba40, inset 0 1px 0 #ffffff40;
   transition: transform 0.15s;
+}
+
+:root.a11y-contrast .AccessibilityMenu .a11y-button {
+  background: #000;
+  border-color: #fff;
+  box-shadow: none;
 }
 
 .AccessibilityMenu .a11y-button:hover {
