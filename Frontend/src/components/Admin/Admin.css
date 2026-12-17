@@ -1,12 +1,74 @@
-/* The admin page reuses the dashboard look, without the side menu */
-/* No strip of sections here: the content takes the whole height */
 .Dashboard.admin {
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: 204px minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
+  background: radial-gradient(ellipse at 16% 0%, #8877ec12, transparent 50%), var(--bg);
 }
 
 .Dashboard.admin .content {
-  padding-inline: max(32px, calc((100% - 1236px) / 2));
+  padding-inline: max(24px, calc((100% - 1236px) / 2));
+}
+
+.admin-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 28px 12px;
+  overflow: auto;
+  border-inline-end: 1px solid var(--border);
+  scrollbar-width: thin;
+}
+
+.admin-nav button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: .94rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.admin-nav button:hover { background: var(--hover); }
+.admin-nav button[aria-current] {
+  color: var(--text);
+  background: linear-gradient(110deg, #7b79ff33, #d675b01c);
+  box-shadow: inset 3px 0 #9078ed;
+}
+.admin-nav button[aria-current] svg { color: var(--viz-series); }
+
+.Dashboard.admin .report { padding: 22px; min-width: 0; }
+.Dashboard.admin .report p { margin: 10px 0; line-height: 1.55; }
+.Dashboard.admin .report input {
+  display: block;
+  font: inherit;
+  color: inherit;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px;
+  margin-block: 10px;
+  max-width: 100%;
+}
+
+.Dashboard.admin .billing-total {
+  background: linear-gradient(120deg, #6558cf, #7946a6 70%, #904581);
+  color: white;
+  border-color: transparent;
+}
+.Dashboard.admin .billing-total :is(.value, .label, .muted) { color: white; }
+.Dashboard.admin .billing-total .muted { line-height: 1.55; }
+.Dashboard.admin .table-scroll { flex-shrink: 0; }
+.Dashboard.admin .content > * { flex-shrink: 0; }
+.Dashboard.admin .content > .card { min-width: 0; }
+:root[data-theme="dark"] .Dashboard.admin {
+  --text-muted: #c4c3d0;
+  --surface: #292930;
+  --border: #41414c;
+  --bg: #1d1d24;
 }
 
 .Dashboard.admin .stat .sub {
@@ -86,7 +148,7 @@
 
 /* ---------- chart colors (validated: series blue on the light and the dark surface) ---------- */
 .Dashboard.admin {
-  --viz-series: #257de0;
+  --viz-series: #6551c6;
   --viz-grid: #e7e7e7;
   --viz-axis: #c2c2c2;
   --viz-ink: #666666;
@@ -96,7 +158,7 @@
 }
 
 :root[data-theme="dark"] .Dashboard.admin {
-  --viz-series: #338ced;
+  --viz-series: #a392ff;
   --viz-grid: #3d3d3d;
   --viz-axis: #555555;
   --viz-ink: #a0a0a0;
@@ -117,7 +179,7 @@
 
 /* ---------- stat tiles ---------- */
 .Dashboard.admin .tiles {
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
 .Dashboard.admin .tile {
@@ -148,7 +210,7 @@
 
 .Dashboard.admin .sparkline polyline {
   fill: none;
-  stroke: var(--viz-axis);
+  stroke: var(--viz-series);
   stroke-width: 2;
   stroke-linejoin: round;
   stroke-linecap: round;
@@ -662,4 +724,33 @@
     gap: 2px;
     text-align: start;
   }
+}
+
+.Dashboard.admin .tile .sparkline { max-width: 48%; overflow: visible; }
+.Dashboard.admin .tile .label { color: var(--text-muted); font-weight: 600; }
+.Dashboard.admin .tile .value { font-size: clamp(1.35rem, 2vw, 2rem); overflow-wrap: anywhere; }
+.Dashboard.admin .tile:hover { border-color: var(--viz-series); }
+
+@media (max-width: 1250px) {
+  .Dashboard.admin .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width: 960px) {
+  .Dashboard.admin {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .admin-nav { flex-direction: row; border: 0; padding: 6px 12px; }
+  .admin-nav button { padding: 12px; gap: 7px; }
+  .Dashboard.admin .content { padding: 16px 14px 72px; }
+  .Dashboard.admin .billing { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 620px) {
+  .Dashboard.admin .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .Dashboard.admin .tile { padding: 14px; }
+  .Dashboard.admin .tile:first-child { grid-column: 1 / -1; }
+  .Dashboard.admin .admin-toolbar { flex-wrap: wrap; }
+  .Dashboard.admin .admin-title h1 { font-size: 1.35rem; }
+  .Dashboard.admin .report { padding: 16px; }
 }

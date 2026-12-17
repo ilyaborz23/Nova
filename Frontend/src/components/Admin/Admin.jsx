@@ -8,6 +8,7 @@ import BusinessDrawer from "./BusinessDrawer";
 import { ActivityChart, Sparkline } from "./charts";
 import "../Dashboard/Dashboard.css";
 import "./Admin.css";
+import { AdminNav, Reports } from "./Reports";
 
 const sum = (list) => list.reduce((a, b) => a + b, 0);
 const ADMIN_LOCALE = "en-GB"; // the admin panel is in English, whatever the site's language
@@ -21,19 +22,19 @@ function Billing({ billing, onOpen }) {
   return (
     <div className="billing">
       <div className="card billing-total">
-        <span className="label">Plans a month</span>
+        <span className="label">Monthly plan value</span>
         <b className="value">{billing.monthly.toLocaleString("en-US")} ₪</b>
         <small className="muted">
           {billing.paying} past the free trial
           {plans.length > 0 && <> · {plans.map(([p, n]) => `${PLAN_NAMES[p]} ${n}`).join(" · ")}</>}
           {" · "}{billing.trials} in a free trial
-          {billing.free > 0 && <> · {billing.free} free</>}. Without VAT; what the plans cost, not what was paid.
+          {billing.free > 0 && <> · {billing.free} free</>}. Excludes VAT and does not track payments.
         </small>
       </div>
       <div className="card billing-trials">
         <span className="label">Free trials ending in 3 days</span>
         {billing.trials_ending.length === 0 ? (
-          <p className="muted">None. Nobody to call about paying right now.</p>
+          <p className="muted">No trials ending in the next three days.</p>
         ) : (
           <ul>
             {billing.trials_ending.map((b) => (
@@ -73,6 +74,8 @@ function Delta({ series }) {
 // The Nova platform admin: every business on the platform. Only for admins.
 export default function Admin() {
   const { business, isChecking } = useAuth();
+  const [page, setPage] = useState("Overview");
+  const [cost, setCost] = useState(() => localStorage.getItem("nova-cost-per-1000") || "");
   const [stats, setStats] = useState(null);
   const [activity, setActivity] = useState(null);
   const [businesses, setBusinesses] = useState(null);
@@ -89,6 +92,7 @@ export default function Admin() {
     Promise.all([adminService.getStats(), adminService.getActivity(30), adminService.getBusinesses(),
                  adminService.getBilling()])
       .then(([s, a, b, money]) => {
+        setError("");
         setStats(s);
         setActivity(a);
         setBusinesses(b);
@@ -161,11 +165,12 @@ export default function Admin() {
 
   return (
     <div className="Dashboard admin" dir="ltr" lang="en">
-      <section className="content">
+      <AdminNav page={page} onChange={setPage} />
+      <section key={page} className="content">
         <div className="admin-title">
           <div>
-            <h1>Nova admin</h1>
-            <p className="muted">The whole platform at a glance. Only Nova admins see this page.</p>
+            <h1>{page}</h1>
+            <p className="muted">Nova admin · {stats?.businesses ?? "…"} {stats?.businesses === 1 ? "business" : "businesses"}</p>
           </div>
           <button className="secondary" onClick={load}>↻ Refresh</button>
         </div>
@@ -175,89 +180,96 @@ export default function Admin() {
           !error && <p className="muted">Loading…</p>
         ) : (
           <>
-            <div className="stats tiles">
-              {tiles.map((t) => (
-                <div key={t.label} className="card stat tile">
-                  <span className="label">{t.label}</span>
-                  <div className="tile-row">
-                    <span className="value">{t.value.toLocaleString()}</span>
-                    <Sparkline values={t.series.slice(-14)} />
+            {page === "Overview" && (
+              <div className="stats tiles">
+                {tiles.map((t) => (
+                  <div key={t.label} className="card stat tile">
+                    <span className="label">{t.label}</span>
+                    <div className="tile-row">
+                      <span className="value">{t.value.toLocaleString()}</span>
+                      <Sparkline values={t.series.slice(-14)} />
+                    </div>
+                    <Delta series={t.series} />
+                    {t.note && <small className="note">{t.note}</small>}
                   </div>
-                  <Delta series={t.series} />
-                  {t.note && <small className="note">{t.note}</small>}
-                </div>
-              ))}
-            </div>
-
-            {billing && <Billing billing={billing} onOpen={setOpenId} />}
-
-            <ActivityChart activity={activity} />
-
-            <div className="admin-toolbar">
-              <h2>Businesses <span className="muted count">{businesses.length}</span></h2>
-              <input
-                type="search"
-                placeholder="Search by name or email"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </div>
-
-            {shown.length === 0 ? (
-              <div className="card empty">No businesses found.</div>
-            ) : (
-              <div className="table-scroll">
-                <table className="businesses">
-                  <thead>
-                    <tr>
-                      <th>Business</th><th>Owner</th><th>Plan</th><th>Joined</th><th className="num">Chats</th>
-                      <th className="num">Messages</th><th className="num">Leads</th><th className="num">Bookings</th>
-                      <th className="num">Docs</th><th>Last activity</th><th>Status</th><th />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {shown.map((b) => (
-                      <tr key={b.id} className={`clickable ${b.is_active ? "" : "blocked"}`}
-                          onClick={() => setOpenId(b.id)} title="Open details">
-                        <td>
-                          <button className="name-button" onClick={(e) => { e.stopPropagation(); setOpenId(b.id); }}>
-                            {b.name}
-                          </button>
-                        </td>
-                        <td>{b.owner_email}{b.is_admin ? <span className="badge admin-badge">admin</span> : null}</td>
-                        <td>
-                          <span className="plan-cell">{PLAN_NAMES[b.plan]} · {b.is_free ? "free" : `${b.price} ₪`}</span>
-                          {b.trial && <small className="trial-badge">trial until {day(b.trial_ends_at)}</small>}
-                        </td>
-                        <td>{formatTime(b.created_at, ADMIN_LOCALE)}</td>
-                        <td className="num">{b.conversations}</td>
-                        <td className="num">{b.customer_messages}</td>
-                        <td className="num">{b.leads}</td>
-                        <td className="num">{b.bookings}</td>
-                        <td className="num">{b.documents}</td>
-                        <td>{b.last_activity ? formatTime(b.last_activity, ADMIN_LOCALE) : "—"}</td>
-                        <td>
-                          <span className={`badge ${b.is_active ? "active" : "off"}`}>
-                            {b.is_active ? "● Active" : "■ Blocked"}
-                          </span>
-                        </td>
-                        <td className="actions" onClick={(e) => e.stopPropagation()}>
-                          {!b.is_admin && (
-                            <div className="row-buttons">
-                              <button className="secondary" disabled={busyId === b.id} onClick={() => toggleActive(b)}>
-                                {b.is_active ? "Block" : "Unblock"}
-                              </button>
-                              <button className="secondary danger" disabled={busyId === b.id} onClick={() => remove(b)}>
-                                Delete
-                              </button>
-                            </div>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                ))}
               </div>
+            )}
+            {billing && (page === "Overview" || page === "Revenue") && (
+              <Billing billing={billing} onOpen={setOpenId} />
+            )}
+            {page === "Overview" && <ActivityChart activity={activity} />}
+            <Reports page={page} stats={stats} activity={activity} businesses={businesses}
+                     cost={cost} onCost={setCost} onOpen={setOpenId} />
+            {page === "Businesses" && (
+              <>
+                <div className="admin-toolbar">
+                  <h2>Businesses <span className="muted count">{businesses.length}</span></h2>
+                  <input
+                    type="search"
+                    placeholder="Search by name or email"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                  />
+                </div>
+
+                {shown.length === 0 ? (
+                  <div className="card empty">No businesses found.</div>
+                ) : (
+                  <div className="table-scroll">
+                    <table className="businesses">
+                      <thead>
+                        <tr>
+                          <th>Business</th><th>Owner</th><th>Plan</th><th>Joined</th><th className="num">Chats</th>
+                          <th className="num">Messages</th><th className="num">Leads</th><th className="num">Bookings</th>
+                          <th className="num">Docs</th><th>Last activity</th><th>Status</th><th />
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {shown.map((b) => (
+                          <tr key={b.id} className={`clickable ${b.is_active ? "" : "blocked"}`}
+                              onClick={() => setOpenId(b.id)} title="Open details">
+                            <td>
+                              <button className="name-button" onClick={(e) => { e.stopPropagation(); setOpenId(b.id); }}>
+                                {b.name}
+                              </button>
+                            </td>
+                            <td>{b.owner_email}{b.is_admin ? <span className="badge admin-badge">admin</span> : null}</td>
+                            <td>
+                              <span className="plan-cell">{PLAN_NAMES[b.plan]} · {b.is_free ? "free" : `${b.price} ₪`}</span>
+                              {b.trial && <small className="trial-badge">trial until {day(b.trial_ends_at)}</small>}
+                            </td>
+                            <td>{formatTime(b.created_at, ADMIN_LOCALE)}</td>
+                            <td className="num">{b.conversations}</td>
+                            <td className="num">{b.customer_messages}</td>
+                            <td className="num">{b.leads}</td>
+                            <td className="num">{b.bookings}</td>
+                            <td className="num">{b.documents}</td>
+                            <td>{b.last_activity ? formatTime(b.last_activity, ADMIN_LOCALE) : "—"}</td>
+                            <td>
+                              <span className={`badge ${b.is_active ? "active" : "off"}`}>
+                                {b.is_active ? "● Active" : "■ Blocked"}
+                              </span>
+                            </td>
+                            <td className="actions" onClick={(e) => e.stopPropagation()}>
+                              {!b.is_admin && (
+                                <div className="row-buttons">
+                                  <button className="secondary" disabled={busyId === b.id} onClick={() => toggleActive(b)}>
+                                    {b.is_active ? "Block" : "Unblock"}
+                                  </button>
+                                  <button className="secondary danger" disabled={busyId === b.id} onClick={() => remove(b)}>
+                                    Delete
+                                  </button>
+                                </div>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </>
             )}
           </>
         )}

@@ -28,9 +28,15 @@ function useWidth() {
   const ref = useRef(null);
   const [width, setWidth] = useState(0);
   useEffect(() => {
+    // Measure on mount as well as on subsequent resizes.
     const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
-    observer.observe(ref.current);
-    return () => observer.disconnect();
+    const element = ref.current;
+    observer.observe(element);
+    const initial = requestAnimationFrame(() => setWidth(element.clientWidth));
+    return () => {
+      cancelAnimationFrame(initial);
+      observer.disconnect();
+    };
   }, []);
   return [ref, width];
 }
@@ -161,7 +167,7 @@ export function Sparkline({ values, width = 96, height = 30 }) {
   const pts = values.map((v, i) => [i * step, height - 5 - (v / max) * (height - 10)]);
   const [lx, ly] = pts[pts.length - 1];
   return (
-    <svg className="sparkline" width={width + 6} height={height} aria-hidden="true">
+    <svg className="sparkline" viewBox={`-2 0 ${width + 8} ${height}`} width={width + 6} height={height} aria-hidden="true">
       <polyline points={pts.map((p) => p.join(",")).join(" ")} />
       <circle cx={Math.min(lx, width + 1)} cy={ly} r={4} />
     </svg>

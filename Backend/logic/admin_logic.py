@@ -31,7 +31,7 @@ class AdminLogic:
     def get_stats(self):
         """Totals of the platform's customer businesses, and how many of them came in the last 7 days."""
         mine = f"business_id IN {CUSTOMER_BUSINESSES}"
-        return self.dal.get_scalar(
+        stats = self.dal.get_scalar(
             "SELECT "
             f"(SELECT COUNT(*) FROM businesses WHERE id IN {CUSTOMER_BUSINESSES}) AS businesses, "
             f"(SELECT COUNT(*) FROM businesses WHERE id IN {CUSTOMER_BUSINESSES} AND is_active = 0) AS blocked, "
@@ -50,6 +50,20 @@ class AdminLogic:
             f"(SELECT COUNT(*) FROM documents WHERE {mine}) AS documents"
         )
 
+        stats["converted_chats"] = self.dal.get_scalar(
+            "SELECT COUNT(DISTINCT c.id) AS total FROM conversations c "
+            "JOIN leads l ON l.conversation_id = c.id AND l.business_id = c.business_id "
+            f"WHERE c.business_id IN {CUSTOMER_BUSINESSES}"
+        )["total"]
+        # Only send provider names and error flags. Never expose credentials or raw errors.
+        stats["connections"] = self.dal.get_table(
+            "SELECT business_id, provider, last_error IS NOT NULL AS failed FROM integrations "
+            f"WHERE {mine} UNION ALL "
+            "SELECT business_id, channel, last_error IS NOT NULL FROM channels "
+            f"WHERE {mine} ORDER BY failed DESC, provider"
+        )
+        return stats
+
     def get_businesses(self):
         """Every customer business (not the admins') with its owner, its plan and how much it uses the bot."""
         rows = self.dal.get_table(
@@ -59,6 +73,9 @@ class AdminLogic:
             "(SELECT COUNT(*) FROM conversations c WHERE c.business_id = b.id) AS conversations, "
             "(SELECT COUNT(*) FROM messages m JOIN conversations c ON c.id = m.conversation_id "
             "  WHERE c.business_id = b.id AND m.role = 'user') AS customer_messages, "
+            "(SELECT COUNT(*) FROM messages m JOIN conversations c ON c.id = m.conversation_id "
+            "  WHERE c.business_id = b.id AND m.role = 'user' "
+            "  AND m.created_at >= UTC_TIMESTAMP() - INTERVAL 30 DAY) AS messages_30d, "
             "(SELECT MAX(m.created_at) FROM messages m JOIN conversations c ON c.id = m.conversation_id "
             "  WHERE c.business_id = b.id) AS last_activity, "
             "(SELECT COUNT(*) FROM leads l WHERE l.business_id = b.id) AS leads, "
