@@ -14,6 +14,10 @@ class StoreError(Exception):
     pass
 
 
+class NoCatalogError(StoreError):
+    """Not Shopify / WooCommerce, or it shares no catalog: its product pages can still be read one by one."""
+
+
 NO_PRODUCTS = ("Nova found a {platform} site, but it shares no products. If the business offers services, not "
                "products, add them under Business settings (services and prices) or in the Knowledge base: "
                "the bot then answers about them and books appointments.")
@@ -161,7 +165,7 @@ def store_currency(store, platform):
 
 def fetch_catalog(url):
     """(store address, platform, products, currency or None) from the store's public catalog:
-    Shopify or WooCommerce. Raises StoreError."""
+    Shopify or WooCommerce. Raises NoCatalogError for any other site, StoreError."""
     store = store_address(url)
     for platform, read in (("shopify", _shopify), ("woocommerce", _woocommerce)):
         products = read(store)
@@ -171,6 +175,6 @@ def fetch_catalog(url):
             return store, platform, products, store_currency(store, platform)
     # A WordPress site whose store shares no catalog (or a site with no store at all, like a clinic's)
     if isinstance(_get_json(f"{store}/wp-json/"), dict):
-        raise StoreError(NO_PRODUCTS.format(platform="WordPress"))
-    raise StoreError("Nova could not read this store's catalog automatically (it works with Shopify and "
+        raise NoCatalogError(NO_PRODUCTS.format(platform="WordPress"))
+    raise NoCatalogError("Nova could not read this store's catalog automatically (it works with Shopify and "
                      "WooCommerce stores that share it). Upload a CSV file instead.")

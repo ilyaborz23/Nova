@@ -124,7 +124,13 @@ a booking that starts before opening or ends after closing. The free-text "Worki
 A business can have a product catalog (Dashboard > Products, table `products`):
 - **Import from the online store:** Shopify (`/products.json`) and WooCommerce (`/wp-json/wc/store/v1/products`)
   share their catalog publicly; the owner enters the store's address (`POST /api/business/products/store`).
-  Run again to update prices and stock. Any other store: a CSV file (template on the Products page).
+  Run again to update prices and stock.
+- **Any other store** is read page by page in the background (`logic/store_import_logic.py`, table `store_imports`;
+  the Products page polls `GET /api/business/products/store/import`). Product pages are found through the sitemap
+  (a few pages of each kind are tried first) or through up to 5 category pages the owner enters; the product is read
+  from the page's schema.org JSON-LD or Open Graph tags (`services/product_page.py`). robots.txt is respected, 4 pages
+  at a time, up to 5,000 products and 45 minutes. Pages that did not open keep their product from the last import.
+  Stores without this data, or that block bots: a CSV file (template on the Products page).
 - Products are embedded with Gemini in the background after an import; until then they are found by their words.
 - The bot gets three tools when the business has products: `offer_choices` (a question with 2-4 answer buttons),
   `search_products` and `show_products` (cards with pictures, prices, "our pick" and why it fits). What a tool shows

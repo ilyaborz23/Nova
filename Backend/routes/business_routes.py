@@ -12,9 +12,10 @@ from logic.product_logic import ProductImportError, ProductLogic, clean_product,
 from logic.product_logic import parse_csv as parse_products_csv
 from logic.usage_logic import UsageLogic
 from logic.site_import_logic import ImportBusyError, SiteImportLogic
+from logic.store_import_logic import StoreImportBusyError, StoreImportLogic
 from models.business_models import BookingStatusModel, BusinessUpdateModel
 from models.message_model import NewMessageModel
-from services.store_service import StoreError, fetch_catalog
+from services.store_service import NoCatalogError, StoreError, fetch_catalog
 from services.notification_service import NotificationService, email_configured, whatsapp_configured
 from services.site_reader import SiteReadError
 from services.channel_service import ChannelService, ChannelWindowError
@@ -166,7 +167,10 @@ def upload_document(file: UploadFile, business_id=Depends(get_business_id), dal=
 # ---------- products ----------
 
 class StoreImportModel(BaseModel):
-    shop_url: str = Field(min_length=3, max_length=500)
+    shop_url: str = Field(min_length=3, max_length=1000)
+
+
+store_limiter = RateLimiter(10, window=3600)  # reading a whole store page by page
 
 
 # GET /api/business/products?offset=0&limit=50 - { items, total }
@@ -204,28 +208,47 @@ def upload_products(file: UploadFile, business_id=Depends(get_business_id), dal=
 # POST /api/business/products/store - { shop_url }: the catalog of the business's Shopify or WooCommerce store;
 # the chat can then add products to that store's cart. Prices are shown in the store's own currency.
 # { imported, shop_url, platform, currency }
+# Any other store: its product pages are read in the background, { job } (the browser then polls GET .../store/import).
+# shop_url may then be up to 5 category pages separated by spaces, to take only those.
 @router.post("/products/store")
 def import_store(body: StoreImportModel, business_id=Depends(get_business_id), dal=Depends(get_dal)):
     require_products(business_id, dal)
+    imports = StoreImportLogic(dal)
     try:
-        store, platform, products, currency = fetch_catalog(body.shop_url)
+        imports.check_free(business_id)
+        try:
+            store, platform, products, currency = fetch_catalog((body.shop_url.split() or [""])[0])
+        except NoCatalogError as err:
+            store_limiter.check(f"business-{business_id}", "Too many imports. Please try again in an hour.")
+            return {"job": imports.start(business_id, body.shop_url, no_products=str(err) if "WordPress" in str(err) else None)}
         products = [p for p in map(clean_product, products) if p]
-        # A store moved to another platform: its old products go
-        dal.execute("DELETE FROM products WHERE business_id = %s AND source IN ('shopify', 'woocommerce') "
-                    "AND source != %s", (business_id, platform))
-        imported = ProductLogic(dal).replace(business_id, products, platform)
+        imported = ProductLogic(dal).save_store(business_id, store, platform, products, currency)
+    except StoreImportBusyError:
+        raise HTTPException(status_code=409, detail="Your store is being read right now. Please wait.")
     except (StoreError, ProductImportError) as err:
         raise HTTPException(status_code=400, detail=str(err))
-    dal.execute("UPDATE businesses SET shop_url = %s, shop_platform = %s, currency = COALESCE(%s, currency) "
-                "WHERE id = %s", (store, platform, currency, business_id))
     embed_in_background(business_id)
     return {"imported": imported, "shop_url": store, "platform": platform, "currency": currency}
+
+
+# GET /api/business/products/store/import - the latest page-by-page import: status (running / done / failed /
+# cancelled), pages_done, pages_total, found, result { imported, unread, stopped, currency } or error; null if none
+@router.get("/products/store/import")
+def get_store_import(business_id=Depends(get_business_id), dal=Depends(get_dal)):
+    return StoreImportLogic(dal).latest(business_id)
+
+
+# DELETE /api/business/products/store/import - stop it (the products stay as they were)
+@router.delete("/products/store/import", status_code=204)
+def stop_store_import(business_id=Depends(get_business_id), dal=Depends(get_dal)):
+    StoreImportLogic(dal).cancel(business_id)
 
 
 # DELETE /api/business/products/store - forget the store (its products and the cart button)
 @router.delete("/products/store", status_code=204)
 def disconnect_store(business_id=Depends(get_business_id), dal=Depends(get_dal)):
-    dal.execute("DELETE FROM products WHERE business_id = %s AND source IN ('shopify', 'woocommerce')", (business_id,))
+    StoreImportLogic(dal).cancel(business_id)
+    dal.execute("DELETE FROM products WHERE business_id = %s AND source != 'csv'", (business_id,))
     dal.execute("UPDATE businesses SET shop_url = NULL, shop_platform = NULL WHERE id = %s", (business_id,))
 
 

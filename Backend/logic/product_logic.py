@@ -178,9 +178,20 @@ class ProductLogic:
         )
         return {"items": [self.public(r) | {"source": r["source"]} for r in rows], "total": self.count(business_id)}
 
-    def replace(self, business_id, products, source):
-        """Saves the catalog from `source` (csv / shopify / woocommerce): products with the same id are updated, the source's
-        products that are gone are deleted. Products from the other source stay. Returns how many were saved."""
+    def save_store(self, business_id, store, platform, products, currency, keep=()):
+        """Saves the catalog read from the business's store and remembers the store. Returns how many were saved."""
+        # A store moved to another platform: its old products go
+        self.dal.execute("DELETE FROM products WHERE business_id = %s AND source NOT IN ('csv', %s)",
+                         (business_id, platform))
+        imported = self.replace(business_id, products, platform, keep)
+        self.dal.execute("UPDATE businesses SET shop_url = %s, shop_platform = %s, currency = COALESCE(%s, currency) "
+                         "WHERE id = %s", (store, platform, currency, business_id))
+        return imported
+
+    def replace(self, business_id, products, source, keep_ids=()):
+        """Saves the catalog from `source` (csv / shopify / woocommerce / site): products with the same id are
+        updated, the source's products that are gone are deleted, except those whose `external_id` is in
+        `keep_ids`. Products from the other source stay. Returns how many were saved."""
         if self.dal.get_scalar(
             "SELECT COUNT(*) AS n FROM products WHERE business_id = %s AND source != %s", (business_id, source)
         )["n"] + len(products) > MAX_PRODUCTS:
@@ -214,11 +225,16 @@ class ProductLogic:
                         "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
                         values + (business_id, source, p["external_id"]),
                     ))
+            saved = len(keep)
+            if keep_ids:
+                keep += [r["id"] for r in self.dal.get_table(
+                    "SELECT id, external_id FROM products WHERE business_id = %s AND source = %s", (business_id, source)
+                ) if r["external_id"] in keep_ids and r["id"] not in keep]
             gone = f" AND id NOT IN ({', '.join(['%s'] * len(keep))})" if keep else ""
             self.dal.execute(
                 f"DELETE FROM products WHERE business_id = %s AND source = %s{gone}", (business_id, source, *keep)
             )
-        return len(keep)
+        return saved
 
     def delete(self, business_id, product_id=None):
         """One product, or the whole catalog. The number deleted."""

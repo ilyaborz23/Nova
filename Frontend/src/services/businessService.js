@@ -153,9 +153,19 @@ class BusinessService {
     return (await api.get("/business/products", { params: { offset, limit } })).data;
   }
 
-  // From the business's Shopify / WooCommerce store: { imported, shop_url, platform }
+  // From the business's Shopify / WooCommerce store: { imported, shop_url, platform }.
+  // Any other store is read page by page in the background: { job }
   async importStore(shopUrl) {
     return (await api.post("/business/products/store", { shop_url: shopUrl })).data;
+  }
+
+  // The latest page-by-page import: { status, pages_done, pages_total, found, result, error } or null
+  async getStoreImport() {
+    return (await api.get("/business/products/store/import")).data;
+  }
+
+  async stopStoreImport() {
+    await api.delete("/business/products/store/import");
   }
 
   async disconnectStore() {

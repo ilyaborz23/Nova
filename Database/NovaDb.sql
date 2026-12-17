@@ -45,11 +45,12 @@ CREATE TABLE `businesses` (
   -- When enabled, the bot books only inside them (null = closed that day).
   `opening_hours` varchar(600) DEFAULT NULL,
   -- 0 = the bot takes no bookings (e.g. a shop). `shop_url` / `shop_platform`: the online store whose catalog is
-  -- imported and whose cart the chat adds to. `currency`: of the products' prices. `display_currency`: the chat
+  -- imported and whose cart the chat adds to ('site': any other store, read from its pages, without the cart;
+  -- `shop_url` can then be several category pages separated by spaces). `currency`: of the products' prices. `display_currency`: the chat
   -- shows them converted into it (about, at the day's rate); '' = as in the store.
   `bookings_enabled` tinyint(1) NOT NULL DEFAULT 1,
-  `shop_url` varchar(500) DEFAULT NULL,
-  `shop_platform` enum('shopify','woocommerce') DEFAULT NULL,
+  `shop_url` varchar(1000) DEFAULT NULL,
+  `shop_platform` enum('shopify','woocommerce','site') DEFAULT NULL,
   `currency` char(3) NOT NULL DEFAULT 'ILS',
   `display_currency` char(3) NOT NULL DEFAULT '',
   `tone` varchar(255) DEFAULT NULL,
@@ -206,8 +207,9 @@ CREATE TABLE `bookings` (
 CREATE TABLE `products` (
   `id` int NOT NULL AUTO_INCREMENT,
   `business_id` int NOT NULL,
-  `source` enum('csv','shopify','woocommerce') NOT NULL DEFAULT 'csv',
-  -- The product's id in the shop (Shopify / WooCommerce product id, or the "id" column of the CSV)
+  `source` enum('csv','shopify','woocommerce','site') NOT NULL DEFAULT 'csv',
+  -- The product's id in the shop (Shopify / WooCommerce product id, the "id" column of the CSV, or for
+  -- 'site' a hash of the product page's address)
   `external_id` varchar(64) DEFAULT NULL,
   `title` varchar(255) NOT NULL,
   `description` text,
@@ -232,6 +234,27 @@ CREATE TABLE `products` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_products_external` (`business_id`, `external_id`),
   CONSTRAINT `fk_products_business` FOREIGN KEY (`business_id`) REFERENCES `businesses` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Reading the products of any online store from its pages (runs in the background).
+CREATE TABLE `store_imports` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `business_id` int NOT NULL,
+  -- The store's address, or its category pages separated by spaces
+  `url` varchar(1000) NOT NULL,
+  `status` enum('running','done','failed','cancelled') NOT NULL DEFAULT 'running',
+  `pages_done` int NOT NULL DEFAULT 0,
+  `pages_total` int NOT NULL DEFAULT 0,
+  `found` int NOT NULL DEFAULT 0,
+  `result` text,
+  `error` varchar(500) DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  -- A running import reports here every few seconds: an old time = it was cut by a server restart
+  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `finished_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_store_imports_business` (`business_id`, `id`),
+  CONSTRAINT `fk_store_imports_business` FOREIGN KEY (`business_id`) REFERENCES `businesses` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- A business's connections to other systems.
