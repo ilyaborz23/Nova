@@ -506,14 +506,17 @@
 
 .ChatArea .gallery {
   position: relative;
-  aspect-ratio: 1 / 1;
-  background: color-mix(in srgb, var(--bubble-text), var(--bubble) 94%);
+  /* One height for every card, whatever the shape of its pictures; white, like most product photos */
+  flex: 0 0 132px;
+  height: 132px;
+  background: #fff;
 }
 
 .ChatArea .gallery.empty {
   display: grid;
   place-items: center;
   font-size: 2rem;
+  background: color-mix(in srgb, var(--bubble-text), var(--bubble) 94%);
 }
 
 .ChatArea .gallery .slides {
@@ -532,7 +535,9 @@
   flex: 0 0 100%;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  padding: 8px 8px 16px;
+  box-sizing: border-box;
+  object-fit: contain;
   scroll-snap-align: start;
 }
 
@@ -575,16 +580,16 @@
   width: 18px;
 }
 
-/* Arrows: round white buttons at the row's sides, level with the pictures */
+/* Arrows: round buttons in the brand color (product photos are mostly white), level with the pictures */
 .ChatArea .row-arrow {
   position: absolute;
   display: grid;
   place-items: center;
-  border: none;
+  border: 2px solid #fff;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.92);
-  color: #1f1f24;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  background: var(--brand);
+  color: var(--on-brand);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
   cursor: pointer;
   padding: 0;
 }
@@ -603,9 +608,9 @@
 }
 
 .ChatArea .row-arrow {
-  top: 72px;
-  width: 36px;
-  height: 36px;
+  top: 48px;
+  width: 40px;
+  height: 40px;
   z-index: 1;
 }
 
