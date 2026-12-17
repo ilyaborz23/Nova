@@ -59,7 +59,16 @@
   color: white;
   border-color: transparent;
 }
-.Dashboard.admin .billing-total :is(.value, .label, .muted) { color: white; }
+/* Keep billing text legible even when shared labels use the muted theme color. */
+.Dashboard.admin .billing .billing-total {
+  --text-muted: #fff;
+  --text: #fff;
+}
+.Dashboard.admin .billing .billing-total .label {
+  color: #fff;
+  font-size: 1rem;
+  font-weight: 600;
+}
 .Dashboard.admin .billing-total .muted { line-height: 1.55; }
 .Dashboard.admin .table-scroll { flex-shrink: 0; }
 .Dashboard.admin .content > * { flex-shrink: 0; }
