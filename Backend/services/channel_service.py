@@ -52,7 +52,7 @@ CANCELLED = {
 # WhatsApp's button that opens a list, when there are more than 3 answers
 LIST_LABELS = {"en": "Choose", "he": "בחירה", "ru": "Выбрать"}
 
-_limit_told = RateLimiter(1, window=24 * 3600)  # "not available" at most once a day per customer
+_limit_told = RateLimiter(1, window=24 * 3600, scope="channel_service._limit_told")  # "not available" at most once a day per customer
 _executor = ThreadPoolExecutor(max_workers=4, thread_name_prefix="channels")
 _echoes = ThreadPoolExecutor(max_workers=2, thread_name_prefix="echoes")
 _pending = {}  # (channel, account, user) -> messages not answered yet

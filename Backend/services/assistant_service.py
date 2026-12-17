@@ -604,7 +604,7 @@ class AssistantService:
                             "for one more appointment, call again with another_appointment=true."}
 
             # Free means: no Nova booking overlaps it, and the owner's calendar and CRM (if connected) are free.
-            # They are asked inside ActionsLogic.book's lock. If one does not answer, Nova does not
+            # They are checked before the database transaction. If one does not answer, Nova does not
             # book blind (the time may be taken there): the customer becomes a lead and the team calls back.
             cal = calendar()
 
@@ -614,11 +614,30 @@ class AssistantService:
                 return any(s < ends_at and e > starts_at and (s, e) != own
                            for s, e in self.integrations.busy_periods(business, busy_sources(), starts_at, ends_at))
 
+            event_id = None
+            is_new = False
+
+            def create_event():
+                nonlocal event_id
+                try:
+                    event_id = cal.create_event(
+                        f"{service} - {name}",
+                        f"Phone: {phone}\nNote: {note or '-'}\nBooked in the Nova chat: {link}",
+                        starts_at, ends_at,
+                    )
+                    if not event_id:
+                        raise CalendarError("Missing Google Calendar event id")
+                    return event_id
+                except CalendarError as err:
+                    self.integrations.calendar_failed(business_id, err)
+                    raise
+
             try:
                 booking_id, is_new = self.actions.book(business_id, conversation_id, name, phone, service,
                                                        starts_at, ends_at, note,
                                                        busy_elsewhere=busy_in_calendar if busy_sources() else None,
-                                                       moving_booking_id=moving["id"] if moving else None)
+                                                       moving_booking_id=moving["id"] if moving else None,
+                                                       create_event=create_event if cal else None)
             except SlotTakenError:
                 return {"ok": False, "error": "This time is already booked. "
                                               "Call check_availability and offer the customer a free time."}
@@ -628,22 +647,19 @@ class AssistantService:
                 if lead_is_new:
                     emit("lead", name=name, phone=phone, note=wanted[:500])
                 return {"ok": False, "booked": False, "error":
-                        "The business's calendar cannot be checked right now, so the booking was NOT made. "
+                        "The business's calendar is unavailable right now, so the booking was NOT made. "
                         "Tell the customer their details were passed to the team, who will call them back "
                         "to set the time. Do not try to book again in this chat."}
+            finally:
+                # Another chat won the slot, or the database write failed.
+                if event_id and not is_new:
+                    try:
+                        cal.delete_event(event_id)
+                    except CalendarError as err:
+                        self.integrations.calendar_failed(business_id, err)
             if is_new and cal:
-                try:
-                    event_id = cal.create_event(
-                        f"{service} - {name}",
-                        f"Phone: {phone}\nNote: {note or '-'}\nBooked in the Nova chat: {link}",
-                        starts_at, ends_at,
-                    )
-                    self.actions.set_calendar_event(booking_id, event_id)
-                    self.integrations.record_result(business_id, "google_calendar")
-                except CalendarError as err:
-                    self.integrations.calendar_failed(business_id, err)
+                self.integrations.record_result(business_id, "google_calendar")
             if is_new and moving:  # moved: the old time is free again, in Nova and in the calendar
-                self.actions.set_booking_status(business_id, moving["id"], "cancelled")
                 self.integrations.cancel_calendar_event(business, moving["id"])
                 self.integrations.send_webhook(business, "booking_cancelled", conversation_id, booking_id=moving["id"],
                                                name=name, phone=phone, service=moving["service"],

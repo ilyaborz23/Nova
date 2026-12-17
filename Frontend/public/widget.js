@@ -322,7 +322,7 @@
       if (/^https?:$/.test(target.protocol) && host(target.hostname) === host(location.hostname)) {
         location.href = target.href;
       }
-    } catch (e) { /* not a link */ }
+    } catch { /* not a link */ }
   }
 
   // Messages from the chat iframe: its look, "close" from its header button, and the store's cart

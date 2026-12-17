@@ -16,7 +16,7 @@ logger = logging.getLogger("nova.notify")
 
 # Sending takes a few seconds (SMTP, Meta API): it runs here, after the customer already got the answer.
 _executor = ThreadPoolExecutor(max_workers=4, thread_name_prefix="notify")
-_hourly = RateLimiter(AppConfig.notify_hourly_limit, window=3600)
+_hourly = RateLimiter(AppConfig.notify_hourly_limit, window=3600, scope="notification_service._hourly")
 
 # Which business setting turns each event on, and its WhatsApp template (approved in Meta, see docs/WHATSAPP.md)
 EVENTS = {

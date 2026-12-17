@@ -52,7 +52,7 @@ class SitePreviewModel(BaseModel):
 
 
 # Open to anyone and every look costs a Gemini call: 5 new sites an hour per visitor (a repeat is free)
-preview_limiter = RateLimiter(5, window=3600)
+preview_limiter = RateLimiter(5, window=3600, scope="auth_routes.preview_limiter")
 
 
 # POST /api/auth/site-preview - sign-up step 1: Nova looks at the site and says what it understood.

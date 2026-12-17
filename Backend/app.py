@@ -17,11 +17,9 @@ from utils.app_config import AppConfig
 
 @asynccontextmanager
 async def lifespan(app):
-    # The rate limits (login, chat, 2FA codes) are kept in this process's memory, so the API must run as a
-    # single worker: with several, each would count separately and a visitor could send N times as much.
     logging.getLogger("nova").info(
-        "Nova API starting. Rate limits are in-memory - run a single worker. "
-        "Trusting %d proxy hop(s) for the client IP (TRUSTED_PROXY_COUNT).",
+        "Nova API rate limits: %s. Trusting %d proxy hop(s) for the client IP.",
+        "MySQL" if AppConfig.shared_rate_limits else "in-memory (run a single worker)",
         AppConfig.trusted_proxy_count,
     )
     start_retention_job()  # deletes old chats once a day

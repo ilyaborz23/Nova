@@ -185,3 +185,72 @@ def test_another_appointment_is_a_second_booking(dal, business, chat, notifier, 
                      date_time=(start + 2 * H).isoformat(timespec="minutes"), another_appointment=True)
     assert second["ok"]
     assert len(dal.get_table("SELECT id FROM bookings WHERE conversation_id = %s AND status != 'cancelled'", (chat,))) == 2
+
+
+class WritableCalendar:
+    def __init__(self, dal, fail=False):
+        self.dal = dal
+        self.fail = fail
+        self.deleted = []
+
+    def busy(self, start, end):
+        assert not self.dal.connection.in_transaction
+        return []
+
+    def create_event(self, *args):
+        assert not self.dal.connection.in_transaction
+        if self.fail:
+            raise CalendarError("write failed")
+        return "new-event"
+
+    def delete_event(self, event_id):
+        self.deleted.append(event_id)
+
+
+@pytest.mark.parametrize("failure", ["google", "database", None])
+def test_move_with_calendar(dal, business, chat, notifier, monkeypatch, start, failure):
+    old, _ = book(dal, business, chat, start, start + H)
+    cal = WritableCalendar(dal, fail=failure == "google")
+    fn = tools(dal, business, chat, notifier, monkeypatch, calendar=cal)["book_appointment"]
+    args = dict(name="Dana", phone="0501234567", service="Haircut",
+                date_time=(start + H).isoformat(timespec="minutes"), change_existing=True)
+    if failure == "database":
+        def fail(*args):
+            raise RuntimeError("save failed")
+        monkeypatch.setattr(ActionsLogic, "set_calendar_event", fail)
+        with pytest.raises(RuntimeError, match="save failed"):
+            fn(**args)
+        assert cal.deleted == ["new-event"]
+    elif failure == "google":
+        assert fn(**args)["booked"] is False
+        assert [event for event, _ in notifier.sent] == ["lead"]
+    else:
+        assert fn(**args)["ok"]
+    rows = ActionsLogic(dal).get_bookings(business["id"])
+    active = [r for r in rows if r["status"] != "cancelled"]
+    assert len(active) == 1
+    if failure:
+        assert active[0]["id"] == old and len(rows) == 1
+    else:
+        assert not ActionsLogic(dal).set_booking_status(business["id"], old, "confirmed")
+        assert active[0]["in_calendar"] and active[0]["starts_at"] == start + H
+
+
+def test_two_moves_of_same_booking(dal, business, chat, start):
+    from concurrent.futures import ThreadPoolExecutor
+    old, _ = book(dal, business, chat, start, start + H)
+    barrier = threading.Barrier(2, timeout=5)
+
+    def move(at):
+        own = DAL()
+        try:
+            ActionsLogic(own).book(business["id"], chat, "Dana", "0501234567", "Haircut", at, at + H,
+                                   moving_booking_id=old, busy_elsewhere=lambda: barrier.wait() is None)
+            return True
+        except SlotTakenError:
+            return False
+        finally:
+            own.close()
+
+    with ThreadPoolExecutor(2) as pool:
+        assert sum(pool.map(move, [start + H, start + 2 * H])) == 1

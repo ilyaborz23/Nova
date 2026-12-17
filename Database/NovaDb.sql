@@ -322,3 +322,10 @@ CREATE TABLE `site_imports` (
   KEY `idx_site_imports_business` (`business_id`, `created_at`),
   CONSTRAINT `fk_site_imports_business` FOREIGN KEY (`business_id`) REFERENCES `businesses` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS rate_limits (
+    bucket BINARY(32) PRIMARY KEY,
+    hits JSON NOT NULL,
+    expires_at DOUBLE NOT NULL,
+    INDEX (expires_at)
+) ENGINE=InnoDB;

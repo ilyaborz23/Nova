@@ -15,7 +15,7 @@ from utils.rate_limit import RateLimiter
 logger = logging.getLogger("nova.webhook")
 
 _executor = ThreadPoolExecutor(max_workers=4, thread_name_prefix="webhook")
-_hourly = RateLimiter(120, window=3600)
+_hourly = RateLimiter(120, window=3600, scope="webhook_service._hourly")
 
 # A CRM is used for two things only: its busy times, and writing the bookings into it
 EVENT_NAMES = {"booking": "booking.created", "booking_cancelled": "booking.cancelled", "availability": "availability.check"}

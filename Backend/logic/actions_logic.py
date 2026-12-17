@@ -49,7 +49,7 @@ class ActionsLogic:
         )
 
     def book(self, business_id, conversation_id, name, phone, service, starts_at, ends_at, note=None,
-             busy_elsewhere=None, moving_booking_id=None):
+             busy_elsewhere=None, moving_booking_id=None, create_event=None):
         """Saves a booking, confirmed at once: (booking id, True if it is new).
         Raises SlotTakenError if the time overlaps a booking that is not cancelled, or if
         `busy_elsewhere()` (the owner's calendar) says it is busy.
@@ -59,8 +59,7 @@ class ActionsLogic:
         Bookings of one business are made one at a time: the business row is locked until the
         booking is saved, so two chats asking for the same time at the same moment cannot both
         see it free. Other businesses do not wait."""
-        with self.dal.transaction():
-            self.dal.get_scalar("SELECT id FROM businesses WHERE id = %s FOR UPDATE", (business_id,))
+        def check_slot(locked=False):
             taken = self.dal.get_scalar(
                 "SELECT id, conversation_id, starts_at FROM bookings "
                 "WHERE business_id = %s AND status != 'cancelled' AND starts_at < %s AND ends_at > %s AND id != %s "
@@ -72,15 +71,36 @@ class ActionsLogic:
                 if taken["conversation_id"] == conversation_id and taken["starts_at"] == starts_at:
                     return taken["id"], False
                 raise SlotTakenError()
-            # Asked inside the lock: a booking another chat is saving right now cannot slip in between
+            if locked and moving_booking_id:
+                current = self.dal.get_scalar(
+                    "SELECT id FROM bookings WHERE id = %s AND business_id = %s AND conversation_id = %s "
+                    "AND status != 'cancelled' FOR UPDATE", (moving_booking_id, business_id, conversation_id))
+                if not current:
+                    raise SlotTakenError()
+
+        # Avoid remote calls for duplicates. Recheck after network I/O under the business lock.
+        if busy_elsewhere or create_event:
+            duplicate = check_slot()
+            if duplicate:
+                return duplicate
             if busy_elsewhere and busy_elsewhere():
                 raise SlotTakenError()
+        event_id = create_event() if create_event else None
+        with self.dal.transaction():
+            self.dal.get_scalar("SELECT id FROM businesses WHERE id = %s FOR UPDATE", (business_id,))
+            duplicate = check_slot(locked=True)
+            if duplicate:
+                return duplicate
+            if moving_booking_id:
+                self.cancel_booking(business_id, moving_booking_id)
             booking_id = self.dal.execute(
                 "INSERT INTO bookings (business_id, conversation_id, name, phone, service, starts_at, ends_at, note, status) "
                 "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 'confirmed')",
                 (business_id, conversation_id, name, phone, service, starts_at, ends_at, note),
             )
             self._mark_interested(conversation_id)
+            if event_id:
+                self.set_calendar_event(booking_id, event_id)
             return booking_id, True
 
     def bookings_on(self, business_id, day):
@@ -112,10 +132,12 @@ class ActionsLogic:
                                 "AND status != 'cancelled'", (booking_id, business_id)) > 0
 
     def set_booking_status(self, business_id, booking_id, status):
-        """True if the booking exists in this business."""
-        exists = self.dal.get_scalar(
-            "SELECT id FROM bookings WHERE id = %s AND business_id = %s", (booking_id, business_id)
-        )
-        if exists:
+        """A stale dashboard request must never restore a cancelled or moved appointment."""
+        with self.dal.transaction():
+            row = self.dal.get_scalar(
+                "SELECT status FROM bookings WHERE id = %s AND business_id = %s FOR UPDATE",
+                (booking_id, business_id))
+            if not row or row["status"] == "cancelled":
+                return False
             self.dal.execute("UPDATE bookings SET status = %s WHERE id = %s", (status, booking_id))
-        return bool(exists)
+            return True

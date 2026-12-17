@@ -57,7 +57,7 @@ def update_business(body: BusinessUpdateModel, business_id=Depends(get_business_
 
 # ---------- "Learn from your website" ----------
 
-import_limiter = RateLimiter(5, window=3600)
+import_limiter = RateLimiter(5, window=3600, scope="business_routes.import_limiter")
 
 
 class SiteImportModel(BaseModel):
@@ -86,7 +86,7 @@ def get_site_import(business_id=Depends(get_business_id), dal=Depends(get_dal)):
 
 # ---------- notifications to the owner (new leads, bookings, customers asking for a person) ----------
 
-test_limiter = RateLimiter(5, window=600)
+test_limiter = RateLimiter(5, window=600, scope="business_routes.test_limiter")
 
 
 # GET /api/business/notifications/channels - which channels this Nova server can send on
@@ -170,7 +170,7 @@ class StoreImportModel(BaseModel):
     shop_url: str = Field(min_length=3, max_length=1000)
 
 
-store_limiter = RateLimiter(10, window=3600)  # reading a whole store page by page
+store_limiter = RateLimiter(10, window=3600, scope="business_routes.store_limiter")  # reading a whole store page by page
 
 
 # GET /api/business/products?offset=0&limit=50 - { items, total }
@@ -302,11 +302,9 @@ def set_booking_status(booking_id: int, body: BookingStatusModel,
                                       starts_at=booking["starts_at"], reason="cancelled by the business")
             if booking["starts_at"] > datetime.now(ZoneInfo(business["timezone"])).replace(tzinfo=None):
                 customer = ChannelService(dal).tell_cancelled(business, booking)
-    elif booking["status"] == "cancelled":
+    elif not actions.set_booking_status(business_id, booking_id, body.status):
         # The customer was told it is cancelled, and the time may be taken by now
         raise HTTPException(status_code=409, detail="A cancelled booking cannot be restored. Make a new one with the customer.")
-    else:
-        actions.set_booking_status(business_id, booking_id, body.status)
     return {"id": booking_id, "status": body.status, "customer": customer}
 
 

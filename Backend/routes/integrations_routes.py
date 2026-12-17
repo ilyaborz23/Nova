@@ -25,7 +25,7 @@ router = APIRouter(prefix="/api/business/integrations", tags=["integrations (own
 # Where Google sends the owner back after they allowed access (no login token: the signed `state` tells who it is)
 public_router = APIRouter(prefix="/api/integrations", tags=["integrations (callbacks)"])
 
-test_limiter = RateLimiter(5, window=600)
+test_limiter = RateLimiter(5, window=600, scope="integrations_routes.test_limiter")
 STATE_MINUTES = 10
 
 

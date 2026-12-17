@@ -1,51 +1,55 @@
+import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import Layout from "./components/Layout/Layout";
-import ChatArea from "./components/ChatArea/ChatArea";
 import About from "./components/About/About";
-import Auth from "./components/Auth/Auth";
-import RegisterWizard from "./components/Auth/RegisterWizard";
-import Dashboard from "./components/Dashboard/Dashboard";
-import Overview from "./components/Dashboard/Overview";
-import Bookings from "./components/Dashboard/Bookings";
-import Leads from "./components/Dashboard/Leads";
-import Conversations from "./components/Dashboard/Conversations";
-import Knowledge from "./components/Dashboard/Knowledge";
-import Products from "./components/Dashboard/Products";
-import Settings from "./components/Dashboard/Settings";
-import Widget from "./components/Dashboard/Widget";
-import Integrations from "./components/Dashboard/Integrations";
-import Admin from "./components/Admin/Admin";
-import AccessibilityStatement from "./components/Accessibility/AccessibilityStatement";
-import Privacy from "./components/Legal/Privacy";
-import Terms from "./components/Legal/Terms";
+
+const ChatArea = lazy(() => import("./components/ChatArea/ChatArea"));
+const Auth = lazy(() => import("./components/Auth/Auth"));
+const RegisterWizard = lazy(() => import("./components/Auth/RegisterWizard"));
+const Dashboard = lazy(() => import("./components/Dashboard/Dashboard"));
+const Overview = lazy(() => import("./components/Dashboard/Overview"));
+const Bookings = lazy(() => import("./components/Dashboard/Bookings"));
+const Leads = lazy(() => import("./components/Dashboard/Leads"));
+const Conversations = lazy(() => import("./components/Dashboard/Conversations"));
+const Knowledge = lazy(() => import("./components/Dashboard/Knowledge"));
+const Products = lazy(() => import("./components/Dashboard/Products"));
+const Settings = lazy(() => import("./components/Dashboard/Settings"));
+const Widget = lazy(() => import("./components/Dashboard/Widget"));
+const Integrations = lazy(() => import("./components/Dashboard/Integrations"));
+const Admin = lazy(() => import("./components/Admin/Admin"));
+const AccessibilityStatement = lazy(() => import("./components/Accessibility/AccessibilityStatement"));
+const Privacy = lazy(() => import("./components/Legal/Privacy"));
+const Terms = lazy(() => import("./components/Legal/Terms"));
 
 export default function App() {
   return (
-    <Routes>
-      {/* Customers' chat: no menu, also shown inside the widget iframe */}
-      <Route path="/chat/:slug" element={<ChatArea />} />
+    <Suspense fallback={<progress />}>
+      <Routes>
+        {/* Customers' chat: no menu, also shown inside the widget iframe */}
+        <Route path="/chat/:slug" element={<ChatArea />} />
 
-      <Route element={<Layout />}>
-        <Route path="/" element={<About />} />
-        <Route path="/login" element={<Auth mode="login" />} />
-        <Route path="/register" element={<RegisterWizard />} />
-        <Route path="/dashboard" element={<Dashboard />}>
-          <Route index element={<Overview />} />
-          <Route path="bookings" element={<Bookings />} />
-          <Route path="leads" element={<Leads />} />
-          <Route path="conversations" element={<Conversations />} />
-          <Route path="products" element={<Products />} />
-          <Route path="knowledge" element={<Knowledge />} />
-          <Route path="settings" element={<Settings />} />
-          <Route path="widget" element={<Widget />} />
-          <Route path="integrations" element={<Integrations />} />
+        <Route element={<Layout />}>
+          <Route path="/" element={<About />} />
+          <Route path="/login" element={<Auth mode="login" />} />
+          <Route path="/register" element={<RegisterWizard />} />
+          <Route path="/dashboard" element={<Dashboard />}>
+            <Route index element={<Overview />} />
+            <Route path="bookings" element={<Bookings />} />
+            <Route path="leads" element={<Leads />} />
+            <Route path="conversations" element={<Conversations />} />
+            <Route path="products" element={<Products />} />
+            <Route path="knowledge" element={<Knowledge />} />
+            <Route path="settings" element={<Settings />} />
+            <Route path="widget" element={<Widget />} />
+            <Route path="integrations" element={<Integrations />} />
+          </Route>
+          <Route path="/admin" element={<Admin />} />
+          <Route path="/accessibility" element={<AccessibilityStatement />} />
+          <Route path="/privacy" element={<Privacy />} />
+          <Route path="/terms" element={<Terms />} />
+          <Route path="*" element={<Navigate to="/" />} />
         </Route>
-        <Route path="/admin" element={<Admin />} />
-        <Route path="/accessibility" element={<AccessibilityStatement />} />
-        <Route path="/privacy" element={<Privacy />} />
-        <Route path="/terms" element={<Terms />} />
-        <Route path="*" element={<Navigate to="/" />} />
-      </Route>
-    </Routes>
+      </Routes>
+    </Suspense>
   );
 }

@@ -99,12 +99,11 @@ For each customer message the server:
 5. saves the customer's message and the answer.
 
 Two customers cannot book the same time, and bookings cannot overlap: each booking keeps its end
-(`duration_minutes` from the bot, 60 by default). Bookings of one business are made one at a time:
-`ActionsLogic.book` locks the business row (`SELECT ... FOR UPDATE`) and, inside that lock, checks that no
-booking that is not cancelled overlaps the new one and that the owner's Google Calendar (if connected) is free,
-then saves it. A second chat asking for the same time at the same moment waits for the lock, sees the first
-booking and hears that the slot is taken. If Google does not answer, nothing is booked: the customer is saved as a
-lead (with the time they wanted) and the team calls back, so a time taken in the calendar is never booked blind.
+(`duration_minutes` from the bot, 60 by default). Nova checks external availability and creates the Google event before taking any database locks.
+It then locks the business row, rechecks local availability and saves the booking, event ID and any
+cancellation of the previous time in one transaction. If the local write fails or another chat wins,
+Nova attempts to delete the extra event. A failed calendar request results in a lead for follow-up.
+Timeouts or a crash between Google and MySQL may require manual reconciliation.
 
 **Booking hours.** In Settings the owner can turn on exact hours per weekday (`businesses.opening_hours`, JSON).
 Then `check_availability` reports the day's hours or that the business is closed, and `book_appointment` refuses
@@ -225,7 +224,7 @@ Nova is three parts: a MySQL database, the FastAPI backend and the React fronten
    - `SMTP_*`: needed for email notifications (Gmail: an app password). Railway's Hobby plan blocks SMTP:
      there, set `BREVO_API_KEY` and `SMTP_FROM` (a verified Brevo sender) instead.
 
-   Start it with one worker (the chat rate limit lives in memory):
+   Start with one worker by default. For shared rate limits, apply migration 021 on existing databases and set `SHARED_RATE_LIMITS=1` on all instances. Each check opens a separate MySQL connection. Budget for concurrent checks and keep the daily retention job on a single instance when scaling:
    ```bash
    uvicorn app:app --host 0.0.0.0 --port 8000
    ```

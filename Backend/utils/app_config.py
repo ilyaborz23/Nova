@@ -20,6 +20,7 @@ class AppConfig:
     max_upload_mb = int(os.getenv("MAX_UPLOAD_MB", "5"))
 
     # Public chat: messages one visitor (IP) may send per minute
+    shared_rate_limits = os.getenv("SHARED_RATE_LIMITS", "0") == "1"
     chat_rate_limit = int(os.getenv("CHAT_RATE_LIMIT", "20"))
 
     # Human handoff: if no person answers a waiting customer for this many minutes, the bot takes over again
