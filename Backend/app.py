@@ -21,7 +21,10 @@ async def lifespan(app):
     yield
 
 
-app = FastAPI(title="Nova for Business API", lifespan=lifespan)
+# The interactive docs expose the whole API surface, so they are off unless ENABLE_DOCS is set (dev only).
+_docs = dict(docs_url="/docs", redoc_url="/redoc", openapi_url="/openapi.json") if AppConfig.enable_docs \
+    else dict(docs_url=None, redoc_url=None, openapi_url=None)
+app = FastAPI(title="Nova for Business API", lifespan=lifespan, **_docs)
 
 # Allow the React app (another port) to call this API.
 # The chat widget on customers' sites is an iframe of the React app, so this is the only origin.
@@ -50,7 +53,7 @@ def mysql_error_handler(request: Request, err: MySQLError):
 
 @app.get("/")
 def home():
-    return {"message": "Nova for Business API is running. Docs: /docs"}
+    return {"message": "Nova for Business API is running."}
 
 
 if __name__ == "__main__":
