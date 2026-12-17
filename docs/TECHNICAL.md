@@ -185,6 +185,8 @@ python -m pytest tests
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | The Google OAuth client for the Google Calendar integration: see [GOOGLE_CALENDAR.md](GOOGLE_CALENDAR.md). Empty = the Connect button is off |
 | `BACKEND_URL` | This API's public address (default `http://localhost:8000`): Google's redirect goes to `BACKEND_URL/api/integrations/google/callback` |
 | `NOTIFY_HOURLY_LIMIT` | Most notifications one business gets per hour (30), so the public chat cannot flood an owner |
+| `ENABLE_DOCS` | `1` turns on the interactive docs (`/docs`, `/redoc`, `/openapi.json`). Off by default: they map every endpoint, so keep them off in production |
+| `TRUSTED_PROXY_COUNT` | Trusted proxies in front of the API (Railway's edge = 1). The rate-limit IP is this many entries from the end of `X-Forwarded-For`; `0` ignores the header. A too-high value lets a visitor fake their IP |
 
 The `.env` file holds the API key and the JWT secret, so it is listed in `.gitignore` and is **not** uploaded to GitHub.
 Only `.env.example` (without secrets) is uploaded.

@@ -29,6 +29,12 @@ class AppConfig:
     # Set ENABLE_DOCS=1 in a local/dev .env to turn them back on.
     enable_docs = os.getenv("ENABLE_DOCS", "").strip().lower() in ("1", "true", "yes")
 
+    # How many trusted proxies sit in front of the API (Railway's edge = 1). The visitor's real address is
+    # that many entries from the end of X-Forwarded-For: the last entries were added by our own proxies and
+    # cannot be faked, while anything the visitor puts in front can. Rate limits are keyed on that address,
+    # so a wrong value lets one visitor spoof it. 0 = ignore the header and use the direct connection.
+    trusted_proxy_count = max(int(os.getenv("TRUSTED_PROXY_COUNT", "1")), 0)
+
     # Signs the owners' login tokens. Must be a long random secret.
     jwt_secret = os.getenv("JWT_SECRET")
     jwt_days = int(os.getenv("JWT_DAYS", "7"))

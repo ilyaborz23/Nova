@@ -17,6 +17,13 @@ from utils.app_config import AppConfig
 
 @asynccontextmanager
 async def lifespan(app):
+    # The rate limits (login, chat, 2FA codes) are kept in this process's memory, so the API must run as a
+    # single worker: with several, each would count separately and a visitor could send N times as much.
+    logging.getLogger("nova").info(
+        "Nova API starting. Rate limits are in-memory - run a single worker. "
+        "Trusting %d proxy hop(s) for the client IP (TRUSTED_PROXY_COUNT).",
+        AppConfig.trusted_proxy_count,
+    )
     start_retention_job()  # deletes old chats once a day
     yield
 
@@ -34,6 +41,17 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Defence-in-depth headers on every API response (the edge terminates TLS, but these travel to the browser):
+# HSTS keeps clients on HTTPS, nosniff stops content-type guessing, and no Referer leaks addresses with tokens.
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    return response
+
 
 app.include_router(auth_router)
 app.include_router(business_router)

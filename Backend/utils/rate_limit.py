@@ -1,3 +1,4 @@
+import ipaddress
 import time
 from collections import defaultdict, deque
 from threading import Lock
@@ -43,12 +44,23 @@ code_limiter = RateLimiter(5, window=300)
 
 
 def client_ip(request: Request):
-    """The visitor's address. Behind a hosting proxy (Railway) every request comes from the proxy, so the
-    visitor is the last address in X-Forwarded-For: the one the proxy added. Earlier entries can be faked."""
-    forwarded = request.headers.get("x-forwarded-for", "")
-    if forwarded.strip():
-        return forwarded.split(",")[-1].strip()
-    return request.client.host if request.client else "unknown"
+    """The visitor's address, used as the rate-limit key. Behind trusted proxies (Railway's edge) the real
+    visitor is TRUSTED_PROXY_COUNT entries from the end of X-Forwarded-For: each trusted proxy appends the
+    address it saw, so the last entries are ours and cannot be faked, while anything the visitor put in
+    front can. With the header missing or too short (the request did not come through the proxies), with an
+    unparsable value, or with TRUSTED_PROXY_COUNT=0, the direct connection's address is used instead."""
+    direct = request.client.host if request.client else "unknown"
+    count = AppConfig.trusted_proxy_count
+    if count:
+        chain = [p.strip() for p in request.headers.get("x-forwarded-for", "").split(",") if p.strip()]
+        if len(chain) >= count:
+            candidate = chain[-count]
+            try:
+                ipaddress.ip_address(candidate)  # ignore a malformed / spoofed non-IP value
+                return candidate
+            except ValueError:
+                pass
+    return direct
 
 
 def limit_chat(request: Request):
