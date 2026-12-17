@@ -1,16 +1,15 @@
 import hashlib
 import hmac
+import http.client
 import json
 import logging
 import secrets
-import urllib.error
 import urllib.parse
-import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from fastapi import HTTPException
 from utils.app_config import AppConfig
-from utils.net_safety import UnsafeAddressError, check_public_host
+from utils.net_safety import UnsafeAddressError, request
 from utils.rate_limit import RateLimiter
 
 logger = logging.getLogger("nova.webhook")
@@ -42,47 +41,33 @@ def check_url(url):
     return url
 
 
-def _check_public_host(host):
-    """Only addresses on the internet (SSRF). Checked before every request: a name can start to point elsewhere."""
-    try:
-        check_public_host(host)
-    except UnsafeAddressError as err:
-        raise WebhookError(str(err))
-
-
-class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    """A redirect could lead to a private address: treat it as an error instead of following it."""
-
-    def redirect_request(self, *args, **kwargs):
-        return None
-
-
-_opener = urllib.request.build_opener(_NoRedirect)
-
-
 def signature(secret, body):
     return "sha256=" + hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
 
 
 def send(url, secret, event, payload, max_answer=1024):
     """POSTs the JSON payload, signed. Returns the answer's first `max_answer` bytes.
-    Raises WebhookError if the receiver did not answer 2xx."""
+    Raises WebhookError if the receiver did not answer 2xx. The host is resolved and checked for SSRF
+    inside request(), which connects only to the checked address (so a name cannot rebind to a private one),
+    and redirects are not followed (a redirect could point into a private network)."""
     url = check_url(url)
-    _check_public_host(urllib.parse.urlsplit(url).hostname)
     body = json.dumps(payload, ensure_ascii=False, default=str).encode()
-    request = urllib.request.Request(url, data=body, method="POST", headers={
+    headers = {
         "Content-Type": "application/json",
         "User-Agent": "Nova-Webhook/1.0",
         "X-Nova-Event": event,
         "X-Nova-Signature": signature(secret, body),
-    })
+    }
     try:
-        with _opener.open(request, timeout=10) as response:
-            return response.read(max_answer)
-    except urllib.error.HTTPError as err:
-        raise WebhookError(f"The address answered HTTP {err.code}") from None
-    except (urllib.error.URLError, TimeoutError, OSError) as err:
-        raise WebhookError(f"Could not reach the address: {getattr(err, 'reason', err)}") from None
+        _, status, _, answer = request("POST", url, max_answer, timeout=10, headers=headers,
+                                       body=body, follow_redirects=False)
+    except UnsafeAddressError as err:
+        raise WebhookError(str(err)) from None
+    except (TimeoutError, OSError, http.client.HTTPException) as err:
+        raise WebhookError(f"Could not reach the address: {err}") from None
+    if not 200 <= status < 300:
+        raise WebhookError(f"The address answered HTTP {status}")
+    return answer
 
 
 def payload(business, event, conversation_id, data):

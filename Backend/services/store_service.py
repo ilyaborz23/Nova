@@ -1,9 +1,9 @@
 import html
 import json
 import re
-import urllib.error
+import http.client
 import urllib.parse
-from utils.net_safety import UnsafeAddressError, fetch
+from utils.net_safety import FetchError, UnsafeAddressError, fetch
 
 MAX_PAGES = 20          # 250 products a page: up to 5000
 MAX_PAGE_BYTES = 20 * 1024 * 1024
@@ -102,9 +102,9 @@ def _get_json(url):
         _, _, _, body = fetch(url, MAX_PAGE_BYTES, timeout=20)
     except UnsafeAddressError as err:
         raise StoreError(str(err))
-    except urllib.error.HTTPError:
-        return None
-    except (urllib.error.URLError, TimeoutError, OSError):
+    except FetchError:
+        return None  # the store answered, but not with an OK status here
+    except (TimeoutError, OSError, http.client.HTTPException):
         raise StoreError("The store did not answer. Check the address and try again.")
     try:
         return json.loads(body)

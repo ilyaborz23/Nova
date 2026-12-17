@@ -25,6 +25,10 @@ class AppConfig:
     # Human handoff: if no person answers a waiting customer for this many minutes, the bot takes over again
     handoff_timeout_minutes = int(os.getenv("HANDOFF_TIMEOUT_MINUTES", "5"))
 
+    # The interactive API docs (/docs, /redoc, /openapi.json) map every endpoint: off in production.
+    # Set ENABLE_DOCS=1 in a local/dev .env to turn them back on.
+    enable_docs = os.getenv("ENABLE_DOCS", "").strip().lower() in ("1", "true", "yes")
+
     # Signs the owners' login tokens. Must be a long random secret.
     jwt_secret = os.getenv("JWT_SECRET")
     jwt_days = int(os.getenv("JWT_DAYS", "7"))
