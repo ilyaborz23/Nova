@@ -5,6 +5,7 @@ from google import genai
 from google.genai import errors
 from google.genai import types
 from utils.app_config import AppConfig
+from services.ai_usage import record_usage
 
 # How many tool calls (save a lead, book) Gemini may make while answering one message
 MAX_TOOL_ROUNDS = 4
@@ -22,8 +23,10 @@ class LLMService:
         """One call to Gemini, repeated while it is busy. Only this call: tools that already ran do not run again."""
         for pause in (*RETRY_PAUSES, None):
             try:
-                return self.client.models.generate_content(
+                response = self.client.models.generate_content(
                     model=AppConfig.gemini_model, contents=contents, config=config)
+                record_usage(response, AppConfig.gemini_model)
+                return response
             except errors.APIError as err:
                 if err.code not in (429, 500, 503, 504) or pause is None:
                     raise
@@ -84,6 +87,7 @@ class LLMService:
                 temperature=0.1,  # copy facts, don't be creative
             ),
         )
+        record_usage(response, AppConfig.gemini_model)
         result = json.loads(response.text or "{}")
         if not isinstance(result, dict):
             raise ValueError("The model did not answer with a JSON object")
@@ -118,6 +122,7 @@ class LLMService:
                 if err.code not in (429, 500, 503) or attempt == 2:
                     raise
                 time.sleep(2 * (attempt + 1))
+        record_usage(response, AppConfig.gemini_model)
         opened = set()
         for candidate in response.candidates or []:
             for meta in getattr(candidate.url_context_metadata, "url_metadata", None) or []:
@@ -155,6 +160,7 @@ class LLMService:
                     if err.code != 429 or attempt == 3:
                         raise
                     time.sleep(retry_wait * 2 ** attempt)
+            record_usage(response, AppConfig.embedding_model)
             rows.extend(e.values for e in response.embeddings)
         matrix = np.array(rows, dtype=np.float32)
         # Normalized vectors: cosine similarity is then just a dot product

@@ -5,6 +5,7 @@ from logic.admin_logic import AdminLogic
 from logic.channel_logic import ChannelLogic, ChannelTakenError
 from services import meta_service as meta
 from utils.auth import get_admin_id
+from services.ai_usage import usage_report
 from utils.dal import get_dal
 
 # The Nova platform admin panel. Only owners with is_admin = 1 (python make_admin.py <email>).
@@ -47,6 +48,11 @@ def get_other_business(business_id, logic):
     if business["is_admin"]:
         raise HTTPException(status_code=400, detail="An admin's business cannot be blocked or deleted")
     return business
+
+
+@router.get("/ai-usage")
+def get_ai_usage(days: Literal["1", "30"] = "30", admin_id=Depends(get_admin_id), dal=Depends(get_dal)):
+    return usage_report(dal, int(days))
 
 
 # GET /api/admin/stats - totals of the platform

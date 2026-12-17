@@ -349,3 +349,19 @@ it to close through `postMessage`, and the widget accepts messages only from the
 
 ## Author
 Ilya Borzyh
+
+## Gemini usage accounting
+
+For existing databases run `Database/migrations/022_ai_usage.sql` once before deploying.
+Fresh imports of `Database/NovaDb.sql` already include the table. Migration 021 is independent.
+No backfill is possible from message counts. Refresh the admin AI Usage screen after the first request.
+Only the admin endpoint `GET /api/admin/ai-usage?days=30` (or `days=1`) exposes aggregate counts.
+Each returned API call has a row, including tool rounds. Searches share the chat answer ID.
+Anonymous website previews have no business ID. Deleting a business deletes its usage.
+No prompt, customer details, URL or response text is saved in this table.
+
+Use https://ai.google.dev/gemini-api/docs/pricing to update PRICES in Backend/services/ai_usage.py
+when adding models or changing standard rates. USD estimates are frozen per call. Reports convert
+at the available USD/ILS rate and include the current UTC date. Credits, tool fees and taxes are
+excluded. Missing metadata, unknown model prices, failed requests without responses and lost writes
+can make totals incomplete. Reconcile actual charges against the Google bill.

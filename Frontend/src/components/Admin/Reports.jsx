@@ -1,3 +1,4 @@
+import AiUsage from "./AiUsage";
 import { ActivityChart } from "./charts";
 import { METRICS } from "./metrics";
 
@@ -30,27 +31,7 @@ export function AdminNav({ page, onChange }) {
   );
 }
 
-const money = new Intl.NumberFormat("en-IL", { style: "currency", currency: "ILS" });
 const chatMetrics = METRICS.filter((m) => ["conversations", "messages"].includes(m.key));
-
-function CostSetting({ cost, onCost }) {
-  function change(event) {
-    const value = event.target.value;
-    if (Number(value) < 0 || !Number.isFinite(Number(value))) return;
-    localStorage.setItem("nova-cost-per-1000", value);
-    onCost(value);
-  }
-  return (
-    <div className="card report">
-      <h2>Gemini cost estimate</h2>
-      <label>Estimated cost per 1,000 customer messages (₪)
-        <input type="number" min="0" step="any" placeholder="Enter rate" value={cost} onChange={change} />
-      </label>
-      <p className="muted">Divide your Gemini bill in shekels by customer messages for the same period,
-        then multiply by 1,000. Saved in this browser only. Clear the field to disable estimates.</p>
-    </div>
-  );
-}
 
 function ReportTable({ headings, rows, onOpen }) {
   return (
@@ -71,8 +52,10 @@ function ReportTable({ headings, rows, onOpen }) {
   );
 }
 
-export function Reports({ page, businesses, stats, activity, cost, onCost, onOpen }) {
-  if (page === "Settings") return <CostSetting cost={cost} onCost={onCost} />;
+export function Reports({ page, businesses, stats, activity, revision, onOpen }) {
+  if (["Revenue", "AI Usage", "Settings"].includes(page)) {
+    return <AiUsage key={revision} page={page} businesses={businesses} onOpen={onOpen} />;
+  }
 
   if (page === "Analytics") {
     const converted = stats.converted_chats;
@@ -117,26 +100,5 @@ export function Reports({ page, businesses, stats, activity, cost, onCost, onOpe
     );
   }
 
-  if (page !== "Revenue" && page !== "AI Usage") return null;
-  const revenue = page === "Revenue";
-  const rows = businesses.map((b) => {
-    const price = b.is_active && !b.trial && !b.is_free ? b.price : 0;
-    const estimate = cost !== "" && b.messages_30d != null ? b.messages_30d * Number(cost) / 1000 : null;
-    const cells = [b.messages_30d ?? "—", estimate === null ? "—" : money.format(estimate)];
-    if (revenue) cells.push(money.format(price), estimate === null ? "—" : money.format(price - estimate));
-    return { business: b, cells };
-  });
-  const headings = ["Messages · 30 days", "Est. Gemini cost"];
-  if (revenue) headings.push("Monthly plan", "Plan less est. AI");
-  return (
-    <>
-      {!revenue && <CostSetting cost={cost} onCost={onCost} />}
-      <div className="card report">
-        <h2>{revenue ? "Monthly plan estimates" : "AI cost by business"}</h2>
-        <p className="muted">Based on 30 days of customer messages. Excludes other costs.
-          {cost === "" && " Set a rate in Settings to see estimates."}</p>
-        <ReportTable headings={headings} rows={rows} onOpen={onOpen} />
-      </div>
-    </>
-  );
+  return null;
 }

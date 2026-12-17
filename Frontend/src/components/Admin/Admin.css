@@ -763,3 +763,13 @@
   .Dashboard.admin .admin-title h1 { font-size: 1.35rem; }
   .Dashboard.admin .report { padding: 16px; }
 }
+
+.Dashboard.admin .report select {
+  padding: 9px 12px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font: inherit;
+}
+.Dashboard.admin .report table { width: 100%; white-space: nowrap; }

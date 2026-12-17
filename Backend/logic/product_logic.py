@@ -7,6 +7,7 @@ import re
 import threading
 from decimal import Decimal, InvalidOperation
 import numpy as np
+from services.ai_usage import track_usage
 from services.llm_service import LLMService
 from utils.dal import DAL
 
@@ -245,65 +246,67 @@ class ProductLogic:
     def embed_missing(self, business_id, batch=EMBED_BATCH, pause=EMBED_PAUSE):
         """Makes the embeddings the catalog lacks (after an import). Products are found by words until then.
         Slowly: `batch` products a minute, so the chats keep part of Gemini's per-minute limit."""
-        first = True
-        while True:
-            rows = self.dal.get_table(
-                "SELECT id, title, description, category, variants FROM products "
-                "WHERE business_id = %s AND embedding IS NULL LIMIT %s",
-                (business_id, batch),
-            )
-            if not rows:
-                return
-            if not first:
-                time.sleep(pause)
-            first = False
-            for r in rows:
-                r["variants"] = json.loads(r["variants"] or "[]")
-            vectors = self.llm.embed([_product_text(r) for r in rows], "RETRIEVAL_DOCUMENT", retry_wait=20)
-            self.dal.execute_many(
-                "UPDATE products SET embedding = %s WHERE id = %s",
-                [(vectors[i].tobytes(), r["id"]) for i, r in enumerate(rows)],
-            )
+        with track_usage(self.dal, business_id, "catalog"):
+            first = True
+            while True:
+                rows = self.dal.get_table(
+                    "SELECT id, title, description, category, variants FROM products "
+                    "WHERE business_id = %s AND embedding IS NULL LIMIT %s",
+                    (business_id, batch),
+                )
+                if not rows:
+                    return
+                if not first:
+                    time.sleep(pause)
+                first = False
+                for r in rows:
+                    r["variants"] = json.loads(r["variants"] or "[]")
+                vectors = self.llm.embed([_product_text(r) for r in rows], "RETRIEVAL_DOCUMENT", retry_wait=20)
+                self.dal.execute_many(
+                    "UPDATE products SET embedding = %s WHERE id = %s",
+                    [(vectors[i].tobytes(), r["id"]) for i, r in enumerate(rows)],
+                )
 
     # ---------- the bot and the chat ----------
 
     def search(self, business_id, query, max_price=None, category=None, limit=8):
         """The products closest to `query` (in stock first). By meaning when the catalog has embeddings,
         otherwise by the words of the query."""
-        rows = self.dal.get_table(
-            "SELECT id, title, description, category, price, in_stock, embedding FROM products WHERE business_id = %s",
-            (business_id,),
-        )
-        if max_price is not None:
-            rows = [r for r in rows if r["price"] is None or float(r["price"]) <= float(max_price)]
-        if category:
-            same = [r for r in rows if (r["category"] or "").strip().lower() == category.strip().lower()]
-            rows = same or rows
-        if not rows:
-            return []
-        query = (query or "").strip()
-        with_vectors = [r for r in rows if r["embedding"]]
-        if query and with_vectors:
-            matrix = np.vstack([np.frombuffer(r["embedding"], dtype=np.float32) for r in with_vectors])
-            try:
-                scores = matrix @ self.llm.embed([query], "RETRIEVAL_QUERY")[0]
-            except Exception:
-                logger.warning("Product search by words: the embedding call failed", exc_info=True)
+        with track_usage(self.dal, business_id, "product_search"):
+            rows = self.dal.get_table(
+                "SELECT id, title, description, category, price, in_stock, embedding FROM products WHERE business_id = %s",
+                (business_id,),
+            )
+            if max_price is not None:
+                rows = [r for r in rows if r["price"] is None or float(r["price"]) <= float(max_price)]
+            if category:
+                same = [r for r in rows if (r["category"] or "").strip().lower() == category.strip().lower()]
+                rows = same or rows
+            if not rows:
+                return []
+            query = (query or "").strip()
+            with_vectors = [r for r in rows if r["embedding"]]
+            if query and with_vectors:
+                matrix = np.vstack([np.frombuffer(r["embedding"], dtype=np.float32) for r in with_vectors])
+                try:
+                    scores = matrix @ self.llm.embed([query], "RETRIEVAL_QUERY")[0]
+                except Exception:
+                    logger.warning("Product search by words: the embedding call failed", exc_info=True)
+                    scores = None
+            else:
                 scores = None
-        else:
-            scores = None
-        if scores is not None:
-            ranked = [with_vectors[i] for i in np.argsort(scores)[::-1]]
-            ranked += [r for r in rows if not r["embedding"]]
-        else:
-            words = [w for w in re.findall(r"\w+", query.lower()) if len(w) > 1]
+            if scores is not None:
+                ranked = [with_vectors[i] for i in np.argsort(scores)[::-1]]
+                ranked += [r for r in rows if not r["embedding"]]
+            else:
+                words = [w for w in re.findall(r"\w+", query.lower()) if len(w) > 1]
 
-            def score(r):
-                text = f"{r['title']} {r['category'] or ''} {r['description'] or ''}".lower()
-                return sum(text.count(w) * (3 if w in r["title"].lower() else 1) for w in words)
-            ranked = sorted(rows, key=score, reverse=True)
-        ranked = [r for r in ranked if r["in_stock"]] + [r for r in ranked if not r["in_stock"]]
-        return self.get_many(business_id, [r["id"] for r in ranked[:limit]])
+                def score(r):
+                    text = f"{r['title']} {r['category'] or ''} {r['description'] or ''}".lower()
+                    return sum(text.count(w) * (3 if w in r["title"].lower() else 1) for w in words)
+                ranked = sorted(rows, key=score, reverse=True)
+            ranked = [r for r in ranked if r["in_stock"]] + [r for r in ranked if not r["in_stock"]]
+            return self.get_many(business_id, [r["id"] for r in ranked[:limit]])
 
     def get_many(self, business_id, ids):
         """Products of this business by id, in the order of `ids` (unknown ids are skipped)."""

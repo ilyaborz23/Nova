@@ -2,6 +2,10 @@ import { api } from "./api";
 
 // The Nova platform admin panel (admins only)
 class AdminService {
+  async getAiUsage(days, signal) {
+    return (await api.get("/admin/ai-usage", { params: { days }, signal })).data;
+  }
+
   async getStats() {
     return (await api.get("/admin/stats")).data;
   }

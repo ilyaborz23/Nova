@@ -1,6 +1,7 @@
 import re
 import threading
 import time
+from services.ai_usage import track_usage
 from services.llm_service import LLMService
 from services.site_reader import normalize_url, read_site_or_ask_gemini
 
@@ -70,19 +71,20 @@ def cached(url, language):
 def preview(url, language="en", llm=None):
     """{"host", "name", "summary", "offers", "offers_total", "kind", "bookings", "sells_online"}.
     Raises SiteReadError when the site cannot be read."""
-    language = language if language in LANGUAGES else "en"
-    hit = cached(url, language)
-    if hit:
-        return hit
-    llm = llm or LLMService()
-    # A site that turns our server away is read by Gemini, the home page only (quick)
-    site = read_site_or_ask_gemini(url, llm, max_pages=PREVIEW_PAGES, time_budget=PREVIEW_SECONDS, max_pdfs=0)
-    text = "\n\n".join(f"### {p['title'] or p['url']}\n{p['text']}" for p in site["pages"])
-    found = llm.extract_json(INSTRUCTIONS.format(language=LANGUAGES[language]), text[:MAX_TEXT])
-    result = {"host": site["host"], **_clean(found)}
-    with _lock:
-        now = time.time()
-        for key in [k for k, (t, _) in _cache.items() if now - t > CACHE_SECONDS]:
-            del _cache[key]
-        _cache[(normalize_url(url), language)] = (now, result)
-    return result
+    with track_usage(None, None, "preview"):
+        language = language if language in LANGUAGES else "en"
+        hit = cached(url, language)
+        if hit:
+            return hit
+        llm = llm or LLMService()
+        # A site that turns our server away is read by Gemini, the home page only (quick)
+        site = read_site_or_ask_gemini(url, llm, max_pages=PREVIEW_PAGES, time_budget=PREVIEW_SECONDS, max_pdfs=0)
+        text = "\n\n".join(f"### {p['title'] or p['url']}\n{p['text']}" for p in site["pages"])
+        found = llm.extract_json(INSTRUCTIONS.format(language=LANGUAGES[language]), text[:MAX_TEXT])
+        result = {"host": site["host"], **_clean(found)}
+        with _lock:
+            now = time.time()
+            for key in [k for k, (t, _) in _cache.items() if now - t > CACHE_SECONDS]:
+                del _cache[key]
+            _cache[(normalize_url(url), language)] = (now, result)
+        return result

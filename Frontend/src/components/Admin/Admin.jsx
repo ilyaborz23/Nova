@@ -75,7 +75,7 @@ function Delta({ series }) {
 export default function Admin() {
   const { business, isChecking } = useAuth();
   const [page, setPage] = useState("Overview");
-  const [cost, setCost] = useState(() => localStorage.getItem("nova-cost-per-1000") || "");
+  const [revision, setRevision] = useState(0);
   const [stats, setStats] = useState(null);
   const [activity, setActivity] = useState(null);
   const [businesses, setBusinesses] = useState(null);
@@ -93,6 +93,7 @@ export default function Admin() {
                  adminService.getBilling()])
       .then(([s, a, b, money]) => {
         setError("");
+        setRevision((v) => v + 1);
         setStats(s);
         setActivity(a);
         setBusinesses(b);
@@ -200,7 +201,7 @@ export default function Admin() {
             )}
             {page === "Overview" && <ActivityChart activity={activity} />}
             <Reports page={page} stats={stats} activity={activity} businesses={businesses}
-                     cost={cost} onCost={setCost} onOpen={setOpenId} />
+                     revision={revision} onOpen={setOpenId} />
             {page === "Businesses" && (
               <>
                 <div className="admin-toolbar">

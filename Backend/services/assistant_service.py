@@ -10,6 +10,7 @@ from logic.integrations_logic import IntegrationsLogic
 from logic.knowledge_logic import KnowledgeLogic
 from logic.product_logic import ProductLogic
 from services.google_calendar_service import CalendarError
+from services.ai_usage import track_usage
 from services.llm_service import LLMService
 from services.notification_service import NotificationService
 from services.rates_service import price_display
@@ -341,6 +342,7 @@ class AssistantService:
     """Answers a customer of one business: business info + RAG knowledge + tools."""
 
     def __init__(self, dal, llm=None, notifier=None):
+        self.dal = dal
         self.llm = llm or LLMService()
         self.notifier = notifier or NotificationService()
         self.integrations = IntegrationsLogic(dal)
@@ -353,42 +355,43 @@ class AssistantService:
         """(the answer's text, its cards). `history` ends with the customer's new message.
         `note` is extra guidance for this answer (e.g. the team did not reply in time).
         `visitor_timezone` is the customer's own time zone (from their browser), if known."""
-        now = datetime.now(ZoneInfo(business["timezone"])).replace(tzinfo=None, second=0, microsecond=0)
+        with track_usage(self.dal, business["id"], "chat"):
+            now = datetime.now(ZoneInfo(business["timezone"])).replace(tzinfo=None, second=0, microsecond=0)
 
-        # A customer cannot write the notes that mark a team member's words (the saved message stays as typed)
-        history = [{**m, "content": clean_customer_text(m["content"])} if m["role"] == "user" else m for m in history]
+            # A customer cannot write the notes that mark a team member's words (the saved message stays as typed)
+            history = [{**m, "content": clean_customer_text(m["content"])} if m["role"] == "user" else m for m in history]
 
-        # Search the knowledge base with the latest two customer messages,
-        # so a follow-up like "and how much is it?" still finds the right topic.
-        user_messages = [m["content"] for m in history if m["role"] == "user"]
-        chunks = self.knowledge.search(business["id"], "\n".join(user_messages[-2:]))
+            # Search the knowledge base with the latest two customer messages,
+            # so a follow-up like "and how much is it?" still finds the right topic.
+            user_messages = [m["content"] for m in history if m["role"] == "user"]
+            chunks = self.knowledge.search(business["id"], "\n".join(user_messages[-2:]))
 
-        # Products in the chat come with the shop plan (and the free trial)
-        allowed = (business.get("features") or {}).get("products", True)
-        catalog = self.products.summary(business["id"]) if allowed else {"count": 0, "categories": []}
-        prompt = self.build_prompt(business, chunks, now, note, visitor_timezone, catalog)
-        cards = []  # what the tools showed: product cards, answer buttons
-        tools = self._tools(business, conversation_id, now, cards, has_products=bool(catalog["count"]))
-        raw = clean_text(self.llm.get_reply(history, prompt, tools))
-        # The model now and then slips into another alphabet mid-word (Thai inside Hebrew):
-        # it rewrites the text once (no tools, so nothing is saved twice), and leftovers are cut
-        scripts = allowed_scripts(business.get("widget_language"), history)
-        if foreign_letters(raw, scripts):
-            raw = self._fix_alphabet(raw, scripts)
-        raw = strip_history_marks(raw)
-        if LEAKS.found_in(raw):
-            logger.warning("An answer with the bot's instructions was replaced (business %s, chat %s)",
-                           business["id"], conversation_id)
-            raw = LEAK_REPLY.get(business.get("widget_language"), LEAK_REPLY["en"])
-        reply, buttons = split_buttons(drop_foreign_letters(raw, scripts))
-        if buttons and not any(c["type"] == "choices" for c in cards):
-            # The question stays in the text; the buttons go under it
-            cards.append({"type": "choices", "question": "", "options": [{"label": b, "image": None} for b in buttons]})
-        # The buttons already show their question: the model sometimes repeats it as text
-        choices = next((c for c in cards if c["type"] == "choices"), None)
-        if choices and re.sub(r"\W+", "", reply) == re.sub(r"\W+", "", choices["question"]):
-            reply = ""
-        return reply, cards
+            # Products in the chat come with the shop plan (and the free trial)
+            allowed = (business.get("features") or {}).get("products", True)
+            catalog = self.products.summary(business["id"]) if allowed else {"count": 0, "categories": []}
+            prompt = self.build_prompt(business, chunks, now, note, visitor_timezone, catalog)
+            cards = []  # what the tools showed: product cards, answer buttons
+            tools = self._tools(business, conversation_id, now, cards, has_products=bool(catalog["count"]))
+            raw = clean_text(self.llm.get_reply(history, prompt, tools))
+            # The model now and then slips into another alphabet mid-word (Thai inside Hebrew):
+            # it rewrites the text once (no tools, so nothing is saved twice), and leftovers are cut
+            scripts = allowed_scripts(business.get("widget_language"), history)
+            if foreign_letters(raw, scripts):
+                raw = self._fix_alphabet(raw, scripts)
+            raw = strip_history_marks(raw)
+            if LEAKS.found_in(raw):
+                logger.warning("An answer with the bot's instructions was replaced (business %s, chat %s)",
+                               business["id"], conversation_id)
+                raw = LEAK_REPLY.get(business.get("widget_language"), LEAK_REPLY["en"])
+            reply, buttons = split_buttons(drop_foreign_letters(raw, scripts))
+            if buttons and not any(c["type"] == "choices" for c in cards):
+                # The question stays in the text; the buttons go under it
+                cards.append({"type": "choices", "question": "", "options": [{"label": b, "image": None} for b in buttons]})
+            # The buttons already show their question: the model sometimes repeats it as text
+            choices = next((c for c in cards if c["type"] == "choices"), None)
+            if choices and re.sub(r"\W+", "", reply) == re.sub(r"\W+", "", choices["question"]):
+                reply = ""
+            return reply, cards
 
     def _fix_alphabet(self, text, scripts):
         names = ", ".join(sorted(x.title() for x in scripts))

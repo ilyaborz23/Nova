@@ -1,5 +1,6 @@
 import logging
 import numpy as np
+from services.ai_usage import track_usage
 from services.llm_service import LLMService
 from utils.app_config import AppConfig
 from utils.text_tools import extract_text, split_into_chunks
@@ -18,25 +19,26 @@ class KnowledgeLogic:
 
     def add_document(self, business_id, filename, data):
         """Reads the file, cuts it into chunks, embeds them and saves them. Raises ValueError."""
-        chunks = split_into_chunks(extract_text(filename, data))
-        if not chunks:
-            raise ValueError("No text found in the file (a scanned PDF has no text layer)")
-        if len(chunks) > MAX_CHUNKS_PER_DOCUMENT:
-            raise ValueError("The document is too long. Split it into smaller files.")
+        with track_usage(self.dal, business_id, "document"):
+            chunks = split_into_chunks(extract_text(filename, data))
+            if not chunks:
+                raise ValueError("No text found in the file (a scanned PDF has no text layer)")
+            if len(chunks) > MAX_CHUNKS_PER_DOCUMENT:
+                raise ValueError("The document is too long. Split it into smaller files.")
 
-        # Embed first: if Gemini fails, nothing is saved
-        vectors = self.llm.embed(chunks, "RETRIEVAL_DOCUMENT")
+            # Embed first: if Gemini fails, nothing is saved
+            vectors = self.llm.embed(chunks, "RETRIEVAL_DOCUMENT")
 
-        document_id = self.dal.execute(
-            "INSERT INTO documents (business_id, filename, chunk_count) VALUES (%s, %s, %s)",
-            (business_id, filename[:255], len(chunks)),
-        )
-        self.dal.execute_many(
-            "INSERT INTO document_chunks (document_id, business_id, chunk_index, content, embedding) "
-            "VALUES (%s, %s, %s, %s, %s)",
-            [(document_id, business_id, i, chunk, vectors[i].tobytes()) for i, chunk in enumerate(chunks)],
-        )
-        return self.get_document(business_id, document_id)
+            document_id = self.dal.execute(
+                "INSERT INTO documents (business_id, filename, chunk_count) VALUES (%s, %s, %s)",
+                (business_id, filename[:255], len(chunks)),
+            )
+            self.dal.execute_many(
+                "INSERT INTO document_chunks (document_id, business_id, chunk_index, content, embedding) "
+                "VALUES (%s, %s, %s, %s, %s)",
+                [(document_id, business_id, i, chunk, vectors[i].tobytes()) for i, chunk in enumerate(chunks)],
+            )
+            return self.get_document(business_id, document_id)
 
     def get_documents(self, business_id):
         return self.dal.get_table(
@@ -59,28 +61,29 @@ class KnowledgeLogic:
 
     def search(self, business_id, query, top_k=AppConfig.rag_top_k, min_score=AppConfig.rag_min_score):
         """The chunks of the business's documents closest in meaning to `query`."""
-        rows = self.dal.get_table(
-            "SELECT id, embedding FROM document_chunks WHERE business_id = %s", (business_id,)
-        )
-        if not rows:
-            return []  # no knowledge base: skip the embedding call
+        with track_usage(self.dal, business_id, "knowledge_search"):
+            rows = self.dal.get_table(
+                "SELECT id, embedding FROM document_chunks WHERE business_id = %s", (business_id,)
+            )
+            if not rows:
+                return []  # no knowledge base: skip the embedding call
 
-        matrix = np.vstack([np.frombuffer(r["embedding"], dtype=np.float32) for r in rows])
-        try:
-            query_vector = self.llm.embed([query], "RETRIEVAL_QUERY")[0]
-        except Exception:
-            # Gemini busy (e.g. over the per-minute limit): the bot answers without the knowledge base
-            logger.warning("Knowledge search skipped: the embedding call failed", exc_info=True)
-            return []
-        scores = matrix @ query_vector  # cosine similarity (all vectors are normalized)
+            matrix = np.vstack([np.frombuffer(r["embedding"], dtype=np.float32) for r in rows])
+            try:
+                query_vector = self.llm.embed([query], "RETRIEVAL_QUERY")[0]
+            except Exception:
+                # Gemini busy (e.g. over the per-minute limit): the bot answers without the knowledge base
+                logger.warning("Knowledge search skipped: the embedding call failed", exc_info=True)
+                return []
+            scores = matrix @ query_vector  # cosine similarity (all vectors are normalized)
 
-        best = [i for i in np.argsort(scores)[::-1][:top_k] if scores[i] >= min_score]
-        if not best:
-            return []
-        ids = [rows[i]["id"] for i in best]
-        placeholders = ", ".join(["%s"] * len(ids))
-        found = self.dal.get_table(
-            f"SELECT id, content FROM document_chunks WHERE id IN ({placeholders})", ids
-        )
-        content_by_id = {r["id"]: r["content"] for r in found}
-        return [content_by_id[i] for i in ids]  # most similar first
+            best = [i for i in np.argsort(scores)[::-1][:top_k] if scores[i] >= min_score]
+            if not best:
+                return []
+            ids = [rows[i]["id"] for i in best]
+            placeholders = ", ".join(["%s"] * len(ids))
+            found = self.dal.get_table(
+                f"SELECT id, content FROM document_chunks WHERE id IN ({placeholders})", ids
+            )
+            content_by_id = {r["id"]: r["content"] for r in found}
+            return [content_by_id[i] for i in ids]  # most similar first
